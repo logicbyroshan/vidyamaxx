@@ -733,10 +733,10 @@ function AttendancePage() {
   // ═══════════════════════════════════════════════════════════════════════════
   // READ-ONLY STUDENT / PARENT SELF-SCOPED VIEW (driven by Sidebar dropdown)
   // ═══════════════════════════════════════════════════════════════════════════
-  const familySubTab = React.useMemo<'family' | 'leaves' | 'holidays'>(() => {
+  const familySubTab = React.useMemo<'family' | 'leaves'>(() => {
     try {
       const v = new URLSearchParams(location.searchStr || '').get('view');
-      if (v === 'leaves' || v === 'holidays' || v === 'family') return v;
+      if (v === 'leaves' || v === 'family') return v;
     } catch {
       // ignore
     }
@@ -806,17 +806,6 @@ function AttendancePage() {
               statusLabel={(s) => statusLabel(s as Parameters<typeof statusLabel>[0])}
               overallRate={famRate}
               mode="attendance"
-            />
-          ) : familySubTab === 'holidays' ? (
-            <FamilyAttendanceCalendar
-              queryScope={`${key.join(':')}:${activeFamilyChild?.admission_number ?? ''}`}
-              logs={familyAttendanceLogs}
-              isLoading={familyRecords.isPending}
-              isError={familyRecords.isError}
-              isHindi={isHindi}
-              statusLabel={(s) => statusLabel(s as Parameters<typeof statusLabel>[0])}
-              overallRate={famRate}
-              mode="holidays"
             />
           ) : (
             <FamilyLeaveApplicationsPanel

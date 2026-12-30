@@ -165,7 +165,6 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         children: [
           { id: 'att-family', labelEn: 'My Attendance', labelHi: 'मेरी उपस्थिति', route: '/attendance', search: { view: 'family' }, icon: UserCheck, moduleId: 'attendance', roles: FAMILY_ROLES },
           { id: 'att-family-leaves', labelEn: 'Leave Applications', labelHi: 'अवकाश आवेदन', route: '/attendance', search: { view: 'leaves' }, icon: CalendarOff, moduleId: 'attendance', roles: FAMILY_ROLES },
-          { id: 'att-family-holidays', labelEn: 'Monthly Holidays', labelHi: 'मासिक छुट्टियाँ', route: '/attendance', search: { view: 'holidays' }, icon: CalendarDays, moduleId: 'attendance', roles: FAMILY_ROLES },
           { id: 'att-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/attendance', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
           { id: 'att-students', labelEn: 'Student Register', labelHi: 'छात्र रजिस्टर', route: '/attendance', search: { view: 'students' }, icon: UserCheck, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
           { id: 'att-student-leave', labelEn: 'Student Leave', labelHi: 'छात्र अवकाश', route: '/attendance', search: { view: 'student-leave' }, icon: CalendarOff, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },

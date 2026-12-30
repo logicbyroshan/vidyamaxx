@@ -16,7 +16,6 @@ import {
   VFPageToolbar,
   VFSearchBar,
   VFSelect,
-  VFStatCard,
   VFTable,
   VFTableBody,
   VFTableCell,
@@ -28,15 +27,12 @@ import {
 } from '@vidyafloww/ui';
 import {
   ArrowLeft,
-  BookOpen,
   Calendar as CalendarIcon,
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Pencil,
   Plus,
   RefreshCw,
-  Sun,
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -365,8 +361,6 @@ export default function CalendarPage() {
     return list;
   }, [payload]);
 
-  const examEntriesCount = useMemo(() => allEntries.filter((e) => e.kind === 'exam').length, [allEntries]);
-  const eventEntriesCount = useMemo(() => allEntries.filter((e) => e.kind === 'event').length, [allEntries]);
 
   const filteredEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -644,32 +638,7 @@ export default function CalendarPage() {
           })()
         ) : (
           <>
-            {/* Unified 3-Metric Summary Strip */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <VFStatCard
-                title={tr('Holiday Days', 'अवकाश दिवस')}
-                value={payload?.summary.holiday_days ?? 0}
-                icon={<Sun />}
-                accentColor="rose"
-                isLoading={calendarQuery.isLoading}
-              />
-              <VFStatCard
-                title={tr('Examinations', 'परीक्षा तिथियाँ')}
-                value={examEntriesCount}
-                icon={<BookOpen />}
-                accentColor="blue"
-                isLoading={calendarQuery.isLoading}
-              />
-              <VFStatCard
-                title={tr('School Events', 'स्कूल कार्यक्रम')}
-                value={eventEntriesCount}
-                icon={<CalendarDays />}
-                accentColor="emerald"
-                isLoading={calendarQuery.isLoading}
-              />
-            </div>
-
-            {/* Compact Toolbar Below Stat Cards (No Session Badge, No Tabs, No Dropdown, No Legend) */}
+            {/* Compact Toolbar (No Stats, No Session Badge, No Tabs, No Dropdown, No Legend) */}
             <VFPageToolbar>
               <VFSearchBar
                 size="sm"

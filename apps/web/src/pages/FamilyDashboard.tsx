@@ -511,8 +511,6 @@ export function FamilyDashboard() {
     allChildren.filter((c) => classMatches(c.class_section, classLabel)).map((c) => c.full_name.split(' ')[0]);
 
   const totalFeeDue = scopeChildren.reduce((sum, c) => sum + childFeeTotals(c).due, 0);
-  const totalFeeAssessed = scopeChildren.reduce((sum, c) => sum + childFeeTotals(c).assessed, 0);
-  const totalFeePaid = scopeChildren.reduce((sum, c) => sum + childFeeTotals(c).paid, 0);
   const totalLoans = scopeChildren.reduce((sum, c) => sum + (c.library_loans?.length ?? 0), 0);
 
   const avgAttendance = (() => {
@@ -885,158 +883,191 @@ export function FamilyDashboard() {
                         />
                       </VFCard>
                     ) : (
-                      /* Classic Institutional Marksheet Card */
-                      <VFCard className="border-2 border-slate-700 bg-white overflow-hidden rounded-[4px]" bodyClassName="p-3 sm:p-3.5 space-y-2.5 max-w-4xl mx-auto w-full">
-                        {/* Institutional Title */}
-                        <div className="text-center border-b-2 border-slate-800 pb-2.5 space-y-1">
-                          <h2 className="text-lg sm:text-xl font-black uppercase tracking-wide text-slate-950">
+                      /* Refined Institutional Marksheet View (full bordered official layout in Export E-Result) */
+                      <VFCard className="border border-border bg-white overflow-hidden rounded-[4px] shadow-xs" bodyClassName="p-0">
+                        {/* Clean Institutional Banner */}
+                        <div className="bg-slate-50 border-b border-border px-4 py-3 text-center space-y-0.5">
+                          <h2 className="text-lg font-black uppercase tracking-wide text-slate-950">
                             {schoolTitle}
                           </h2>
-                          <p className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                          <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
                             {tr('Result of', 'परीक्षा परिणाम:')} {activeExam || tr('Examination', 'परीक्षा')} · {activeSession || '2026-2027'}
                           </p>
                         </div>
 
-                        {/* Student Details Bordered 2-Column Grid */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 border border-slate-500 text-xs">
-                          <div className="px-3 py-1.5 border-b border-slate-400 sm:border-r">
-                            <span className="font-bold text-slate-600">{tr("Student's Name", 'विद्यार्थी का नाम')} : </span>
-                            <span className="font-black text-slate-950 uppercase">{studentForSheet?.full_name || '—'}</span>
+                        <div className="p-3 sm:p-3.5 space-y-3">
+                          {/* Student Details Clean 2-Column Grid */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 rounded-[4px] border border-slate-200 bg-slate-50/40 overflow-hidden text-xs">
+                            <div className="px-3 py-2 border-b border-slate-200 sm:border-r">
+                              <span className="font-semibold text-slate-500">{tr("Student's Name", 'विद्यार्थी का नाम')} : </span>
+                              <span className="font-black text-slate-950 uppercase">{studentForSheet?.full_name || '—'}</span>
+                            </div>
+                            <div className="px-3 py-2 border-b border-slate-200">
+                              <span className="font-semibold text-slate-500">{tr('Class & Section', 'कक्षा व वर्ग')} : </span>
+                              <span className="font-bold text-slate-950">{studentForSheet?.class_section || '—'}</span>
+                            </div>
+                            <div className="px-3 py-2 border-b border-slate-200 sm:border-r">
+                              <span className="font-semibold text-slate-500">{tr('Admission No', 'प्रवेश क्रमांक')} : </span>
+                              <span className="font-mono font-bold text-slate-950">{studentForSheet?.admission_number || '—'}</span>
+                            </div>
+                            <div className="px-3 py-2 border-b border-slate-200">
+                              <span className="font-semibold text-slate-500">{tr('Roll No', 'रोल नंबर')} : </span>
+                              <span className="font-mono font-bold text-slate-950">{studentForSheet?.roll_number || '—'}</span>
+                            </div>
+                            <div className="px-3 py-2 border-b sm:border-b-0 border-slate-200 sm:border-r">
+                              <span className="font-semibold text-slate-500">{tr('Academic Year', 'शैक्षणिक सत्र')} : </span>
+                              <span className="font-mono font-bold text-slate-950">{activeSession || '2026-2027'}</span>
+                            </div>
+                            <div className="px-3 py-2">
+                              <span className="font-semibold text-slate-500">{tr('House', 'सदन')} : </span>
+                              <span className="font-bold text-slate-950">{studentForSheet?.house_name || '—'}</span>
+                            </div>
                           </div>
-                          <div className="px-3 py-1.5 border-b border-slate-400">
-                            <span className="font-bold text-slate-600">{tr('Class & Section', 'कक्षा व वर्ग')} : </span>
-                            <span className="font-bold text-slate-950">{studentForSheet?.class_section || '—'}</span>
-                          </div>
-                          <div className="px-3 py-1.5 border-b border-slate-400 sm:border-r">
-                            <span className="font-bold text-slate-600">{tr('Admission No', 'प्रवेश क्रमांक')} : </span>
-                            <span className="font-mono font-bold text-slate-950">{studentForSheet?.admission_number || '—'}</span>
-                          </div>
-                          <div className="px-3 py-1.5 border-b border-slate-400">
-                            <span className="font-bold text-slate-600">{tr('Roll No', 'रोल नंबर')} : </span>
-                            <span className="font-mono font-bold text-slate-950">{studentForSheet?.roll_number || '—'}</span>
-                          </div>
-                          <div className="px-3 py-1.5 border-b sm:border-b-0 border-slate-400 sm:border-r">
-                            <span className="font-bold text-slate-600">{tr('Academic Year', 'शैक्षणिक सत्र')} : </span>
-                            <span className="font-mono font-bold text-slate-950">{activeSession || '2026-2027'}</span>
-                          </div>
-                          <div className="px-3 py-1.5">
-                            <span className="font-bold text-slate-600">{tr('House', 'सदन')} : </span>
-                            <span className="font-bold text-slate-950">{studentForSheet?.house_name || '—'}</span>
-                          </div>
-                        </div>
 
-                        {/* Subject Marks Table (Dark Header matching screenshot) */}
-                        <div className="overflow-x-auto border border-slate-600">
-                          <table className="w-full border-collapse text-xs">
-                            <thead>
-                              <tr className="bg-slate-600 text-white uppercase tracking-wider">
-                                <th className="py-2 px-2.5 border border-slate-500 text-center w-12 font-black">SN</th>
-                                <th className="py-2 px-3 border border-slate-500 text-left font-black">{tr('Subjects', 'विषय')}</th>
-                                <th className="py-2 px-2.5 border border-slate-500 text-center w-32 font-black">{tr('Maximum Marks', 'अधिकतम अंक')}</th>
-                                <th className="py-2 px-2.5 border border-slate-500 text-center w-32 font-black">{tr('Obtained Marks', 'प्राप्तांक')}</th>
-                                <th className="py-2 px-2.5 border border-slate-500 text-center w-24 font-black">{tr('Grade', 'ग्रेड')}</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {marksForExam.map((m, idx) => (
-                                <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'}>
-                                  <td className="py-2 px-2.5 border border-slate-400 text-center font-mono text-slate-700">{idx + 1}</td>
-                                  <td className="py-2 px-3 border border-slate-400 font-bold text-slate-950">{m.subject_name}</td>
-                                  <td className="py-2 px-2.5 border border-slate-400 text-center font-mono font-semibold text-slate-800">{m.max_marks}</td>
-                                  <td className="py-2 px-2.5 border border-slate-400 text-center font-mono font-black text-slate-950">{m.obtained_marks}</td>
-                                  <td className="py-2 px-2.5 border border-slate-400 text-center font-mono font-bold text-slate-900">{m.grade || '—'}</td>
+                          {/* Subject Marks Table */}
+                          <div className="overflow-x-auto rounded-[4px] border border-slate-200">
+                            <table className="w-full border-collapse text-xs">
+                              <thead>
+                                <tr className="bg-slate-700 text-white uppercase tracking-wider">
+                                  <th className="py-2 px-2.5 border-r border-slate-600 text-center w-12 font-bold">SN</th>
+                                  <th className="py-2 px-3 border-r border-slate-600 text-left font-bold">{tr('Subjects', 'विषय')}</th>
+                                  <th className="py-2 px-2.5 border-r border-slate-600 text-center w-32 font-bold">{tr('Maximum Marks', 'अधिकतम अंक')}</th>
+                                  <th className="py-2 px-2.5 border-r border-slate-600 text-center w-32 font-bold">{tr('Obtained Marks', 'प्राप्तांक')}</th>
+                                  <th className="py-2 px-2.5 text-center w-24 font-bold">{tr('Grade', 'ग्रेड')}</th>
                                 </tr>
-                              ))}
-                            </tbody>
-                            <tfoot>
-                              <tr className="bg-sky-50">
-                                <td colSpan={5} className="py-2 px-3 border border-slate-500 text-center text-sm font-black text-slate-950">
-                                  {tr('Marks Obtained', 'कुल प्राप्तांक')} : {totalObt} {tr('Out Of', 'में से')} {totalMax}
-                                </td>
-                              </tr>
-                            </tfoot>
-                          </table>
-                        </div>
+                              </thead>
+                              <tbody>
+                                {marksForExam.map((m, idx) => (
+                                  <tr key={idx} className={cn('border-t border-slate-200', idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70')}>
+                                    <td className="py-2 px-2.5 border-r border-slate-200 text-center font-mono text-slate-600">{idx + 1}</td>
+                                    <td className="py-2 px-3 border-r border-slate-200 font-bold text-slate-950">{m.subject_name}</td>
+                                    <td className="py-2 px-2.5 border-r border-slate-200 text-center font-mono font-semibold text-slate-700">{m.max_marks}</td>
+                                    <td className="py-2 px-2.5 border-r border-slate-200 text-center font-mono font-black text-slate-950">{m.obtained_marks}</td>
+                                    <td className="py-2 px-2.5 text-center font-mono font-bold text-slate-900">{m.grade || '—'}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                              <tfoot>
+                                <tr className="bg-sky-50 border-t border-slate-300">
+                                  <td colSpan={5} className="py-2 px-3 text-center text-sm font-black text-slate-950">
+                                    {tr('Marks Obtained', 'कुल प्राप्तांक')} : {totalObt} {tr('Out Of', 'में से')} {totalMax}
+                                  </td>
+                                </tr>
+                              </tfoot>
+                            </table>
+                          </div>
 
-                        {/* Result Summary Strip (Cream highlight bar matching screenshot) */}
-                        <div className="border border-slate-500 bg-amber-50/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-sm font-black">
-                          <span className="text-slate-950 font-mono">
-                            {tr('Percentage', 'प्रतिशत')} : {overallPctStr}%
-                          </span>
-                          <span className="text-slate-800 font-mono">
-                            {tr('Grade', 'ग्रेड')} : {overallGrade}
-                          </span>
-                          <span className={isPass ? 'text-emerald-700' : 'text-rose-700'}>
-                            {tr('Result', 'परिणाम')} : {isPass ? tr('PASS', 'उत्तीर्ण') : tr('FAIL', 'अनुत्तीर्ण')}
-                          </span>
-                        </div>
+                          {/* Result Summary Strip */}
+                          <div className="rounded-[4px] border border-amber-200 bg-amber-50/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-sm font-black">
+                            <span className="text-slate-950 font-mono">
+                              {tr('Percentage', 'प्रतिशत')} : {overallPctStr}%
+                            </span>
+                            <span className="text-slate-800 font-mono">
+                              {tr('Grade', 'ग्रेड')} : {overallGrade}
+                            </span>
+                            <span className={cn('px-2.5 py-0.5 rounded-[3px] text-xs font-black', isPass ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white')}>
+                              {tr('Result', 'परिणाम')} : {isPass ? tr('PASS', 'उत्तीर्ण') : tr('FAIL', 'अनुत्तीर्ण')}
+                            </span>
+                          </div>
 
-                        {/* Signatures Row */}
-                        <div className="pt-5 grid grid-cols-3 gap-3 text-center text-[11px] font-bold text-slate-800">
-                          <div className="border-t border-slate-700 pt-1">{tr("Class Teacher's Sign.", 'कक्षा शिक्षक हस्ताक्षर')}</div>
-                          <div className="border-t border-slate-700 pt-1">{tr('Office Seal', 'कार्यालय मुहर')}</div>
-                          <div className="border-t border-slate-700 pt-1">{tr("Principal's Sign.", 'प्राचार्य हस्ताक्षर')}</div>
-                        </div>
+                          {/* Signatures Row */}
+                          <div className="pt-4 grid grid-cols-3 gap-3 text-center text-[11px] font-semibold text-slate-600">
+                            <div className="border-t border-slate-300 pt-1">{tr("Class Teacher's Sign.", 'कक्षा शिक्षक हस्ताक्षर')}</div>
+                            <div className="border-t border-slate-300 pt-1">{tr('Office Seal', 'कार्यालय मुहर')}</div>
+                            <div className="border-t border-slate-300 pt-1">{tr("Principal's Sign.", 'प्राचार्य हस्ताक्षर')}</div>
+                          </div>
 
-                        {/* Disclaimer */}
-                        <p className="pt-2 border-t border-slate-200 text-[10.5px] text-slate-600 leading-snug">
-                          <strong className="text-rose-700">{tr('Disclaimer', 'अस्वीकरण')} :</strong>{' '}
-                          {tr(
-                            'The results published online are for immediate student reference. This cannot be treated as an original marksheet until signed and stamped by the school office.',
-                            'ऑनलाइन प्रकाशित परिणाम केवल तत्काल जानकारी के लिए हैं। विद्यालय कार्यालय के हस्ताक्षर व मुहर के बिना इसे मूल अंकतालिका नहीं माना जाएगा।',
-                          )}
-                        </p>
+                          {/* Disclaimer */}
+                          <p className="pt-2 border-t border-slate-200 text-[11px] text-slate-600 leading-snug">
+                            <strong className="text-rose-700">{tr('Disclaimer', 'अस्वीकरण')} :</strong>{' '}
+                            {tr(
+                              'The results published online are for immediate student reference. Use Export E-Result for the printable official marksheet format.',
+                              'ऑनलाइन प्रकाशित परिणाम तत्काल जानकारी के लिए हैं। मुद्रण योग्य आधिकारिक अंकतालिका के लिए ई-रिजल्ट डाउनलोड करें।',
+                            )}
+                          </p>
+                        </div>
                       </VFCard>
                     )}
                   </>
                 );
               })()
             ) : activeView === 'grading' ? (
-              /* Visual Color-Coded Grading System Cards */
-              <div className="space-y-2">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                  {gradingBands.map((b, idx) => {
-                    const min = b.min_pct ?? b.minPct ?? 0;
-                    const max = b.max_pct ?? b.maxPct ?? 100;
-                    const pts = b.points ?? b.gpa ?? '—';
-                    const isTop = min >= 81;
-                    const isGood = min >= 61 && min < 81;
-                    const isMid = min >= 33 && min < 61;
-                    const tone = isTop
-                      ? { card: 'border-emerald-300 bg-emerald-50/40', badge: 'bg-emerald-600 text-white', bar: 'bg-emerald-600' }
-                      : isGood
-                        ? { card: 'border-blue-300 bg-blue-50/40', badge: 'bg-blue-600 text-white', bar: 'bg-blue-600' }
-                        : isMid
-                          ? { card: 'border-amber-300 bg-amber-50/40', badge: 'bg-amber-500 text-white', bar: 'bg-amber-500' }
-                          : { card: 'border-rose-300 bg-rose-50/40', badge: 'bg-rose-600 text-white', bar: 'bg-rose-600' };
+              /* Clean Visual Grading Scale Table */
+              <VFCard bodyClassName="p-0 overflow-hidden">
+                <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
+                  <VFTableHead>
+                    <VFTableRow>
+                      <VFTableHeaderCell className="w-24" align="center">{tr('Grade', 'ग्रेड')}</VFTableHeaderCell>
+                      <VFTableHeaderCell className="w-40">{tr('Score Range', 'अंक सीमा')}</VFTableHeaderCell>
+                      <VFTableHeaderCell className="min-w-[180px]">{tr('Percentage Scale', 'प्रतिशत पैमाना')}</VFTableHeaderCell>
+                      <VFTableHeaderCell className="w-28" align="center">{tr('Grade Point', 'ग्रेड पॉइंट')}</VFTableHeaderCell>
+                      <VFTableHeaderCell className="w-32" align="center">{tr('Standing', 'स्थिति')}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{tr('Description / Remark', 'विवरण / टिप्पणी')}</VFTableHeaderCell>
+                    </VFTableRow>
+                  </VFTableHead>
+                  <VFTableBody>
+                    {gradingBands.map((b, idx) => {
+                      const min = b.min_pct ?? b.minPct ?? 0;
+                      const max = b.max_pct ?? b.maxPct ?? 100;
+                      const pts = b.points ?? b.gpa ?? '—';
+                      const isTop = min >= 81;
+                      const isGood = min >= 61 && min < 81;
+                      const isMid = min >= 33 && min < 61;
+                      const badgeCls = isTop
+                        ? 'bg-emerald-600 text-white'
+                        : isGood
+                          ? 'bg-blue-600 text-white'
+                          : isMid
+                            ? 'bg-amber-600 text-white'
+                            : 'bg-rose-600 text-white';
+                      const barCls = isTop
+                        ? 'bg-emerald-600'
+                        : isGood
+                          ? 'bg-blue-600'
+                          : isMid
+                            ? 'bg-amber-500'
+                            : 'bg-rose-600';
+                      const standing = isTop
+                        ? { label: tr('Distinction', 'विशिष्ट'), variant: 'success' as const }
+                        : isGood
+                          ? { label: tr('First Div.', 'प्रथम श्रेणी'), variant: 'info' as const }
+                          : isMid
+                            ? { label: tr('Pass', 'उत्तीर्ण'), variant: 'warning' as const }
+                            : { label: tr('Below Pass', 'सुधार आवश्यक'), variant: 'danger' as const };
 
-                    return (
-                      <div key={`${b.grade}-${idx}`} className={cn('rounded-[4px] border p-3 flex flex-col gap-2 bg-white', tone.card)}>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className={cn('px-2.5 py-1 rounded-[3px] font-mono text-base font-black leading-none', tone.badge)}>
-                            {b.grade}
-                          </span>
-                          <span className="font-mono text-xs font-bold text-slate-700 bg-white border border-border rounded-[3px] px-2 py-0.5">
-                            {pts} {tr('pts', 'अंक')}
-                          </span>
-                        </div>
-                        <div className="text-lg font-black font-mono text-slate-950 tracking-tight">
-                          {min}% – {max}%
-                        </div>
-                        <div className="w-full h-2 rounded-[2px] bg-slate-200/80 overflow-hidden relative">
-                          <div
-                            className={cn('h-full absolute top-0', tone.bar)}
-                            style={{ left: `${min}%`, width: `${Math.max(4, max - min)}%` }}
-                          />
-                        </div>
-                        <p className="text-xs font-semibold text-slate-700">
-                          {b.remark || b.description || '—'}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="rounded-[4px] border border-border bg-white px-3 py-2 text-xs text-slate-700 flex items-center gap-2">
+                      return (
+                        <VFTableRow key={`${b.grade}-${idx}`}>
+                          <VFTableCell align="center">
+                            <span className={cn('inline-flex items-center justify-center min-w-[44px] px-2.5 py-1 rounded-[3px] font-mono text-xs font-black', badgeCls)}>
+                              {b.grade}
+                            </span>
+                          </VFTableCell>
+                          <VFTableCell className="font-mono text-xs font-black text-slate-950 whitespace-nowrap">
+                            {min}% – {max}%
+                          </VFTableCell>
+                          <VFTableCell>
+                            <div className="w-full h-2.5 rounded-[2px] bg-slate-200/80 overflow-hidden relative">
+                              <div
+                                className={cn('h-full absolute top-0 rounded-[2px]', barCls)}
+                                style={{ left: `${min}%`, width: `${Math.max(4, max - min)}%` }}
+                              />
+                            </div>
+                          </VFTableCell>
+                          <VFTableCell align="center" className="font-mono text-xs font-black text-slate-900">
+                            {pts}
+                          </VFTableCell>
+                          <VFTableCell align="center">
+                            <VFBadge variant={standing.variant}>{standing.label}</VFBadge>
+                          </VFTableCell>
+                          <VFTableCell className="text-xs font-medium text-slate-700">
+                            {b.remark || b.description || '—'}
+                          </VFTableCell>
+                        </VFTableRow>
+                      );
+                    })}
+                  </VFTableBody>
+                </VFTable>
+                <div className="px-3 py-2 border-t border-border bg-slate-50 text-xs text-slate-700 flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                   <span>
                     {tr(
@@ -1045,7 +1076,7 @@ export function FamilyDashboard() {
                     )}
                   </span>
                 </div>
-              </div>
+              </VFCard>
             ) : (
               /* Admit Card / Hall Ticket: Exam + Session Selector, Fee Clearance Check, Request & Saved Re-Downloads */
               (() => {
@@ -1652,23 +1683,17 @@ export function FamilyDashboard() {
 
             return (
               <div className="space-y-2.5">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <VFStatCard title={isAllMode ? tr('Combined Assessed', 'कुल संयुक्त शुल्क') : tr('Total Assessed', 'कुल शुल्क')} value={currency.format(totalFeeAssessed)} icon={<IndianRupee className="h-4 w-4" />} accentColor="blue" />
-                  <VFStatCard title={tr('Total Paid', 'भुगतान राशि')} value={currency.format(totalFeePaid)} icon={<CalendarCheck className="h-4 w-4" />} accentColor="emerald" />
-                  <VFStatCard title={isAllMode ? tr('Total Balance Due', 'कुल बकाया राशि') : tr('Balance Due', 'बकाया राशि')} value={currency.format(totalFeeDue)} icon={<IndianRupee className="h-4 w-4" />} accentColor="amber" />
-                </div>
-
                 {activeView === 'pay-fees' ? (
                   <>
                     {/* 1. Monthly Fee Cards (Apr - Mar) */}
-                    <VFCard bodyClassName="p-2.5">
+                    <VFCard bodyClassName="p-0 overflow-hidden">
                       <SectionHeader
-                        icon={<Calendar className="h-4 w-4 text-primary" />}
+                        icon={<Calendar className="h-3.5 w-3.5 text-primary" />}
                         title={tr('Monthly Fee Schedule (Apr – Mar)', 'मासिक शुल्क अनुसूची (अप्रैल – मार्च)')}
                         right={
                           <div className="flex items-center gap-2">
                             <span className="hidden sm:inline text-[11px] text-muted-foreground">
-                              {tr('Click any month to pay or view receipt', 'भुगतान या रसीद के लिए किसी भी माह पर क्लिक करें')}
+                              {tr('Click any month to pay or print receipt', 'भुगतान या रसीद के लिए माह पर क्लिक करें')}
                             </span>
                             {dueInvoices.length > 0 && (
                               <VFButton
@@ -1683,7 +1708,7 @@ export function FamilyDashboard() {
                           </div>
                         }
                       />
-                      <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
+                      <div className="p-2.5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
                         {ACADEMIC_MONTHS.map((m, pos) => {
                           const directInvs = singleMonthInvByPos.get(pos) ?? [];
                           const coveringInvs = multiMonthCoveringByPos.get(pos) ?? [];
@@ -1702,36 +1727,41 @@ export function FamilyDashboard() {
                           const monthName = lang === 'hi' ? m.fullHi : m.fullEn;
                           const latestDate = activeInvs.find((i) => i.latest_paid_at)?.latest_paid_at;
 
-                          let cardTone = 'border-slate-200 bg-slate-50/70 text-slate-600';
-                          let badgeText = pos < currentAcademicPos ? tr('Not Billed', 'बिल नहीं') : tr('Upcoming', 'आगामी');
-                          let badgeCls = 'bg-slate-200/70 text-slate-600';
+                          let borderCls = 'border-slate-300 bg-white';
+                          let headerCls = 'bg-slate-200 text-slate-800';
+                          let statusText = pos < currentAcademicPos ? tr('Not Billed', 'बिल नहीं') : tr('Upcoming', 'आगामी');
+                          let amountCls = 'text-slate-400';
+                          let footerCls = 'text-slate-500';
                           let StatusIcon: typeof CheckCircle2 = Clock;
-                          let iconCls = 'text-slate-400';
 
                           if (hasAny && monthDue === 0) {
-                            cardTone = 'border-emerald-300 bg-emerald-50/80 text-emerald-900 hover:bg-emerald-50 cursor-pointer';
-                            badgeText = isCoveredByMulti ? tr('Paid (Plan)', 'चुकता (प्लान)') : tr('Paid', 'भुगतान हुआ');
-                            badgeCls = 'bg-emerald-600 text-white';
+                            borderCls = 'border-emerald-400 bg-white hover:border-emerald-600 cursor-pointer';
+                            headerCls = 'bg-emerald-600 text-white';
+                            statusText = isCoveredByMulti ? tr('Paid · Plan', 'चुकता · प्लान') : tr('Paid', 'भुगतान हुआ');
+                            amountCls = 'text-emerald-800';
+                            footerCls = 'text-emerald-700 font-bold';
                             StatusIcon = CheckCircle2;
-                            iconCls = 'text-emerald-600';
                           } else if (hasAny && monthDue > 0 && isOverdue) {
-                            cardTone = 'border-rose-300 bg-rose-50/85 text-rose-900 hover:bg-rose-100/70 cursor-pointer';
-                            badgeText = tr('Overdue', 'अतिदेय');
-                            badgeCls = 'bg-rose-600 text-white';
+                            borderCls = 'border-rose-400 bg-white hover:border-rose-600 cursor-pointer';
+                            headerCls = 'bg-rose-600 text-white';
+                            statusText = tr('Overdue', 'अतिदेय');
+                            amountCls = 'text-rose-800';
+                            footerCls = 'text-rose-700 font-bold';
                             StatusIcon = AlertCircle;
-                            iconCls = 'text-rose-600';
                           } else if (hasAny && monthDue > 0 && monthPaid > 0) {
-                            cardTone = 'border-orange-300 bg-orange-50/85 text-orange-900 hover:bg-orange-100/70 cursor-pointer';
-                            badgeText = tr('Partial', 'आंशिक');
-                            badgeCls = 'bg-orange-600 text-white';
+                            borderCls = 'border-orange-400 bg-white hover:border-orange-600 cursor-pointer';
+                            headerCls = 'bg-orange-600 text-white';
+                            statusText = tr('Partial', 'आंशिक');
+                            amountCls = 'text-orange-900';
+                            footerCls = 'text-orange-700 font-bold';
                             StatusIcon = Clock;
-                            iconCls = 'text-orange-600';
                           } else if (hasAny && monthDue > 0) {
-                            cardTone = 'border-amber-300 bg-amber-50/85 text-amber-950 hover:bg-amber-100/70 cursor-pointer';
-                            badgeText = isCurrent ? tr('Due Now', 'देय') : tr('Pending', 'बकाया');
-                            badgeCls = 'bg-amber-600 text-white';
+                            borderCls = 'border-amber-400 bg-white hover:border-amber-600 cursor-pointer';
+                            headerCls = 'bg-amber-600 text-white';
+                            statusText = isCurrent ? tr('Due Now', 'देय') : tr('Pending', 'बकाया');
+                            amountCls = 'text-amber-950';
+                            footerCls = 'text-amber-800 font-bold';
                             StatusIcon = Clock;
-                            iconCls = 'text-amber-600';
                           }
 
                           return (
@@ -1748,56 +1778,52 @@ export function FamilyDashboard() {
                                 }
                               }}
                               className={cn(
-                                'text-left rounded-[4px] border p-2.5 flex flex-col justify-between gap-1.5 min-h-[104px] transition-colors',
-                                cardTone,
-                                isCurrent && 'ring-1 ring-primary/60',
-                                !hasAny && 'cursor-default opacity-80',
+                                'text-left rounded-[4px] border overflow-hidden flex flex-col justify-between min-h-[108px] transition-colors shadow-2xs',
+                                borderCls,
+                                !hasAny && 'cursor-default',
                               )}
                             >
-                              <div className="flex items-start justify-between gap-1">
-                                <div>
-                                  <div className="text-xs font-extrabold tracking-tight">{monthName}</div>
-                                  {isCurrent && (
-                                    <span className="text-[9.5px] font-bold uppercase tracking-wide text-primary">
-                                      {tr('Current', 'वर्तमान')}
-                                    </span>
+                              {/* Solid High-Contrast Month Header Strip */}
+                              <div className={cn('px-2.5 py-1.5 flex items-center justify-between gap-1.5 w-full', headerCls)}>
+                                <span className="text-xs font-black tracking-wide truncate">{monthName}</span>
+                                <StatusIcon className="h-3.5 w-3.5 shrink-0" />
+                              </div>
+
+                              {/* Crisp White Body */}
+                              <div className="px-2.5 py-2 flex-1 flex flex-col justify-between gap-1 w-full bg-white">
+                                <div className="space-y-0.5">
+                                  {hasAny ? (
+                                    isCoveredByMulti ? (
+                                      <div className="text-xs font-bold leading-snug text-slate-800 truncate">
+                                        {activeInvs[0].period_label || activeInvs[0].payment_plan || tr('Annual/Term', 'वार्षिक/टर्म')}
+                                      </div>
+                                    ) : (
+                                      <div className={cn('font-mono text-base font-black leading-tight', amountCls)}>
+                                        {currency.format(monthDue > 0 ? monthDue : monthPaid || monthAssessed)}
+                                      </div>
+                                    )
+                                  ) : (
+                                    <div className="text-xs font-semibold text-slate-500">
+                                      {isCurrent ? tr('Current Month', 'वर्तमान माह') : '—'}
+                                    </div>
+                                  )}
+                                  {latestDate && monthDue === 0 && (
+                                    <div className="text-[11px] font-medium text-slate-600 truncate">{formatDate(latestDate)}</div>
                                   )}
                                 </div>
-                                <StatusIcon className={cn('h-4 w-4 shrink-0', iconCls)} />
-                              </div>
 
-                              <div className="space-y-0.5">
-                                {hasAny ? (
-                                  isCoveredByMulti ? (
-                                    <div className="text-[11px] font-semibold leading-tight truncate">
-                                      {activeInvs[0].period_label || activeInvs[0].payment_plan || tr('Annual/Term', 'वार्षिक/टर्म')}
-                                    </div>
-                                  ) : (
-                                    <div className="font-mono text-sm font-black leading-none">
-                                      {currency.format(monthDue > 0 ? monthDue : monthPaid || monthAssessed)}
-                                    </div>
-                                  )
-                                ) : (
-                                  <div className="text-[11px] text-slate-400 font-medium">—</div>
-                                )}
-                                {latestDate && monthDue === 0 && (
-                                  <div className="text-[10px] text-emerald-700/80 truncate">{formatDate(latestDate)}</div>
-                                )}
-                                {!isCoveredByMulti && dueInvsInMonth.length > 0 && (
-                                  <div className="text-[10px] font-bold opacity-85">
-                                    {tr('Click to Pay →', 'भुगतान करें →')}
-                                  </div>
-                                )}
-                                {hasAny && monthDue === 0 && (
-                                  <div className="text-[10px] font-semibold text-emerald-700/90">
-                                    {tr('Click for Receipt', 'रसीद प्रिंट करें')}
-                                  </div>
-                                )}
+                                <div className="flex items-center justify-between gap-1 pt-1 border-t border-slate-100">
+                                  <span className={cn('text-[10.5px] uppercase tracking-wide font-extrabold', footerCls)}>
+                                    {statusText}
+                                  </span>
+                                  {hasAny && !isCoveredByMulti && dueInvsInMonth.length > 0 && (
+                                    <span className="text-[10.5px] font-black text-primary">{tr('Pay →', 'देय →')}</span>
+                                  )}
+                                  {hasAny && monthDue === 0 && (
+                                    <span className="text-[10.5px] font-bold text-emerald-700">{tr('Receipt', 'रसीद')}</span>
+                                  )}
+                                </div>
                               </div>
-
-                              <span className={cn('inline-flex w-fit items-center rounded-[3px] px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide', badgeCls)}>
-                                {badgeText}
-                              </span>
                             </button>
                           );
                         })}
@@ -1805,9 +1831,9 @@ export function FamilyDashboard() {
                     </VFCard>
 
                     {/* 2. Exam Fee & Other Charges Cards */}
-                    <VFCard bodyClassName="p-2.5">
+                    <VFCard bodyClassName="p-0 overflow-hidden">
                       <SectionHeader
-                        icon={<Receipt className="h-4 w-4 text-primary" />}
+                        icon={<Receipt className="h-3.5 w-3.5 text-primary" />}
                         title={tr('Exam Fee & Other Charges', 'परीक्षा शुल्क व अन्य शुल्क')}
                         right={
                           otherFeeInvoices.length > 0 ? (
@@ -1818,11 +1844,11 @@ export function FamilyDashboard() {
                         }
                       />
                       {otherFeeInvoices.length === 0 ? (
-                        <div className="py-4 text-center text-xs text-muted-foreground">
+                        <div className="p-4 text-center text-xs text-muted-foreground">
                           {tr('No separate exam fee or other fee invoices are posted right now.', 'अभी कोई अलग परीक्षा या अन्य शुल्क बिल जारी नहीं हुआ है।')}
                         </div>
                       ) : (
-                        <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        <div className="p-2.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                           {otherFeeInvoices.map((inv, idx) => {
                             const key = invKey(inv);
                             const head = classifyFeeHead(inv);
@@ -1953,12 +1979,13 @@ export function FamilyDashboard() {
 
                     {/* Recent Generated Payment Slips */}
                     {savedPaySlips.length > 0 && (
-                      <VFCard bodyClassName="p-2.5">
+                      <VFCard bodyClassName="p-0 overflow-hidden">
                         <SectionHeader
-                          icon={<Clock className="h-4 w-4 text-primary" />}
+                          icon={<Clock className="h-3.5 w-3.5 text-primary" />}
                           title={tr('Recent Payment Slips / Requests', 'हालिया भुगतान पर्चियाँ / अनुरोध')}
                         />
-                        <div className="mt-2 divide-y divide-border rounded-[4px] border border-border bg-white">
+                        <div className="p-2.5">
+                          <div className="divide-y divide-border rounded-[4px] border border-border bg-white">
                           {savedPaySlips.slice(0, 5).map((slip) => (
                             <div key={slip.refCode} className="px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                               <div className="min-w-0">
@@ -2000,6 +2027,7 @@ export function FamilyDashboard() {
                               </div>
                             </div>
                           ))}
+                          </div>
                         </div>
                       </VFCard>
                     )}
@@ -2154,11 +2182,7 @@ export function FamilyDashboard() {
                       </div>
                     )}
 
-                    <VFCard bodyClassName="p-0">
-                      <SectionHeader
-                        icon={<IndianRupee className="h-4 w-4 text-primary" />}
-                        title={isAllMode ? tr('All Children Fee History', 'सभी बच्चों का शुल्क इतिहास') : tr('Fee History & Receipts', 'शुल्क इतिहास व रसीदें')}
-                      />
+                    <VFCard bodyClassName="p-0 overflow-hidden">
                       {historyRows.length === 0 ? (
                         <div className="p-3">
                           <VFEmptyState compact title={tr('No fee records', 'कोई शुल्क रिकॉर्ड नहीं है')} description={tr('No fee invoices or receipts are posted yet.', 'अभी कोई बिल या रसीद उपलब्ध नहीं है।')} />
@@ -3365,12 +3389,16 @@ export function FamilyDashboard() {
                       ) : undefined
                     }
                   />
-                  <div className="p-2.5 space-y-2">
-                    <div className="flex items-center gap-2.5">
+                  <div className="p-2.5 space-y-2.5">
+                    <div className="flex items-center gap-3">
                       <VFAvatar src={focusedChild.avatar_url || undefined} alt={focusedChild.full_name} fallback={focusedChild.full_name} size="lg" />
                       <div className="min-w-0">
-                        <h3 className="text-sm font-black text-foreground truncate">{focusedChild.full_name}</h3>
-                        <p className="text-xs font-semibold text-muted-foreground truncate">{focusedChild.class_section || '—'}</p>
+                        <h3 className="text-lg font-black text-foreground leading-tight truncate">{focusedChild.full_name}</h3>
+                        {focusedChild.admission_number && (
+                          <p className="text-xs font-mono font-semibold text-muted-foreground truncate">
+                            {tr('ID', 'क्र.')}: {focusedChild.admission_number}
+                          </p>
+                        )}
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs">
@@ -3379,31 +3407,48 @@ export function FamilyDashboard() {
                         <div className="font-bold text-foreground truncate">{focusedChild.class_section || '—'}</div>
                       </div>
                       <div className="rounded-[4px] border border-border bg-slate-50 px-2.5 py-1.5">
-                        <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Admission #', 'प्रवेश क्र.')}</div>
-                        <div className="font-mono font-bold text-foreground truncate">{focusedChild.admission_number || '—'}</div>
-                      </div>
-                      <div className="rounded-[4px] border border-border bg-slate-50 px-2.5 py-1.5">
                         <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Roll No.', 'रोल नंबर')}</div>
                         <div className="font-mono font-bold text-foreground truncate">{focusedChild.roll_number || '—'}</div>
                       </div>
-                      <div className="rounded-[4px] border border-border bg-slate-50 px-2.5 py-1.5">
+                      <div className="col-span-2 rounded-[4px] border border-border bg-slate-50 px-2.5 py-1.5">
                         <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('House', 'सदन')}</div>
                         <div className="font-bold text-foreground truncate">{focusedChild.house_name || '—'}</div>
                       </div>
                     </div>
                     {(focusedChild.transport || focusedChild.hostel) && (
-                      <div className="pt-1.5 border-t border-border/70 flex flex-wrap gap-3 text-[11px] text-muted-foreground">
+                      <div className="space-y-2">
                         {focusedChild.transport && (
-                          <span className="inline-flex items-center gap-1">
-                            <Bus className="h-3.5 w-3.5 text-amber-700" />
-                            {focusedChild.transport.route} ({focusedChild.transport.stop})
-                          </span>
+                          <button
+                            type="button"
+                            onClick={() => go('/', { view: 'transport' })}
+                            className="w-full text-left rounded-[4px] border border-amber-300 bg-amber-50/70 hover:bg-amber-50 px-2.5 py-2 flex items-center justify-between gap-2.5 transition-colors cursor-pointer"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className="h-8 w-8 rounded-[4px] bg-amber-600 text-white flex items-center justify-center shrink-0">
+                                <Bus className="h-4 w-4" />
+                              </span>
+                              <div className="min-w-0">
+                                <div className="text-[10px] font-bold uppercase tracking-wide text-amber-800">{tr('School Bus / Transport', 'स्कूल बस / परिवहन')}</div>
+                                <div className="text-xs font-black text-slate-950 truncate">
+                                  {focusedChild.transport.route} · {focusedChild.transport.stop}
+                                </div>
+                              </div>
+                            </div>
+                            <ArrowRight className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                          </button>
                         )}
                         {focusedChild.hostel && (
-                          <span className="inline-flex items-center gap-1">
-                            <Home className="h-3.5 w-3.5 text-blue-700" />
-                            {focusedChild.hostel.block} · {focusedChild.hostel.room}
-                          </span>
+                          <div className="w-full rounded-[4px] border border-blue-200 bg-blue-50/60 px-2.5 py-2 flex items-center gap-2.5">
+                            <span className="h-8 w-8 rounded-[4px] bg-blue-600 text-white flex items-center justify-center shrink-0">
+                              <Home className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-[10px] font-bold uppercase tracking-wide text-blue-800">{tr('Hostel', 'छात्रावास')}</div>
+                              <div className="text-xs font-black text-slate-950 truncate">
+                                {focusedChild.hostel.block} · {focusedChild.hostel.room}
+                              </div>
+                            </div>
+                          </div>
                         )}
                       </div>
                     )}
