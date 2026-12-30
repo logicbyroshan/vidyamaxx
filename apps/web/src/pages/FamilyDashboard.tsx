@@ -837,12 +837,11 @@ export function FamilyDashboard() {
                           <span>Grade : ${escapeHtml(overallGrade)}</span>
                           <span style="color:${isPass ? '#047857' : '#be123c'};">Result : ${isPass ? 'PASS' : 'FAIL'}</span>
                         </div>
-                        <div style="margin-top:46px;display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;padding:0 12px;">
-                          <div style="border-top:1px solid #0f172a;padding-top:4px;width:150px;text-align:center;">Class Teacher's Sign.</div>
-                          <div style="border-top:1px solid #0f172a;padding-top:4px;width:150px;text-align:center;">Office Seal</div>
-                          <div style="border-top:1px solid #0f172a;padding-top:4px;width:150px;text-align:center;">Principal's Sign.</div>
+                        <div style="margin-top:16px;padding:8px 12px;border:1px solid #cbd5e1;background:#f8fafc;border-radius:4px;font-size:11px;color:#334155;display:flex;justify-content:space-between;align-items:center;">
+                          <span><strong>Digitally Issued Result</strong> · ${escapeHtml(schoolTitle)}</span>
+                          <span>Generated: ${escapeHtml(new Date().toLocaleDateString('en-IN'))}</span>
                         </div>
-                        <p style="margin-top:18px;padding-top:8px;border-top:1px solid #cbd5e1;font-size:10px;color:#475569;"><strong>Disclaimer:</strong> This online marksheet is for immediate student reference only. It cannot be treated as an original marksheet until signed and stamped by the school office.</p>
+                        <p style="margin-top:10px;font-size:10px;color:#64748b;"><strong>Note:</strong> This is a computer-generated digital result for immediate student reference. No physical signature or office seal is required.</p>
                       </div>
                     </body></html>`);
                 };
@@ -970,21 +969,17 @@ export function FamilyDashboard() {
                             </span>
                           </div>
 
-                          {/* Signatures Row */}
-                          <div className="pt-4 grid grid-cols-3 gap-3 text-center text-[11px] font-semibold text-slate-600">
-                            <div className="border-t border-slate-300 pt-1">{tr("Class Teacher's Sign.", 'कक्षा शिक्षक हस्ताक्षर')}</div>
-                            <div className="border-t border-slate-300 pt-1">{tr('Office Seal', 'कार्यालय मुहर')}</div>
-                            <div className="border-t border-slate-300 pt-1">{tr("Principal's Sign.", 'प्राचार्य हस्ताक्षर')}</div>
+                          {/* Digital Issuance Footer */}
+                          <div className="rounded-[4px] border border-slate-200 bg-slate-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                            <span>
+                              <strong className="text-slate-800">{tr('Digitally Issued Result', 'डिजिटल रूप से जारी परिणाम')}</strong>
+                              {' · '}
+                              {schoolTitle}
+                            </span>
+                            <span className="font-medium">
+                              {tr('Computer-generated · No physical seal or signature required', 'कंप्यूटर-जनित · मुहर या हस्ताक्षर की आवश्यकता नहीं')}
+                            </span>
                           </div>
-
-                          {/* Disclaimer */}
-                          <p className="pt-2 border-t border-slate-200 text-[11px] text-slate-600 leading-snug">
-                            <strong className="text-rose-700">{tr('Disclaimer', 'अस्वीकरण')} :</strong>{' '}
-                            {tr(
-                              'The results published online are for immediate student reference. Use Export E-Result for the printable official marksheet format.',
-                              'ऑनलाइन प्रकाशित परिणाम तत्काल जानकारी के लिए हैं। मुद्रण योग्य आधिकारिक अंकतालिका के लिए ई-रिजल्ट डाउनलोड करें।',
-                            )}
-                          </p>
                         </div>
                       </VFCard>
                     )}
@@ -1111,9 +1106,9 @@ export function FamilyDashboard() {
                           <div>• Report at least 20 minutes prior to the scheduled exam time.</div>
                           <div>• Electronic gadgets and smartwatches are strictly prohibited.</div>
                         </div>
-                        <div style="margin-top:42px;display:flex;justify-content:space-between;font-size:11px;font-weight:700;">
-                          <div style="border-top:1px solid #0f172a;padding-top:4px;width:160px;text-align:center;">Issued: ${escapeHtml(new Date(card.issuedAt).toLocaleDateString('en-IN'))}</div>
-                          <div style="border-top:1px solid #0f172a;padding-top:4px;width:190px;text-align:center;">Principal / Controller of Exams</div>
+                        <div style="margin-top:16px;padding:8px 12px;border:1px solid #cbd5e1;background:#f8fafc;border-radius:4px;font-size:11px;color:#334155;display:flex;justify-content:space-between;align-items:center;">
+                          <span><strong>Digitally Issued Admit Card</strong> · Issued: ${escapeHtml(new Date(card.issuedAt).toLocaleDateString('en-IN'))}</span>
+                          <span>No physical seal or signature required</span>
                         </div>
                       </div>
                     </body></html>`);
@@ -1487,8 +1482,8 @@ export function FamilyDashboard() {
                   <tbody>${rowsHtml}</tbody>
                 </table>
                 <div style="margin-top:14px;text-align:right;font-size:13px;"><strong>${opts.isReceipt ? `Total Paid: ${escapeHtml(currency.format(totalPaidPrint))} · ` : ''}Balance Due: ${escapeHtml(currency.format(totalDuePrint))}</strong></div>
-                <div style="margin-top:26px;display:flex;justify-content:space-between;font-size:11px;color:#475569;"><span>Accounts Office Seal &amp; Sign</span><span>Parent / Student Sign</span></div>
-                <p style="margin-top:14px;font-size:10.5px;color:#64748b;">${opts.isReceipt ? 'Computer-generated fee statement. Verified against the school fee ledger.' : 'Present this payment slip with your chosen payment mode (UPI, Online, RTGS/NEFT, Cheque, or Cash). Your official receipt will be issued after accounts verification.'}</p>
+                <div style="margin-top:18px;padding:8px 12px;border:1px solid #cbd5e1;background:#f8fafc;border-radius:4px;font-size:10.5px;color:#334155;display:flex;justify-content:space-between;"><span><strong>Digitally Generated</strong> · ${escapeHtml(data.school_name || 'AdarshFlow School')}</span><span>No physical seal or signature required</span></div>
+                <p style="margin-top:8px;font-size:10.5px;color:#64748b;">${opts.isReceipt ? 'Computer-generated fee statement verified against the school fee ledger.' : 'Present this reference slip with your chosen payment mode (UPI, Online, RTGS/NEFT, Cheque, or Cash). Your official digital receipt will be issued after accounts verification.'}</p>
               </body></html>`);
             };
 

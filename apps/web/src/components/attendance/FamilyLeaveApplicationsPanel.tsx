@@ -68,12 +68,14 @@ export function FamilyLeaveApplicationsPanel({
 
   const formattedLetter = React.useMemo(() => {
     const dateRange = fromDate === toDate ? fromDate : `${fromDate} to ${toDate}`;
-    const bodyReason = reasonNote.trim() || tr('[Write your reason above]', '[ऊपर कारण लिखें]');
+    const bodyReason = reasonNote.trim() || tr('[Write your reason above]', '[ऊपर अपना कारण लिखें]');
+    const displayName = studentName || tr('Student', 'विद्यार्थी');
+    const displayClass = studentClass || tr('my class', 'मेरी कक्षा');
     if (isHindi) {
-      return `सेवा में,\nप्रधानाचार्य / कक्षा शिक्षक,\n\nविषय: ${leaveType} हेतु आवेदन (${dateRange})\n\nमहोदय / महोदया,\nसविनय निवेदन है कि मैं ${studentName || 'विद्यार्थी'} (${studentClass || 'कक्षा'}) दिनांक ${dateRange} को विद्यालय में उपस्थित होने में असमर्थ हूँ।\n\nकारण: ${bodyReason}\n\nकृपया मुझे उक्त तिथियों का अवकाश प्रदान करने की कृपा करें।\n\nधन्यवाद,\n${studentName || 'विद्यार्थी / अभिभावक'}`;
+      return `दिनांक: ${today}\n\nसेवा में,\nप्रधानाचार्य / कक्षा शिक्षक,\n\nविषय: ${leaveType} हेतु अवकाश आवेदन (${dateRange})\n\nमहोदय / महोदया,\n\nसविनय निवेदन है कि मैं, ${displayName}, कक्षा ${displayClass} का/की विद्यार्थी हूँ। निम्नलिखित कारण से मैं दिनांक ${dateRange} को विद्यालय में उपस्थित होने में असमर्थ रहूँगा/रहूँगी:\n\n${bodyReason}\n\nअतः आपसे विनम्र निवेदन है कि मुझे उक्त तिथि/तिथियों का अवकाश प्रदान करने की कृपा करें। वापस आने पर मैं छूटा हुआ समस्त कक्षा कार्य पूर्ण कर लूँगा/लूँगी।\n\nधन्यवाद!\n\nआपका/आपकी आज्ञाकारी शिष्य/शिष्या,\n${displayName}${studentClass ? `\nकक्षा: ${studentClass}` : ''}${admissionNumber ? `\nप्रवेश क्र.: ${admissionNumber}` : ''}`;
     }
-    return `To,\nThe Principal / Class Teacher,\n\nSubject: Application for ${leaveType} (${dateRange})\n\nRespected Sir / Madam,\nI respectfully request leave for ${studentName || 'the student'} (${studentClass || 'Class'}) for ${dateRange}.\n\nReason: ${bodyReason}\n\nKindly grant leave for the mentioned date(s).\n\nYours faithfully,\n${studentName || 'Student / Parent'}`;
-  }, [leaveType, fromDate, toDate, reasonNote, studentName, studentClass, isHindi]);
+    return `Date: ${today}\n\nTo,\nThe Principal / Class Teacher,\n\nSubject: Application for ${leaveType} (${dateRange})\n\nRespected Sir / Madam,\n\nI, ${displayName}, a student of ${displayClass}, respectfully request leave for ${dateRange} due to the following reason:\n\n${bodyReason}\n\nI kindly request you to grant me leave for the mentioned date(s). I will make sure to catch up on all missed classwork and assignments upon my return.\n\nThank you for your understanding.\n\nYours obediently,\n${displayName}${studentClass ? `\nClass: ${studentClass}` : ''}${admissionNumber ? `\nAdmission No.: ${admissionNumber}` : ''}`;
+  }, [leaveType, fromDate, toDate, reasonNote, studentName, studentClass, admissionNumber, isHindi, today]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -296,13 +298,18 @@ export function FamilyLeaveApplicationsPanel({
           />
 
           {composeMode === 'write' && (
-            <div className="space-y-1">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                {tr('Formatted Application Preview', 'फ़ॉर्मेटेड आवेदन पूर्वावलोकन')}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {tr('Application Preview', 'आवेदन पूर्वावलोकन')}
+                </span>
+                <span className="text-[10.5px] font-medium text-muted-foreground">
+                  {tr('Sent directly to Admin & Class Teacher', 'सीधे एडमिन व कक्षा शिक्षक को भेजा जाएगा')}
+                </span>
               </div>
-              <pre className="whitespace-pre-wrap font-sans text-xs text-slate-800 bg-slate-50 border border-border rounded-[4px] p-2.5 leading-relaxed">
+              <div className="rounded-[4px] border border-slate-200 bg-white shadow-2xs p-3 text-xs text-slate-800 whitespace-pre-wrap leading-relaxed font-sans">
                 {formattedLetter}
-              </pre>
+              </div>
             </div>
           )}
         </form>
