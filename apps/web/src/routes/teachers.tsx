@@ -46,6 +46,7 @@ import { apiClient, extractApiList } from '@vidyafloww/api';
 import { escapeCsvCell } from '@vidyafloww/utils';
 import { escapeHtml, printHtmlViaIframe } from '../components/profile/types';
 import { mapApiStaffToRecord, type ApiStaffRow, type StaffRecord } from '../lib/personProfiles';
+import { showCompletionModal } from '../lib/actionModal';
 import { showToast } from '../layouts/ToastContainer';
 
 export const Route = createFileRoute('/teachers')({
@@ -308,6 +309,25 @@ function StaffPage() {
         description: `${createdName} registered under ID ${createdCode} in database.`,
         type: 'success',
       });
+      showCompletionModal({
+        title: lang === 'hi' ? 'स्टाफ प्रोफ़ाइल बनाई गई' : 'Staff Profile Created',
+        description:
+          lang === 'hi'
+            ? `${createdName} (${createdCode}) को सफलतापूर्वक जोड़ा गया।`
+            : `${createdName} (${createdCode}) has been onboarded. Opening their profile so you can configure documents, payroll, subjects, and access.`,
+        details: [
+          { label: lang === 'hi' ? 'स्टाफ आईडी' : 'Staff ID', value: createdCode, mono: true },
+          ...(classMentorLabel
+            ? [{ label: lang === 'hi' ? 'क्लास टीचर' : 'Class Teacher', value: classMentorLabel }]
+            : []),
+        ],
+      });
+      if (createdStaffId) {
+        void navigate({
+          to: '/teachers/$staffId',
+          params: { staffId: String(createdStaffId) },
+        });
+      }
     } catch (err) {
       addNotification({
         title: 'Onboarding Failed',

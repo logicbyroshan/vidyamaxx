@@ -36,6 +36,7 @@ import {
   Copy,
   Download,
   Edit3,
+  ExternalLink,
   FileText,
   History,
   MessageSquare,
@@ -753,16 +754,26 @@ function StaffProfilePage() {
 
           {/* Bottom Quick KPI Strip */}
           <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-300">
-            <div className="p-2 rounded-[4px] border border-slate-400 bg-slate-100">
+            <button
+              type="button"
+              onClick={() => navigate({ to: '/timetable', search: { view: 'load' } as never })}
+              title={isHindi ? 'शिक्षक कार्यभार खोलें' : 'Open Teacher Load'}
+              className="p-2 rounded-[4px] border border-slate-400 bg-slate-100 hover:bg-slate-200 text-left cursor-pointer transition-colors"
+            >
               <p className="text-[10px] font-bold uppercase text-slate-700">{isHindi ? 'साप्ताहिक भार' : 'Load'}</p>
               <p className="text-sm font-black font-mono text-slate-950 leading-tight mt-0.5">
                 {activeStaff.weeklyPeriods}/{activeStaff.maxWeeklyPeriods}
               </p>
-            </div>
-            <div className="p-2 rounded-[4px] border border-emerald-400 bg-emerald-50">
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate({ to: '/teachers', search: { view: 'attendance' } as never })}
+              title={isHindi ? 'स्टाफ उपस्थिति खोलें' : 'Open Staff Attendance'}
+              className="p-2 rounded-[4px] border border-emerald-400 bg-emerald-50 hover:bg-emerald-100 text-left cursor-pointer transition-colors"
+            >
               <p className="text-[10px] font-bold uppercase text-emerald-900">{isHindi ? 'उपस्थिति' : 'Attendance'}</p>
               <p className="text-sm font-black font-mono text-emerald-800 leading-tight mt-0.5">{activeStaff.attendance}</p>
-            </div>
+            </button>
           </div>
         </VFCard>
 
@@ -879,17 +890,51 @@ function StaffProfilePage() {
               </div>
 
               {activeStaff.classTeacherOf && (
-                <div className="p-2.5 rounded-[4px] border border-emerald-500 bg-emerald-50 flex items-center justify-between gap-2 text-xs shadow-sm">
+                <div className="p-2.5 rounded-[4px] border border-emerald-500 bg-emerald-50 flex items-center justify-between gap-2 text-xs shadow-sm flex-wrap">
                   <span className="font-bold text-emerald-950">
                     {isHindi ? 'कक्षा शिक्षक:' : 'Class Teacher:'} {activeStaff.classTeacherOf.grade} – {activeStaff.classTeacherOf.section} ({activeStaff.classTeacherOf.room})
                   </span>
-                  <VFBadge variant="success">
-                    {activeStaff.classTeacherOf.studentCount} {isHindi ? 'छात्र' : 'Students'}
-                  </VFBadge>
+                  <div className="flex items-center gap-2">
+                    <VFBadge variant="success">
+                      {activeStaff.classTeacherOf.studentCount} {isHindi ? 'छात्र' : 'Students'}
+                    </VFBadge>
+                    <VFButton
+                      size="sm"
+                      variant="outline"
+                      className="h-6 px-2 text-[11px] bg-white"
+                      rightIcon={<ExternalLink className="h-3 w-3" />}
+                      onClick={() => navigate({ to: '/academics', search: { view: 'classes' } as never })}
+                    >
+                      {isHindi ? 'कक्षा खोलें' : 'Open Class'}
+                    </VFButton>
+                  </div>
                 </div>
               )}
 
-              <VFCard title={isHindi ? 'आवंटित समय-सारणी' : 'Assigned Timetable Slots'} bodyClassName="p-0">
+              <VFCard
+                title={isHindi ? 'आवंटित समय-सारणी' : 'Assigned Timetable Slots'}
+                actions={
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <VFButton
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2 text-xs"
+                      onClick={() => navigate({ to: '/academics', search: { view: 'class-teachers' } as never })}
+                    >
+                      {isHindi ? 'क्लास टीचर' : 'Class Teachers'}
+                    </VFButton>
+                    <VFButton
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2 text-xs"
+                      onClick={() => navigate({ to: '/academics', search: { view: 'subject-matrix' } as never })}
+                    >
+                      {isHindi ? 'विषय आवंटन' : 'Assign Subjects'}
+                    </VFButton>
+                  </div>
+                }
+                bodyClassName="p-0"
+              >
                 <VFTable className="text-xs border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
                   <VFTableHead>
                     <VFTableRow>
@@ -932,7 +977,21 @@ function StaffProfilePage() {
                 <VFStatCard title={isHindi ? 'बैंक खाता' : 'Bank Account'} value={activeStaff.bankAccountNo || '—'} accentColor="primary" icon={<ShieldCheck />} />
               </div>
 
-              <VFCard title={isHindi ? 'वेतन संरचना' : 'Compensation Breakdown'} bodyClassName="p-0">
+              <VFCard
+                title={isHindi ? 'वेतन संरचना' : 'Compensation Breakdown'}
+                actions={
+                  <VFButton
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2.5 text-xs"
+                    rightIcon={<ExternalLink className="h-3 w-3" />}
+                    onClick={() => navigate({ to: '/teachers', search: { view: 'payroll' } as never })}
+                  >
+                    {isHindi ? 'पेरोल खोलें' : 'Open Payroll'}
+                  </VFButton>
+                }
+                bodyClassName="p-0"
+              >
                 <div className="divide-y divide-slate-200 text-xs">
                   <div className="px-3 py-2 flex justify-between">
                     <span className="text-slate-700 font-medium">{isHindi ? 'मूल वेतन' : 'Basic Pay'}</span>

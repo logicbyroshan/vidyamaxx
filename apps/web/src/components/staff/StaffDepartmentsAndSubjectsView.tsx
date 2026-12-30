@@ -505,12 +505,21 @@ export function StaffSubjectsAndClassTeacherView({
       accessorKey: 'name',
       header: tr('Staff Member', 'स्टाफ सदस्य'),
       cell: (r: StaffRecord) => (
-        <div>
-          <div className="font-semibold text-xs text-foreground">{r.name}</div>
+        <button
+          type="button"
+          onClick={() =>
+            navigate({
+              to: '/teachers/$staffId',
+              params: { staffId: String(r.id) },
+            })
+          }
+          className="text-left group cursor-pointer"
+        >
+          <div className="font-semibold text-xs text-primary group-hover:underline">{r.name}</div>
           <div className="text-[11px] text-muted-foreground font-mono">
             {r.code} • {r.department}
           </div>
-        </div>
+        </button>
       ),
     },
     {

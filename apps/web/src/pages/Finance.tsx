@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import {
   AlertTriangle,
   Archive,
@@ -8,6 +9,7 @@ import {
   CheckCircle2,
   Clock,
   Download,
+  ExternalLink,
   FileSpreadsheet,
   IndianRupee,
   Layers,
@@ -274,6 +276,7 @@ function FinanceWorkspace({
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const scope = useGlobalStore((s) => s.activeMembership);
   const branch = useGlobalStore((s) => s.activeBranchId);
 
@@ -1528,8 +1531,32 @@ function FinanceWorkspace({
                   <VFTableRow key={r.id}>
                     <VFTableCell className="font-mono font-semibold">{r.invoice_number}</VFTableCell>
                     <VFTableCell>
-                      {r.student_name} · {r.admission_number}
-                      {r.class_section_label ? ` (${r.class_section_label})` : ''}
+                      {r.student ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void navigate({
+                              to: '/students/$studentId',
+                              params: { studentId: String(r.student) },
+                            });
+                          }}
+                          className="text-left group cursor-pointer"
+                        >
+                          <span className="font-semibold text-primary group-hover:underline">
+                            {r.student_name}
+                          </span>
+                          <span className="text-slate-600">
+                            {' '}· {r.admission_number}
+                            {r.class_section_label ? ` (${r.class_section_label})` : ''}
+                          </span>
+                        </button>
+                      ) : (
+                        <>
+                          {r.student_name} · {r.admission_number}
+                          {r.class_section_label ? ` (${r.class_section_label})` : ''}
+                        </>
+                      )}
                     </VFTableCell>
                     <VFTableCell>
                       <span>{r.period_label || translatePaymentPlan(r.payment_plan)}</span>
@@ -2224,9 +2251,30 @@ function FinanceWorkspace({
         }
         headerActions={
           currentInvoice ? (
-            <VFBadge variant={statusTone(currentInvoice.status)}>
-              {statusLabel(currentInvoice.status)}
-            </VFBadge>
+            <div className="flex items-center gap-1.5">
+              {currentInvoice.student && (
+                <VFButton
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2 text-xs rounded-[4px]"
+                  rightIcon={<ExternalLink className="h-3 w-3" />}
+                  onClick={() => {
+                    const stuId = String(currentInvoice.student);
+                    setSelectedInvoiceId(null);
+                    void navigate({
+                      to: '/students/$studentId',
+                      params: { studentId: stuId },
+                    });
+                  }}
+                >
+                  {t('Profile', 'प्रोफ़ाइल')}
+                </VFButton>
+              )}
+              <VFBadge variant={statusTone(currentInvoice.status)}>
+                {statusLabel(currentInvoice.status)}
+              </VFBadge>
+            </div>
           ) : undefined
         }
         className="max-w-2xl"
