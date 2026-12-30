@@ -35,15 +35,18 @@ import {
   Download,
   ExternalLink,
   FileSpreadsheet,
+  FileText,
   GraduationCap,
   Layers,
   Pencil,
   Plus,
   Printer,
   RotateCcw,
+  Search,
   UserCheck,
   Users,
   UserX,
+  X,
 } from 'lucide-react';
 import { printHtmlViaIframe } from '../profile/types';
 import { UnsavedChangesDialog } from '../common/UnsavedChangesDialog';
@@ -1496,9 +1499,116 @@ function trLabel(hi: boolean, en: string, hiText: string) {
   return hi ? hiText : en;
 }
 
-// 2. Student Promotion (Class-first + Marks-based Minimum % Rule + Confirm Modal)
+interface ApiStudentItem {
+  id: string;
+  admission_number: string;
+  full_name: string;
+  class_section_label?: string;
+  grade_class_name?: string;
+  section_name?: string;
+  roll_number?: string | number | null;
+  house_name?: string;
+  father_name?: string;
+  guardian_name?: string;
+  guardian_phone?: string;
+  status: string;
+  photo_url?: string;
+  avatar_url?: string;
+}
+
+interface OverviewSummaryData {
+  total: number;
+  active: number;
+  graduated: number;
+  other: number;
+  total_classes: number;
+  total_sections: number;
+  class_breakdown: Array<{
+    id: string;
+    name: string;
+    stage: string;
+    numeric_grade: number;
+    total: number;
+    active: number;
+    sections: Array<{ id: string; name: string; total: number; active: number }>;
+  }>;
+  houses: Array<{ name: string; count: number }>;
+}
+
+async function fetchAllStudentsForScope(params: {
+  gradeClassId?: string;
+  sectionId?: string;
+  status?: string;
+}): Promise<ApiStudentItem[]> {
+  const out: ApiStudentItem[] = [];
+  let page = 1;
+  let totalPages = 1;
+  do {
+    const q: Record<string, string | number> = { page, page_size: 100 };
+    if (params.gradeClassId) q.grade_class = params.gradeClassId;
+    if (params.sectionId) q.section = params.sectionId;
+    if (params.status) q.status = params.status;
+    const res = await apiClient.get(API_ENDPOINTS.STUDENTS.LIST, { params: q });
+    const rows = extractApiList<ApiStudentItem>(res);
+    out.push(...rows);
+    const payload = res.data as { total_pages?: number; count?: number };
+    totalPages =
+      typeof payload?.total_pages === 'number'
+        ? payload.total_pages
+        : Math.max(1, Math.ceil((payload?.count ?? out.length) / 100));
+    page += 1;
+  } while (page <= totalPages && page <= 30);
+  return out;
+}
+
+function buildTcCardHtml(
+  s: {
+    name: string;
+    admNo: string;
+    classLabel: string;
+    guardian: string;
+    status: string;
+  },
+  opts: {
+    leavingDate: string;
+    reason: string;
+    conduct: string;
+    duesStatus: string;
+    remarks: string;
+    session: string;
+    pageBreak?: boolean;
+  }
+): string {
+  const breakStyle = opts.pageBreak ? 'page-break-after:always;' : '';
+  return `<div style="font-family:'Segoe UI',Arial,sans-serif;padding:30px;border:2px solid #0f172a;margin-bottom:18px;${breakStyle}">
+    <div style="text-align:center;border-bottom:2px solid #0f172a;padding-bottom:12px;margin-bottom:18px">
+      <h2 style="margin:0;letter-spacing:1.2px;font-size:20px;color:#0f172a">TRANSFER CERTIFICATE (TC)</h2>
+      <p style="margin:4px 0 0;font-size:12px;color:#475569">Academic Session: ${escapeHtml(opts.session)} &nbsp;|&nbsp; Issue Date: ${escapeHtml(opts.leavingDate)}</p>
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:13px">
+      <tbody>
+        <tr><td style="padding:7px 10px;border:1px solid #cbd5e1;width:36%;font-weight:600;background:#f8fafc">Student Name</td><td style="padding:7px 10px;border:1px solid #cbd5e1;font-weight:700">${escapeHtml(s.name)}</td></tr>
+        <tr><td style="padding:7px 10px;border:1px solid #cbd5e1;font-weight:600;background:#f8fafc">Admission Number</td><td style="padding:7px 10px;border:1px solid #cbd5e1;font-family:monospace">${escapeHtml(s.admNo)}</td></tr>
+        <tr><td style="padding:7px 10px;border:1px solid #cbd5e1;font-weight:600;background:#f8fafc">Class / Section Last Attended</td><td style="padding:7px 10px;border:1px solid #cbd5e1">${escapeHtml(s.classLabel || '—')}</td></tr>
+        <tr><td style="padding:7px 10px;border:1px solid #cbd5e1;font-weight:600;background:#f8fafc">Father / Guardian Name</td><td style="padding:7px 10px;border:1px solid #cbd5e1">${escapeHtml(s.guardian || '—')}</td></tr>
+        <tr><td style="padding:7px 10px;border:1px solid #cbd5e1;font-weight:600;background:#f8fafc">Date of Leaving</td><td style="padding:7px 10px;border:1px solid #cbd5e1">${escapeHtml(opts.leavingDate)}</td></tr>
+        <tr><td style="padding:7px 10px;border:1px solid #cbd5e1;font-weight:600;background:#f8fafc">Reason for Leaving</td><td style="padding:7px 10px;border:1px solid #cbd5e1">${escapeHtml(opts.reason || '—')}</td></tr>
+        <tr><td style="padding:7px 10px;border:1px solid #cbd5e1;font-weight:600;background:#f8fafc">Fee Dues Status</td><td style="padding:7px 10px;border:1px solid #cbd5e1">${escapeHtml(opts.duesStatus)}</td></tr>
+        <tr><td style="padding:7px 10px;border:1px solid #cbd5e1;font-weight:600;background:#f8fafc">General Conduct</td><td style="padding:7px 10px;border:1px solid #cbd5e1">${escapeHtml(opts.conduct)}</td></tr>
+        ${opts.remarks ? `<tr><td style="padding:7px 10px;border:1px solid #cbd5e1;font-weight:600;background:#f8fafc">Remarks</td><td style="padding:7px 10px;border:1px solid #cbd5e1">${escapeHtml(opts.remarks)}</td></tr>` : ''}
+      </tbody>
+    </table>
+    <div style="display:flex;justify-content:space-between;margin-top:44px;font-size:12px;color:#334155">
+      <div style="text-align:center;min-width:140px;border-top:1px solid #64748b;padding-top:6px">Class Teacher</div>
+      <div style="text-align:center;min-width:140px;border-top:1px solid #64748b;padding-top:6px">Office Clerk</div>
+      <div style="text-align:center;min-width:140px;border-top:1px solid #64748b;padding-top:6px">Principal</div>
+    </div>
+  </div>`;
+}
+
+// 2. Student Promotion (Form-first: Class + Rules → Summary + Review Drawer → Promote)
 export function StudentPromotionView({
-  students,
+  students: _students,
   onPromoted,
 }: {
   students: BasicStudentRow[];
@@ -1506,12 +1616,17 @@ export function StudentPromotionView({
 }) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
-  const [sourceClass, setSourceClass] = React.useState('');
-  const [sourceSection, setSourceSection] = React.useState('');
+  const tr = (en: string, h: string) => (hi ? h : en);
+
+  const [sourceClassId, setSourceClassId] = React.useState('');
+  const [sourceSectionId, setSourceSectionId] = React.useState('');
   const [selectedExamCode, setSelectedExamCode] = React.useState('');
   const [minPct, setMinPct] = React.useState('33');
   const [holdBelowThreshold, setHoldBelowThreshold] = React.useState(true);
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
+  const [manualOverride, setManualOverride] = React.useState(false);
+  const [reviewOpen, setReviewOpen] = React.useState(false);
+  const [reviewSearch, setReviewSearch] = React.useState('');
   const [targetSessionId, setTargetSessionId] = React.useState('');
   const [targetClassId, setTargetClassId] = React.useState('');
   const [targetSectionId, setTargetSectionId] = React.useState('');
@@ -1540,27 +1655,45 @@ export function StudentPromotionView({
       return extractApiList<ExamMarkRow>(res);
     },
   });
+  const scopeStudentsQuery = useQuery({
+    queryKey: ['students-promotion-scope', sourceClassId, sourceSectionId],
+    enabled: Boolean(sourceClassId),
+    queryFn: () =>
+      fetchAllStudentsForScope({
+        gradeClassId: sourceClassId,
+        sectionId: sourceSectionId || undefined,
+        status: 'active',
+      }),
+  });
 
   const sessions = sessionsQuery.data ?? [];
-  const classes = classesQuery.data ?? [];
-  const examCycles = examCyclesQuery.data ?? [];
-  const targetClass = classes.find((c) => c.id === targetClassId);
-  const availableSections = targetClass?.sections ?? [];
-
-  const classOptions = React.useMemo(
-    () => Array.from(new Set(students.map((s) => s.class).filter(Boolean))).sort(),
-    [students]
+  const classes = React.useMemo(
+    () =>
+      [...(classesQuery.data ?? [])].sort(
+        (a, b) => (a.numeric_grade ?? a.numeric_order ?? 999) - (b.numeric_grade ?? b.numeric_order ?? 999)
+      ),
+    [classesQuery.data]
   );
-  const sectionOptions = React.useMemo(() => {
-    if (!sourceClass) return [];
-    return Array.from(
-      new Set(
-        students
-          .filter((s) => s.class === sourceClass && s.section)
-          .map((s) => String(s.section))
-      )
-    ).sort();
-  }, [students, sourceClass]);
+  const examCycles = examCyclesQuery.data ?? [];
+  const sourceClass = classes.find((c) => c.id === sourceClassId);
+  const sourceSections = sourceClass?.sections ?? [];
+  const targetClass = classes.find((c) => c.id === targetClassId);
+  const targetSections = targetClass?.sections ?? [];
+  const classStudents = scopeStudentsQuery.data ?? [];
+
+  // Auto-suggest next numeric grade as target class when source class changes
+  React.useEffect(() => {
+    if (!sourceClass) return;
+    const srcGrade = sourceClass.numeric_grade ?? sourceClass.numeric_order;
+    if (typeof srcGrade === 'number') {
+      const next = classes.find(
+        (c) => (c.numeric_grade ?? c.numeric_order ?? -1) === srcGrade + 1
+      );
+      if (next && !targetClassId) {
+        setTargetClassId(next.id);
+      }
+    }
+  }, [sourceClass, classes, targetClassId]);
 
   const marksPctByAdm = React.useMemo(() => {
     const totals = new Map<string, { obt: number; max: number }>();
@@ -1585,26 +1718,15 @@ export function StudentPromotionView({
   const thresholdNum = Math.max(0, Math.min(100, Number(minPct) || 0));
 
   const getStudentPct = React.useCallback(
-    (s: BasicStudentRow): number | null => {
-      if (marksPctByAdm.has(s.admNo)) return marksPctByAdm.get(s.admNo) ?? null;
+    (s: ApiStudentItem): number | null => {
+      if (marksPctByAdm.has(s.admission_number)) return marksPctByAdm.get(s.admission_number) ?? null;
       return null;
     },
     [marksPctByAdm]
   );
 
-  // ONLY show students after a source Class is selected
-  const classStudents = React.useMemo(() => {
-    if (!sourceClass) return [];
-    return students.filter((s) => {
-      if (String(s.status).toLowerCase() !== 'active') return false;
-      if (s.class !== sourceClass) return false;
-      if (sourceSection && String(s.section || '') !== sourceSection) return false;
-      return true;
-    });
-  }, [students, sourceClass, sourceSection]);
-
   const evalStatus = React.useCallback(
-    (s: BasicStudentRow): 'pass' | 'below' | 'missing' => {
+    (s: ApiStudentItem): 'pass' | 'below' | 'missing' => {
       const pct = getStudentPct(s);
       if (pct === null) return 'missing';
       return pct >= thresholdNum ? 'pass' : 'below';
@@ -1615,10 +1737,7 @@ export function StudentPromotionView({
   const eligiblePassIds = React.useMemo(
     () =>
       classStudents
-        .filter((s) => {
-          const st = evalStatus(s);
-          return holdBelowThreshold ? st !== 'below' : true;
-        })
+        .filter((s) => (holdBelowThreshold ? evalStatus(s) !== 'below' : true))
         .map((s) => s.id),
     [classStudents, evalStatus, holdBelowThreshold]
   );
@@ -1627,61 +1746,85 @@ export function StudentPromotionView({
   const belowCount = classStudents.filter((s) => evalStatus(s) === 'below').length;
   const missingCount = classStudents.filter((s) => evalStatus(s) === 'missing').length;
 
-  // Auto-apply threshold whenever source class/section/threshold/toggle changes
   React.useEffect(() => {
-    if (!sourceClass) {
+    if (!sourceClassId) {
       setSelectedIds([]);
+      setManualOverride(false);
       return;
     }
     setSelectedIds(eligiblePassIds);
-  }, [sourceClass, sourceSection, thresholdNum, holdBelowThreshold, selectedExamCode]);
+    setManualOverride(false);
+  }, [sourceClassId, sourceSectionId, thresholdNum, holdBelowThreshold, selectedExamCode, scopeStudentsQuery.data]);
 
-  const toggleId = (id: string) =>
+  const filteredReviewStudents = React.useMemo(() => {
+    const q = reviewSearch.trim().toLowerCase();
+    if (!q) return classStudents;
+    return classStudents.filter(
+      (s) =>
+        s.full_name.toLowerCase().includes(q) ||
+        s.admission_number.toLowerCase().includes(q)
+    );
+  }, [classStudents, reviewSearch]);
+
+  const toggleId = (id: string) => {
+    setManualOverride(true);
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
 
   const unsavedGuard = useUnsavedChangesGuard({
-    isDirty: selectedIds.length > 0,
+    isDirty: manualOverride && selectedIds.length > 0,
     enabled: !busy,
-    description: hi
-      ? `पदोन्नति के लिए ${selectedIds.length} छात्र चयनित हैं लेकिन अभी सबमिट नहीं किए गए हैं। बाहर जाने पर यह चयन हट जाएगा।`
-      : `You have ${selectedIds.length} student(s) selected for promotion that have not been submitted yet. Leaving now will clear your selection.`,
-    onDiscard: () => setSelectedIds([]),
+    description: tr(
+      `You have custom overrides for ${selectedIds.length} student(s). Leaving now will reset your selection.`,
+      `आपने ${selectedIds.length} छात्रों के चयन में बदलाव किया है। बाहर जाने पर यह रीसेट हो जाएगा।`
+    ),
+    onDiscard: () => {
+      setSelectedIds([]);
+      setManualOverride(false);
+    },
   });
 
+  const retainedCount = Math.max(0, classStudents.length - selectedIds.length);
+  const overriddenCount = classStudents.filter(
+    (s) => selectedIds.includes(s.id) && evalStatus(s) === 'below'
+  ).length;
+
   const handlePromote = async () => {
-    if (!sourceClass || selectedIds.length === 0 || !targetSessionId || !targetClassId) {
+    if (!sourceClassId || selectedIds.length === 0 || !targetSessionId || !targetClassId) {
       showErrorModal({
-        title: hi ? 'जानकारी अधूरी है' : 'Missing Selection',
-        description: hi
-          ? 'कृपया स्रोत कक्षा, कम से कम एक छात्र, लक्ष्य सत्र और लक्ष्य कक्षा चुनें।'
-          : 'Select a source class, at least one student, a target academic session, and a target class.',
+        title: tr('Missing Selection', 'जानकारी अधूरी है'),
+        description: tr(
+          'Select a source class, at least one eligible student, a target session, and a target class.',
+          'कृपया स्रोत कक्षा, कम से कम एक छात्र, लक्ष्य सत्र और लक्ष्य कक्षा चुनें।'
+        ),
       });
       return;
     }
 
-    const retainedCount = classStudents.length - selectedIds.length;
-    const overriddenCount = classStudents.filter(
-      (s) => selectedIds.includes(s.id) && evalStatus(s) === 'below'
-    ).length;
+    const srcLabel = sourceSectionId
+      ? `${sourceClass?.name || ''} · ${sourceSections.find((sec) => sec.id === sourceSectionId)?.name || ''}`
+      : sourceClass?.name || '';
 
     const ok = await confirmAction({
-      title: hi ? 'चयनित छात्रों को पदोन्नत करें?' : 'Confirm Student Promotion?',
+      title: tr('Confirm Student Promotion?', 'चयनित छात्रों को पदोन्नत करें?'),
       description:
         overriddenCount > 0
-          ? hi
-            ? `ध्यान दें: ${overriddenCount} छात्र ${thresholdNum}% से कम अंक वाले चुने गए हैं। क्या आप आगे बढ़ना चाहते हैं?`
-            : `Note: ${overriddenCount} selected student(s) scored below ${thresholdNum}%. Proceed with promotion?`
-          : hi
-            ? `${selectedIds.length} छात्र को ${sourceClass} से ${targetClass?.name || 'लक्ष्य कक्षा'} में पदोन्नत किया जाएगा।`
-            : `Promote ${selectedIds.length} student(s) from ${sourceClass} to ${targetClass?.name || 'target class'}.`,
-      confirmLabel: hi ? 'पदोन्नत करें' : 'Confirm & Promote',
-      cancelLabel: hi ? 'रद्द करें' : 'Cancel',
+          ? tr(
+              `Note: ${overriddenCount} selected student(s) scored below ${thresholdNum}%. Proceed with promotion?`,
+              `ध्यान दें: ${overriddenCount} चयनित छात्र ${thresholdNum}% से कम अंक वाले हैं। क्या आगे बढ़ें?`
+            )
+          : tr(
+              `Promote ${selectedIds.length} student(s) from ${srcLabel} to ${targetClass?.name || 'target class'}. ${retainedCount} student(s) will remain retained.`,
+              `${selectedIds.length} छात्र ${srcLabel} से ${targetClass?.name || 'लक्ष्य कक्षा'} में पदोन्नत होंगे। ${retainedCount} छात्र रोके जाएँगे।`
+            ),
+      confirmLabel: tr('Confirm & Promote', 'पदोन्नत करें'),
+      cancelLabel: tr('Cancel', 'रद्द करें'),
       variant: overriddenCount > 0 ? 'warning' : 'success',
       details: [
-        { label: hi ? 'स्रोत' : 'From', value: sourceSection ? `${sourceClass} · Sec ${sourceSection}` : sourceClass },
-        { label: hi ? 'लक्ष्य' : 'To', value: targetClass?.name || '—' },
-        { label: hi ? 'पदोन्नत' : 'Promoting', value: String(selectedIds.length), mono: true },
-        { label: hi ? 'रोके गए' : 'Retained', value: String(retainedCount), mono: true },
+        { label: tr('From', 'स्रोत'), value: srcLabel },
+        { label: tr('To', 'लक्ष्य'), value: targetClass?.name || '—' },
+        { label: tr('Promoting', 'पदोन्नत'), value: String(selectedIds.length), mono: true },
+        { label: tr('Retained', 'रोके गए'), value: String(retainedCount), mono: true },
       ],
     });
     if (!ok) return;
@@ -1703,23 +1846,25 @@ export function StudentPromotionView({
       }
     }
     setBusy(false);
-    setSelectedIds([]);
+    setManualOverride(false);
+    void scopeStudentsQuery.refetch();
     onPromoted();
 
     if (failed === 0) {
       showCompletionModal({
-        title: hi ? 'पदोन्नति पूर्ण' : 'Promotion Completed',
-        description: hi
-          ? `${succeeded} छात्र सफलतापूर्वक पदोन्नत हो गए।`
-          : `${succeeded} student(s) promoted to ${targetClass?.name || 'target class'}.`,
+        title: tr('Promotion Completed', 'पदोन्नति पूर्ण'),
+        description: tr(
+          `${succeeded} student(s) promoted to ${targetClass?.name || 'target class'}.`,
+          `${succeeded} छात्र सफलतापूर्वक पदोन्नत हो गए।`
+        ),
         details: [
-          { label: hi ? 'पदोन्नत' : 'Promoted', value: String(succeeded), mono: true },
-          { label: hi ? 'रोके गए' : 'Retained', value: String(retainedCount), mono: true },
+          { label: tr('Promoted', 'पदोन्नत'), value: String(succeeded), mono: true },
+          { label: tr('Retained', 'रोके गए'), value: String(retainedCount), mono: true },
         ],
       });
     } else {
       showErrorModal({
-        title: hi ? 'आंशिक त्रुटि' : 'Promotion Partially Failed',
+        title: tr('Promotion Partially Failed', 'आंशिक त्रुटि'),
         description: `${succeeded} succeeded, ${failed} failed. Verify target session enrollments.`,
       });
     }
@@ -1727,271 +1872,358 @@ export function StudentPromotionView({
 
   return (
     <>
-    <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-2.5 overflow-hidden">
-      <VFCard
-        className="lg:col-span-2 min-h-0 flex flex-col"
-        title={
-          sourceClass
-            ? hi
-              ? `${sourceClass} (${classStudents.length} छात्र)`
-              : `${sourceClass}${sourceSection ? ` · Sec ${sourceSection}` : ''} (${classStudents.length} Students)`
-            : hi
-              ? 'पदोन्नति हेतु कक्षा चुनें'
-              : 'Select Class for Promotion'
-        }
-        actions={
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <div className="w-36">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start max-w-5xl">
+        {/* Step 1: Source Class & Eligibility Rules */}
+        <VFCard
+          title={tr('1. Source Class & Rules', '1. स्रोत कक्षा एवं नियम')}
+          bodyClassName="p-3.5 space-y-3"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <VFSelect
+              size="sm"
+              label={tr('Source Class', 'स्रोत कक्षा')}
+              value={sourceClassId}
+              onChange={(e) => {
+                const nextId = String(e.target.value);
+                unsavedGuard.confirmAction(() => {
+                  setSourceClassId(nextId);
+                  setSourceSectionId('');
+                  setTargetClassId('');
+                  setTargetSectionId('');
+                });
+              }}
+              options={[
+                { value: '', label: tr('Select class...', 'कक्षा चुनें...') },
+                ...classes.map((c) => ({ value: c.id, label: c.name })),
+              ]}
+            />
+            <VFSelect
+              size="sm"
+              label={tr('Section (Optional)', 'सेक्शन (वैकल्पिक)')}
+              disabled={!sourceClassId || sourceSections.length === 0}
+              value={sourceSectionId}
+              onChange={(e) => setSourceSectionId(String(e.target.value))}
+              options={[
+                { value: '', label: tr('All Sections', 'सभी सेक्शन') },
+                ...sourceSections.map((sec) => ({ value: sec.id, label: sec.name })),
+              ]}
+            />
+          </div>
+
+          <div className="rounded-[4px] border border-border bg-slate-50 p-3 space-y-2.5">
+            <div className="text-[11px] font-black uppercase tracking-wide text-slate-700">
+              {tr('Marks / Grade Promotion Rule', 'अंक / ग्रेड पदोन्नति नियम')}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <VFSelect
                 size="sm"
-                value={sourceClass}
-                onChange={(e) => {
-                  const nextClass = String(e.target.value);
-                  unsavedGuard.confirmAction(() => {
-                    setSourceClass(nextClass);
-                    setSourceSection('');
-                  });
-                }}
+                label={tr('Exam Cycle', 'परीक्षा चक्र')}
+                value={selectedExamCode}
+                onChange={(e) => setSelectedExamCode(String(e.target.value))}
                 options={[
-                  { value: '', label: hi ? 'कक्षा चुनें...' : 'Select Class...' },
-                  ...classOptions.map((c) => ({ value: c, label: c })),
+                  { value: '', label: tr('All Recorded Marks', 'सभी रिकॉर्ड अंक') },
+                  ...examCycles.map((ec) => ({ value: ec.id, label: ec.name || ec.code || ec.id })),
                 ]}
               />
+              <VFInput
+                label={tr('Minimum Marks %', 'न्यूनतम प्रतिशत (%)')}
+                type="number"
+                min={0}
+                max={100}
+                value={minPct}
+                onChange={(e) => setMinPct(e.target.value)}
+              />
             </div>
-            {sectionOptions.length > 0 && (
-              <div className="w-28">
-                <VFSelect
-                  size="sm"
-                  value={sourceSection}
-                  onChange={(e) => setSourceSection(String(e.target.value))}
-                  options={[
-                    { value: '', label: hi ? 'सभी सेक्शन' : 'All Sec' },
-                    ...sectionOptions.map((sec) => ({ value: sec, label: `Sec ${sec}` })),
-                  ]}
-                />
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer pt-0.5">
+              <input
+                type="checkbox"
+                checked={holdBelowThreshold}
+                onChange={(e) => setHoldBelowThreshold(e.target.checked)}
+                className="h-3.5 w-3.5 accent-orange-600"
+              />
+              <span>
+                {tr(
+                  `Automatically hold back students below ${thresholdNum}%`,
+                  `${thresholdNum}% से कम अंक वाले छात्रों को स्वतः रोकें`
+                )}
+              </span>
+            </label>
+          </div>
+
+          {/* Live Eligibility Summary */}
+          {sourceClassId ? (
+            scopeStudentsQuery.isLoading ? (
+              <div className="rounded-[4px] border border-border bg-white p-3 text-xs text-slate-500">
+                {tr('Calculating eligibility...', 'योग्यता की गणना हो रही है...')}
               </div>
-            )}
-          </div>
-        }
-        bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col"
-      >
-        {/* Marks Rule Summary Strip */}
-        {sourceClass && classStudents.length > 0 && (
-          <div className="px-2.5 py-1.5 border-b border-border bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <div className="flex items-center gap-2 flex-wrap">
-              <VFBadge variant="success">{hi ? 'उत्तीर्ण' : 'Eligible'}: {passCount}</VFBadge>
-              <VFBadge variant="danger">{hi ? `${thresholdNum}% से कम` : `< ${thresholdNum}% Held`}: {belowCount}</VFBadge>
-              {missingCount > 0 && <VFBadge variant="outline">{hi ? 'अंक नहीं' : 'No Marks'}: {missingCount}</VFBadge>}
-            </div>
-            <div className="flex items-center gap-1.5">
-              <VFButton size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={() => setSelectedIds(eligiblePassIds)}>
-                {hi ? 'योग्य चुनें' : 'Select Eligible'}
-              </VFButton>
-              <VFButton size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={() => setSelectedIds([])}>
-                {hi ? 'हटाएँ' : 'Clear'}
-              </VFButton>
-            </div>
-          </div>
-        )}
-
-        {!sourceClass ? (
-          <div className="p-4 flex-1 flex items-center justify-center">
-            <VFEmptyState
-              compact
-              icon={<GraduationCap className="h-5 w-5 text-primary" />}
-              title={hi ? 'पहले स्रोत कक्षा चुनें' : 'Select a source class first'}
-              description={
-                hi
-                  ? 'सभी छात्र एक साथ नहीं दिखाए जाते। ऊपर कक्षा चुनें ताकि अंक-आधारित पदोन्नति लागू हो सके।'
-                  : 'Choose a specific class above to load its students and apply minimum marks rules before promoting.'
-              }
-            />
-          </div>
-        ) : classStudents.length === 0 ? (
-          <div className="p-4">
-            <VFEmptyState
-              compact
-              title={hi ? 'कोई सक्रिय छात्र नहीं' : 'No active students'}
-              description={hi ? 'इस कक्षा/सेक्शन में कोई सक्रिय छात्र नहीं मिला।' : 'No active students found in this class/section.'}
-            />
-          </div>
-        ) : (
-          <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1">
-            <VFTableHead>
-              <VFTableRow>
-                <VFTableHeaderCell width="40px" align="center" sticky>
-                  <input
-                    type="checkbox"
-                    aria-label="Select all eligible students"
-                    checked={selectedIds.length === classStudents.length && classStudents.length > 0}
-                    onChange={(e) => setSelectedIds(e.target.checked ? classStudents.map((s) => s.id) : [])}
-                    className="h-3.5 w-3.5 rounded-xs border-slate-500"
-                  />
-                </VFTableHeaderCell>
-                <VFTableHeaderCell width="56px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Sec'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky align="center">{hi ? 'रोल' : 'Roll'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky align="center">{hi ? 'अंक %' : 'Marks %'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Rule'}</VFTableHeaderCell>
-              </VFTableRow>
-            </VFTableHead>
-            <VFTableBody>
-              {classStudents.map((s) => {
-                const parsed = s.section ? { className: s.class || '—', section: s.section } : splitClassSection(s.class);
-                const pct = getStudentPct(s);
-                const st = evalStatus(s);
-                const checked = selectedIds.includes(s.id);
-                return (
-                  <VFTableRow
-                    key={s.id}
-                    className={cn(
-                      st === 'below' && 'bg-rose-50/60',
-                      checked && st !== 'below' && 'bg-emerald-50/40'
+            ) : (
+              <div className="rounded-[4px] border border-border bg-white p-3 space-y-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                  <div className="rounded-[4px] border border-slate-200 bg-slate-50 py-2 px-1.5">
+                    <div className="text-lg font-black text-slate-900 font-mono leading-tight">{classStudents.length}</div>
+                    <div className="text-[10px] font-bold uppercase text-slate-500">{tr('Total', 'कुल')}</div>
+                  </div>
+                  <div className="rounded-[4px] border border-emerald-200 bg-emerald-50 py-2 px-1.5">
+                    <div className="text-lg font-black text-emerald-700 font-mono leading-tight">{selectedIds.length}</div>
+                    <div className="text-[10px] font-bold uppercase text-emerald-700">{tr('Promote', 'पदोन्नत')}</div>
+                  </div>
+                  <div className="rounded-[4px] border border-rose-200 bg-rose-50 py-2 px-1.5">
+                    <div className="text-lg font-black text-rose-700 font-mono leading-tight">{belowCount}</div>
+                    <div className="text-[10px] font-bold uppercase text-rose-700">{`< ${thresholdNum}%`}</div>
+                  </div>
+                  <div className="rounded-[4px] border border-slate-200 bg-slate-50 py-2 px-1.5">
+                    <div className="text-lg font-black text-slate-700 font-mono leading-tight">{missingCount}</div>
+                    <div className="text-[10px] font-bold uppercase text-slate-500">{tr('No Marks', 'अंक नहीं')}</div>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                  <span className="text-slate-600">
+                    {tr('Rule passes:', 'नियम उत्तीर्ण:')} <strong className="text-slate-900">{passCount}</strong>
+                    {manualOverride && (
+                      <span className="ml-2 text-amber-700 font-semibold">({tr('Manual override', 'मैनुअल बदलाव')})</span>
                     )}
+                  </span>
+                  <VFButton
+                    size="sm"
+                    variant="outline"
+                    disabled={classStudents.length === 0}
+                    onClick={() => setReviewOpen(true)}
                   >
-                    <VFTableCell align="center">
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleId(s.id)}
-                        className="h-3.5 w-3.5 rounded-xs border-slate-500"
-                      />
-                    </VFTableCell>
-                    <VFTableCell align="center">
-                      <VFPersonPhoto src={s.avatarUrl} name={s.name} size="sm" />
-                    </VFTableCell>
-                    <VFTableCell className="text-xs font-bold text-slate-950 truncate">{s.name}</VFTableCell>
-                    <VFTableCell className="font-mono text-xs text-slate-700">{s.admNo}</VFTableCell>
-                    <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
-                    <VFTableCell align="center" className="font-mono text-xs text-slate-800">{s.roll ?? '—'}</VFTableCell>
-                    <VFTableCell align="center" className="font-mono text-xs font-black">
-                      {pct !== null ? (
-                        <span className={pct >= thresholdNum ? 'text-emerald-700' : 'text-rose-700'}>{pct}%</span>
-                      ) : (
-                        <span className="text-slate-400 font-medium">—</span>
-                      )}
-                    </VFTableCell>
-                    <VFTableCell align="center">
-                      {st === 'pass' ? (
-                        <VFBadge variant="success">{hi ? 'योग्य' : 'Eligible'}</VFBadge>
-                      ) : st === 'below' ? (
-                        <VFBadge variant="danger">{hi ? 'रोकें' : `Retain (<${thresholdNum}%)`}</VFBadge>
-                      ) : (
-                        <VFBadge variant="outline">{hi ? 'अंक नहीं' : 'No Marks'}</VFBadge>
-                      )}
-                    </VFTableCell>
-                  </VFTableRow>
-                );
-              })}
-            </VFTableBody>
-          </VFTable>
-        )}
-      </VFCard>
+                    {tr(`Review Students (${classStudents.length})`, `छात्र समीक्षा (${classStudents.length})`)}
+                  </VFButton>
+                </div>
+              </div>
+            )
+          ) : (
+            <div className="rounded-[4px] border border-dashed border-slate-300 bg-slate-50/70 p-3 text-xs text-slate-600 flex items-center gap-2.5">
+              <GraduationCap className="h-4 w-4 text-primary shrink-0" />
+              <span>
+                {tr(
+                  'Choose a source class to evaluate student eligibility by marks and preview counts.',
+                  'अंकों के आधार पर योग्यता देखने के लिए ऊपर स्रोत कक्षा चुनें।'
+                )}
+              </span>
+            </div>
+          )}
+        </VFCard>
 
-      <VFCard
-        className="lg:self-start"
-        title={hi ? 'नियम एवं पदोन्नति लक्ष्य' : 'Rules & Target Class'}
-        bodyClassName="p-2.5 space-y-2.5"
-      >
-        <div className="rounded-[4px] border border-border bg-slate-50 p-2.5 space-y-2">
-          <div className="text-[11px] font-black uppercase tracking-wide text-slate-700">
-            {hi ? 'अंक-आधारित योग्यता नियम' : 'Marks Eligibility Rule'}
-          </div>
+        {/* Step 2: Target Class & Execute */}
+        <VFCard
+          title={tr('2. Target Class & Execute', '2. लक्ष्य कक्षा एवं पदोन्नति')}
+          bodyClassName="p-3.5 space-y-3"
+        >
           <VFSelect
             size="sm"
-            label={hi ? 'परीक्षा चक्र' : 'Exam Cycle'}
-            value={selectedExamCode}
-            onChange={(e) => setSelectedExamCode(String(e.target.value))}
+            label={tr('Target Academic Session', 'लक्ष्य शैक्षणिक सत्र')}
+            value={targetSessionId}
+            onChange={(e) => setTargetSessionId(String(e.target.value))}
             options={[
-              { value: '', label: hi ? 'सभी रिकॉर्ड किए गए अंक' : 'All Recorded Marks' },
-              ...examCycles.map((ec) => ({ value: ec.id, label: ec.name || ec.code || ec.id })),
+              { value: '', label: tr('Select session...', 'सत्र चुनें...') },
+              ...sessions.map((ses) => ({
+                value: ses.id,
+                label: ses.name || ses.label || ses.id,
+              })),
             ]}
           />
-          <VFInput
-            label={hi ? 'न्यूनतम प्रतिशत (%)' : 'Minimum Marks % to Promote'}
-            type="number"
-            min={0}
-            max={100}
-            value={minPct}
-            onChange={(e) => setMinPct(e.target.value)}
-          />
-          <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={holdBelowThreshold}
-              onChange={(e) => setHoldBelowThreshold(e.target.checked)}
-              className="h-3.5 w-3.5 accent-orange-600"
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <VFSelect
+              size="sm"
+              label={tr('Target Class', 'लक्ष्य कक्षा')}
+              value={targetClassId}
+              onChange={(e) => {
+                setTargetClassId(String(e.target.value));
+                setTargetSectionId('');
+              }}
+              options={[
+                { value: '', label: tr('Select class...', 'कक्षा चुनें...') },
+                ...classes.map((c) => ({ value: c.id, label: c.name })),
+              ]}
             />
-            <span>
-              {hi
-                ? `${thresholdNum}% से कम अंक वाले छात्रों को रोकें`
-                : `Auto-hold students below ${thresholdNum}%`}
-            </span>
-          </label>
-        </div>
-
-        <VFSelect
-          label={hi ? 'लक्ष्य शैक्षणिक सत्र' : 'Target Academic Session'}
-          value={targetSessionId}
-          onChange={(e) => setTargetSessionId(String(e.target.value))}
-          options={[
-            { value: '', label: hi ? 'सत्र चुनें...' : 'Select session...' },
-            ...sessions.map((ses) => ({
-              value: ses.id,
-              label: ses.name || ses.label || ses.id,
-            })),
-          ]}
-        />
-        <VFSelect
-          label={hi ? 'लक्ष्य कक्षा' : 'Target Class'}
-          value={targetClassId}
-          onChange={(e) => {
-            setTargetClassId(String(e.target.value));
-            setTargetSectionId('');
-          }}
-          options={[
-            { value: '', label: hi ? 'कक्षा चुनें...' : 'Select class...' },
-            ...classes.map((c) => ({ value: c.id, label: c.name })),
-          ]}
-        />
-        {availableSections.length > 0 && (
-          <VFSelect
-            label={hi ? 'अनुभाग (वैकल्पिक)' : 'Target Section (Optional)'}
-            value={targetSectionId}
-            onChange={(e) => setTargetSectionId(String(e.target.value))}
-            options={[
-              { value: '', label: hi ? 'स्वतः / कोई नहीं' : 'Auto / None' },
-              ...availableSections.map((sec) => ({ value: sec.id, label: sec.name })),
-            ]}
+            <VFSelect
+              size="sm"
+              label={tr('Target Section (Optional)', 'लक्ष्य सेक्शन (वैकल्पिक)')}
+              disabled={targetSections.length === 0}
+              value={targetSectionId}
+              onChange={(e) => setTargetSectionId(String(e.target.value))}
+              options={[
+                { value: '', label: tr('Auto / None', 'स्वतः / कोई नहीं') },
+                ...targetSections.map((sec) => ({ value: sec.id, label: sec.name })),
+              ]}
+            />
+          </div>
+          <VFInput
+            label={tr('Promotion Remarks (Optional)', 'टिप्पणी (वैकल्पिक)')}
+            value={remarks}
+            onChange={(e) => setRemarks(e.target.value)}
+            placeholder={tr('e.g. Annual exam promotion 2026', 'जैसे: वार्षिक परीक्षा पदोन्नति')}
           />
+
+          {sourceClassId && classStudents.length > 0 && (
+            <div className="rounded-[4px] border border-blue-200 bg-blue-50/70 p-2.5 text-xs text-slate-800 space-y-1">
+              <div className="font-bold text-blue-900">
+                {tr('Action Summary', 'कार्रवाई सारांश')}
+              </div>
+              <div>
+                • <strong>{selectedIds.length}</strong> {tr('student(s) will be promoted to', 'छात्र पदोन्नत होंगे →')}{' '}
+                <strong>{targetClass?.name || tr('(select target)', '(लक्ष्य चुनें)')}</strong>
+              </div>
+              <div>
+                • <strong>{retainedCount}</strong> {tr('student(s) will remain retained in', 'छात्र इसी कक्षा में रहेंगे:')}{' '}
+                <strong>{sourceClass?.name || '—'}</strong>
+              </div>
+              {overriddenCount > 0 && (
+                <div className="text-amber-800 font-semibold">
+                  • {tr(`${overriddenCount} student(s) below ${thresholdNum}% manually included.`, `${thresholdNum}% से कम अंक वाले ${overriddenCount} छात्र शामिल किए गए।`)}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="pt-1 flex items-center gap-2">
+            <VFButton
+              className="flex-1"
+              disabled={!sourceClassId || selectedIds.length === 0 || !targetSessionId || !targetClassId}
+              isLoading={busy}
+              leftIcon={<ArrowUpRight className="h-3.5 w-3.5" />}
+              onClick={() => void handlePromote()}
+            >
+              {tr(`Promote Eligible (${selectedIds.length})`, `योग्य (${selectedIds.length}) पदोन्नत करें`)}
+            </VFButton>
+          </div>
+        </VFCard>
+      </div>
+
+      {/* Review & Override Drawer (only opened when needed) */}
+      <VFDrawer
+        isOpen={reviewOpen}
+        onClose={() => setReviewOpen(false)}
+        title={tr(
+          `Review ${sourceClass?.name || ''} Students`,
+          `${sourceClass?.name || ''} छात्र समीक्षा`
         )}
-        <VFInput
-          label={hi ? 'टिप्पणी (वैकल्पिक)' : 'Promotion Remarks (Optional)'}
-          value={remarks}
-          onChange={(e) => setRemarks(e.target.value)}
-          placeholder={hi ? 'वार्षिक परीक्षा उत्तीर्ण...' : 'Annual promotion...'}
-        />
-        <VFButton
-          className="w-full"
-          disabled={!sourceClass || selectedIds.length === 0 || !targetSessionId || !targetClassId}
-          isLoading={busy}
-          leftIcon={<ArrowUpRight className="h-3.5 w-3.5" />}
-          onClick={() => void handlePromote()}
-        >
-          {hi ? `चयनित (${selectedIds.length}) पदोन्नत करें` : `Promote ${selectedIds.length} Selected`}
-        </VFButton>
-      </VFCard>
-    </div>
-    <UnsavedChangesDialog guard={unsavedGuard} />
+        className="max-w-3xl"
+        footerActions={
+          <div className="flex items-center justify-between gap-2 w-full">
+            <div className="text-xs text-slate-600 font-medium">
+              {selectedIds.length} / {classStudents.length} {tr('selected to promote', 'पदोन्नति हेतु चयनित')}
+            </div>
+            <div className="flex items-center gap-2">
+              <VFButton
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setManualOverride(false);
+                  setSelectedIds(eligiblePassIds);
+                }}
+              >
+                {tr('Reset to Rule', 'नियम लागू करें')}
+              </VFButton>
+              <VFButton size="sm" onClick={() => setReviewOpen(false)}>
+                {tr('Done', 'पूर्ण')}
+              </VFButton>
+            </div>
+          </div>
+        }
+      >
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <VFSearchBar
+              value={reviewSearch}
+              onChange={setReviewSearch}
+              onSearch={setReviewSearch}
+              placeholder={tr('Search name or adm no...', 'नाम या प्रवेश क्र. खोजें...')}
+              className="w-60"
+            />
+            <div className="flex items-center gap-1.5">
+              <VFButton
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                onClick={() => {
+                  setManualOverride(true);
+                  setSelectedIds(classStudents.map((s) => s.id));
+                }}
+              >
+                {tr('Select All', 'सभी चुनें')}
+              </VFButton>
+              <VFButton
+                size="sm"
+                variant="ghost"
+                className="h-7 text-xs"
+                onClick={() => {
+                  setManualOverride(true);
+                  setSelectedIds([]);
+                }}
+              >
+                {tr('Clear', 'हटाएँ')}
+              </VFButton>
+            </div>
+          </div>
+
+          <div className="border border-border rounded-[4px] overflow-hidden">
+            <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none max-h-[60vh]">
+              <VFTableHead>
+                <VFTableRow>
+                  <VFTableHeaderCell width="40px" align="center" sticky />
+                  <VFTableHeaderCell sticky>{tr('Student Name', 'छात्र नाम')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{tr('Adm No.', 'प्रवेश क्र.')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{tr('Marks %', 'अंक %')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{tr('Rule Status', 'स्थिति')}</VFTableHeaderCell>
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
+                {filteredReviewStudents.map((s) => {
+                  const pct = getStudentPct(s);
+                  const st = evalStatus(s);
+                  const checked = selectedIds.includes(s.id);
+                  return (
+                    <VFTableRow
+                      key={s.id}
+                      className={cn(st === 'below' && 'bg-rose-50/50', checked && st !== 'below' && 'bg-emerald-50/30')}
+                    >
+                      <VFTableCell align="center">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleId(s.id)}
+                          className="h-3.5 w-3.5 rounded-xs border-slate-500"
+                        />
+                      </VFTableCell>
+                      <VFTableCell className="text-xs font-bold text-slate-900">{s.full_name}</VFTableCell>
+                      <VFTableCell className="font-mono text-xs text-slate-700">{s.admission_number}</VFTableCell>
+                      <VFTableCell align="center" className="font-mono text-xs font-black">
+                        {pct !== null ? (
+                          <span className={pct >= thresholdNum ? 'text-emerald-700' : 'text-rose-700'}>{pct}%</span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </VFTableCell>
+                      <VFTableCell align="center">
+                        {st === 'pass' ? (
+                          <VFBadge variant="success">{tr('Eligible', 'योग्य')}</VFBadge>
+                        ) : st === 'below' ? (
+                          <VFBadge variant="danger">{tr(`Retain (<${thresholdNum}%)`, 'रोकें')}</VFBadge>
+                        ) : (
+                          <VFBadge variant="outline">{tr('No Marks', 'अंक नहीं')}</VFBadge>
+                        )}
+                      </VFTableCell>
+                    </VFTableRow>
+                  );
+                })}
+              </VFTableBody>
+            </VFTable>
+          </div>
+        </div>
+      </VFDrawer>
+
+      <UnsavedChangesDialog guard={unsavedGuard} />
     </>
   );
 }
 
-// 3. Transfer & Withdrawal
+// 3. Transfer & Withdrawal (Form-first: Individual TC search OR Batch Final-Class TC)
 export function StudentTransferView({
-  students,
+  students: _students,
   onUpdated,
 }: {
   students: BasicStudentRow[];
@@ -2000,231 +2232,683 @@ export function StudentTransferView({
   const { lang } = useTranslation();
   const { activeSession } = useGlobalStore();
   const hi = lang === 'hi';
+  const tr = (en: string, h: string) => (hi ? h : en);
+  const today = new Date().toISOString().slice(0, 10);
+
+  const [mode, setMode] = React.useState<'individual' | 'batch'>('individual');
+
+  // Individual TC state
   const [search, setSearch] = React.useState('');
-  const [statusFilter, setStatusFilter] = React.useState<'all' | 'active' | 'withdrawn' | 'graduated'>('all');
-  const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [selectedStudent, setSelectedStudent] = React.useState<ApiStudentItem | null>(null);
+  const [leavingDate, setLeavingDate] = React.useState(today);
+  const [reason, setReason] = React.useState('Parent Relocation / Transfer');
+  const [conduct, setConduct] = React.useState('Good');
+  const [duesStatus, setDuesStatus] = React.useState('Cleared / No Dues');
+  const [tcRemarks, setTcRemarks] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
 
-  const filtered = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return students.filter((s) => {
-      const st = String(s.status || '').toLowerCase();
-      if (statusFilter !== 'all' && st !== statusFilter) return false;
-      if (!q) return true;
-      return s.name.toLowerCase().includes(q) || s.admNo.toLowerCase().includes(q);
+  // Batch Final-Class TC state
+  const [batchClassId, setBatchClassId] = React.useState('');
+  const [batchSectionId, setBatchSectionId] = React.useState('');
+  const [batchDate, setBatchDate] = React.useState(today);
+  const [batchReason, setBatchReason] = React.useState('Passed Final Class / Higher Studies');
+  const [batchConduct, setBatchConduct] = React.useState('Good');
+  const [batchDues, setBatchDues] = React.useState('Cleared / No Dues');
+  const [batchRemarks, setBatchRemarks] = React.useState('');
+  const [batchExcludedIds, setBatchExcludedIds] = React.useState<string[]>([]);
+  const [batchPreviewOpen, setBatchPreviewOpen] = React.useState(false);
+  const [batchBusy, setBatchBusy] = React.useState(false);
+
+  const summaryQuery = useQuery({
+    queryKey: ['students-overview-summary'],
+    queryFn: async () => {
+      const res = await apiClient.get('/api/v1/students/overview-summary/');
+      return (res.data?.data ?? res.data) as OverviewSummaryData;
+    },
+  });
+
+  const classesQuery = useQuery({
+    queryKey: ['students-transfer-classes'],
+    queryFn: async () => extractApiList<AcademicClassRow>(await apiClient.get(API_ENDPOINTS.ACADEMICS.CLASSES)),
+  });
+
+  const classes = React.useMemo(
+    () =>
+      [...(classesQuery.data ?? [])].sort(
+        (a, b) => (b.numeric_grade ?? b.numeric_order ?? -1) - (a.numeric_grade ?? a.numeric_order ?? -1)
+      ),
+    [classesQuery.data]
+  );
+
+  // Auto-select highest grade class (e.g. Class 12) for Batch Final-Class TC
+  React.useEffect(() => {
+    if (!batchClassId && classes.length > 0) {
+      setBatchClassId(classes[0].id);
+    }
+  }, [classes, batchClassId]);
+
+  const searchQuery = useQuery({
+    queryKey: ['students-tc-search', search],
+    enabled: mode === 'individual' && search.trim().length >= 2,
+    queryFn: async () => {
+      const res = await apiClient.get(API_ENDPOINTS.STUDENTS.LIST, {
+        params: { search: search.trim(), page_size: 10 },
+      });
+      return extractApiList<ApiStudentItem>(res);
+    },
+  });
+
+  const batchStudentsQuery = useQuery({
+    queryKey: ['students-tc-batch', batchClassId, batchSectionId],
+    enabled: mode === 'batch' && Boolean(batchClassId),
+    queryFn: () =>
+      fetchAllStudentsForScope({
+        gradeClassId: batchClassId,
+        sectionId: batchSectionId || undefined,
+        status: 'active',
+      }),
+  });
+
+  const batchClass = classes.find((c) => c.id === batchClassId);
+  const batchSections = batchClass?.sections ?? [];
+  const batchAllStudents = batchStudentsQuery.data ?? [];
+  const batchSelectedStudents = batchAllStudents.filter((s) => !batchExcludedIds.includes(s.id));
+
+  const overview = summaryQuery.data;
+  const totalCount = overview?.total ?? 0;
+  const activeCount = overview?.active ?? 0;
+  const graduatedCount = overview?.graduated ?? 0;
+  const withdrawnCount = overview?.other ?? 0;
+
+  const formatStudentClass = (s: ApiStudentItem) =>
+    s.class_section_label || [s.grade_class_name, s.section_name].filter(Boolean).join(' - ') || '—';
+
+  const handlePrintSingleTC = (s: ApiStudentItem) => {
+    const html = buildTcCardHtml(
+      {
+        name: s.full_name,
+        admNo: s.admission_number,
+        classLabel: formatStudentClass(s),
+        guardian: s.father_name || s.guardian_name || '—',
+        status: s.status,
+      },
+      {
+        leavingDate,
+        reason,
+        conduct,
+        duesStatus,
+        remarks: tcRemarks,
+        session: activeSession,
+      }
+    );
+    printHtmlViaIframe(html, `TC - ${s.full_name}`);
+    showCompletionModal({
+      title: tr('TC Print Ready', 'TC प्रिंट तैयार'),
+      description: tr(
+        `Printable Transfer Certificate prepared for ${s.full_name} (${s.admission_number}).`,
+        `${s.full_name} (${s.admission_number}) के लिए TC तैयार है।`
+      ),
     });
-  }, [students, search, statusFilter]);
+  };
 
-  const activeCount = students.filter((s) => String(s.status).toLowerCase() === 'active').length;
-  const withdrawnCount = students.filter((s) => String(s.status).toLowerCase() === 'withdrawn').length;
-  const graduatedCount = students.filter((s) => String(s.status).toLowerCase() === 'graduated').length;
-
-  const handleLifecycle = async (s: BasicStudentRow, action: 'withdraw' | 'readmit') => {
+  const handleSingleLifecycle = async (action: 'withdraw' | 'readmit') => {
+    if (!selectedStudent) return;
     const ok = await confirmAction({
       title:
         action === 'withdraw'
-          ? hi ? 'छात्र को स्थानांतरित / वापस लें?' : 'Withdraw Student / Issue TC?'
-          : hi ? 'छात्र का पुनः प्रवेश करें?' : 'Re-Admit Student?',
-      description: `${s.name} (${s.admNo})`,
-      confirmLabel: action === 'withdraw' ? (hi ? 'निकास दर्ज करें' : 'Withdraw Student') : (hi ? 'पुनः प्रवेश' : 'Re-Admit'),
-      cancelLabel: hi ? 'रद्द करें' : 'Cancel',
+          ? tr('Issue TC & Withdraw Student?', 'TC जारी करें व छात्र को निकासित करें?')
+          : tr('Re-Admit Student?', 'छात्र का पुनः प्रवेश करें?'),
+      description: `${selectedStudent.full_name} (${selectedStudent.admission_number})`,
+      confirmLabel: action === 'withdraw' ? tr('Issue TC & Withdraw', 'TC व निकास') : tr('Re-Admit', 'पुनः प्रवेश'),
+      cancelLabel: tr('Cancel', 'रद्द करें'),
       variant: action === 'withdraw' ? 'danger' : 'success',
     });
     if (!ok) return;
 
-    setBusyId(s.id);
+    setBusy(true);
     try {
-      const url = action === 'withdraw' ? API_ENDPOINTS.STUDENTS.WITHDRAW(s.id) : API_ENDPOINTS.STUDENTS.READMIT(s.id);
-      await apiClient.post(url, { reason: action === 'withdraw' ? 'Transfer / Withdrawal' : 'Re-admitted' });
+      const url =
+        action === 'withdraw'
+          ? API_ENDPOINTS.STUDENTS.WITHDRAW(selectedStudent.id)
+          : API_ENDPOINTS.STUDENTS.READMIT(selectedStudent.id);
+      await apiClient.post(url, {
+        reason: action === 'withdraw' ? reason : 'Re-admitted',
+        leaving_date: action === 'withdraw' ? leavingDate : undefined,
+        remarks: tcRemarks.trim() || undefined,
+      });
+      setSelectedStudent({
+        ...selectedStudent,
+        status: action === 'withdraw' ? 'withdrawn' : 'active',
+      });
+      void summaryQuery.refetch();
       onUpdated();
       if (action === 'withdraw') {
+        handlePrintSingleTC(selectedStudent);
         showRejectionModal({
-          title: hi ? 'छात्र निकास दर्ज हुआ' : 'Student Withdrawn',
-          description: `${s.name} has been marked withdrawn and recorded in history.`,
-          details: [{ label: hi ? 'प्रवेश क्र.' : 'Admission No.', value: s.admNo, mono: true }],
+          title: tr('TC Issued & Student Withdrawn', 'TC जारी एवं निकास दर्ज'),
+          description: `${selectedStudent.full_name} has been marked withdrawn and recorded in the TC register.`,
+          details: [{ label: tr('Admission No.', 'प्रवेश क्र.'), value: selectedStudent.admission_number, mono: true }],
         });
       } else {
         showCompletionModal({
-          title: hi ? 'छात्र पुनः प्रवेशित' : 'Student Re-Admitted',
-          description: `${s.name} has been restored to Active enrollment.`,
-          details: [{ label: hi ? 'प्रवेश क्र.' : 'Admission No.', value: s.admNo, mono: true }],
+          title: tr('Student Re-Admitted', 'छात्र पुनः प्रवेशित'),
+          description: `${selectedStudent.full_name} has been restored to Active status.`,
+          details: [{ label: tr('Admission No.', 'प्रवेश क्र.'), value: selectedStudent.admission_number, mono: true }],
         });
       }
     } catch (err) {
       showErrorModal({
-        title: hi ? 'कार्रवाई विफल' : 'Action Failed',
+        title: tr('Action Failed', 'कार्रवाई विफल'),
         description: err instanceof Error ? err.message : 'Unable to update student status.',
       });
     } finally {
-      setBusyId(null);
+      setBusy(false);
     }
   };
 
-  const handlePrintTC = (s: BasicStudentRow) => {
-    printHtmlViaIframe(
-      `<div style="font-family:sans-serif;padding:28px;border:2px solid #0f172a">
-        <h2 style="text-align:center;margin:0 0 12px">TRANSFER CERTIFICATE (TC)</h2>
-        <p><strong>Student Name:</strong> ${escapeHtml(s.name)}</p>
-        <p><strong>Admission No:</strong> ${escapeHtml(s.admNo)}</p>
-        <p><strong>Class / Section:</strong> ${escapeHtml(s.class)} (${escapeHtml(s.section || 'A')})</p>
-        <p><strong>Guardian:</strong> ${escapeHtml(s.guardian || '—')}</p>
-        <p><strong>Status:</strong> ${escapeHtml(s.status)}</p>
-        <p><strong>Academic Session:</strong> ${escapeHtml(activeSession)}</p>
-      </div>`,
-      `TC - ${s.name}`
-    );
-    showCompletionModal({
-      title: hi ? 'TC प्रिंट तैयार' : 'Transfer Certificate Ready',
-      description: `Print dialog opened for ${s.name} (${s.admNo}).`,
-    });
+  const handlePrintBatchSheet = (list: ApiStudentItem[]) => {
+    if (list.length === 0) return;
+    const html = list
+      .map((s, idx) =>
+        buildTcCardHtml(
+          {
+            name: s.full_name,
+            admNo: s.admission_number,
+            classLabel: formatStudentClass(s),
+            guardian: s.father_name || s.guardian_name || '—',
+            status: s.status,
+          },
+          {
+            leavingDate: batchDate,
+            reason: batchReason,
+            conduct: batchConduct,
+            duesStatus: batchDues,
+            remarks: batchRemarks,
+            session: activeSession,
+            pageBreak: idx < list.length - 1,
+          }
+        )
+      )
+      .join('');
+    printHtmlViaIframe(html, `Batch TC - ${batchClass?.name || 'Final Class'}`);
   };
 
+  const handleBatchGenerateTC = async () => {
+    if (batchSelectedStudents.length === 0) return;
+    const ok = await confirmAction({
+      title: tr('Generate Batch TC & Withdraw All?', 'सभी छात्रों के लिए TC जारी करें?'),
+      description: tr(
+        `This will mark ${batchSelectedStudents.length} active student(s) in ${batchClass?.name || 'selected class'} as withdrawn and generate a combined printable TC sheet.`,
+        `${batchClass?.name || 'चयनित कक्षा'} के ${batchSelectedStudents.length} सक्रिय छात्र निकासित दर्ज होंगे और एक साथ प्रिंट योग्य TC शीट बनेगी।`
+      ),
+      confirmLabel: tr(`Issue ${batchSelectedStudents.length} TCs`, `${batchSelectedStudents.length} TC जारी करें`),
+      cancelLabel: tr('Cancel', 'रद्द करें'),
+      variant: 'danger',
+      details: [
+        { label: tr('Class', 'कक्षा'), value: batchClass?.name || '—' },
+        { label: tr('Students', 'छात्र'), value: String(batchSelectedStudents.length), mono: true },
+        { label: tr('Date', 'तिथि'), value: batchDate, mono: true },
+      ],
+    });
+    if (!ok) return;
+
+    setBatchBusy(true);
+    let succeeded = 0;
+    let failed = 0;
+    const issuedList: ApiStudentItem[] = [];
+    for (const s of batchSelectedStudents) {
+      try {
+        await apiClient.post(API_ENDPOINTS.STUDENTS.WITHDRAW(s.id), {
+          reason: batchReason,
+          leaving_date: batchDate,
+          remarks: batchRemarks.trim() || `Batch TC (${batchClass?.name || ''})`,
+        });
+        succeeded += 1;
+        issuedList.push(s);
+      } catch {
+        failed += 1;
+      }
+    }
+    setBatchBusy(false);
+    setBatchExcludedIds([]);
+    void batchStudentsQuery.refetch();
+    void summaryQuery.refetch();
+    onUpdated();
+
+    if (issuedList.length > 0) {
+      handlePrintBatchSheet(issuedList);
+    }
+
+    if (failed === 0) {
+      showCompletionModal({
+        title: tr('Batch TC Issued', 'बैच TC जारी'),
+        description: tr(
+          `${succeeded} Transfer Certificate(s) generated and print sheet opened.`,
+          `${succeeded} TC जारी हुए और प्रिंट शीट खुल गई।`
+        ),
+      });
+    } else {
+      showErrorModal({
+        title: tr('Batch TC Partially Failed', 'कुछ TC जारी नहीं हो सके'),
+        description: `${succeeded} issued, ${failed} failed.`,
+      });
+    }
+  };
+
+  const selectedStatus = String(selectedStudent?.status || '').toLowerCase();
+  const isHighestGrade = Boolean(batchClass && classes[0]?.id === batchClass.id);
+
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <VFStatCard title={hi ? 'कुल रिकॉर्ड' : 'Total Records'} value={String(students.length)} accentColor="blue" icon={<Users className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'सक्रिय' : 'Active'} value={String(activeCount)} accentColor="emerald" icon={<UserCheck className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'उत्तीर्ण' : 'Graduated'} value={String(graduatedCount)} accentColor="indigo" icon={<GraduationCap className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'निकासित' : 'Withdrawn'} value={String(withdrawnCount)} accentColor="rose" icon={<UserX className="h-[18px] w-[18px]" />} />
+    <div className="space-y-3 overflow-y-auto pb-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <VFStatCard title={tr('Total Records', 'कुल रिकॉर्ड')} value={String(totalCount)} accentColor="blue" icon={<Users className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={tr('Active', 'सक्रिय')} value={String(activeCount)} accentColor="emerald" icon={<UserCheck className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={tr('Graduated', 'उत्तीर्ण')} value={String(graduatedCount)} accentColor="indigo" icon={<GraduationCap className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={tr('Withdrawn / Other', 'निकासित / अन्य')} value={String(withdrawnCount)} accentColor="rose" icon={<UserX className="h-[18px] w-[18px]" />} />
       </div>
 
-      <VFPageToolbar>
-        <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
-          <VFSearchBar
-            value={search}
-            onChange={setSearch}
-            onSearch={setSearch}
-            placeholder={hi ? 'छात्र नाम या प्रवेश क्रमांक...' : 'Search student name or adm no...'}
-            className="w-60 sm:w-72"
-          />
-          <div className="w-40">
-            <VFSelect
-              size="sm"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(String(e.target.value) as typeof statusFilter)}
-              options={[
-                { value: 'all', label: hi ? 'सभी स्थिति' : 'All Statuses' },
-                { value: 'active', label: hi ? 'सक्रिय' : 'Active' },
-                { value: 'graduated', label: hi ? 'उत्तीर्ण' : 'Graduated' },
-                { value: 'withdrawn', label: hi ? 'निकासित' : 'Withdrawn' },
-              ]}
-            />
-          </div>
-        </div>
-      </VFPageToolbar>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <VFTabs
+          variant="pills"
+          activeTabId={mode}
+          onTabChange={(id) => setMode(id as 'individual' | 'batch')}
+          items={[
+            { id: 'individual', label: tr('Individual TC', 'व्यक्तिगत TC') },
+            { id: 'batch', label: tr('Batch Final-Class TC', 'अंतिम कक्षा बैच TC') },
+          ]}
+        />
+      </div>
 
-      <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
-        <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1">
-          <VFTableHead>
-            <VFTableRow>
-              <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky align="right">{hi ? 'कार्रवाई' : 'Actions'}</VFTableHeaderCell>
-            </VFTableRow>
-          </VFTableHead>
-          <VFTableBody>
-            {filtered.map((s) => {
-              const st = String(s.status || '').toLowerCase();
-              const parsed = s.section ? { className: s.class || '—', section: s.section } : splitClassSection(s.class);
-              return (
-                <VFTableRow key={s.id}>
-                  <VFTableCell align="center">
-                    <VFPersonPhoto src={s.avatarUrl} name={s.name} size="sm" />
-                  </VFTableCell>
-                  <VFTableCell className="text-xs font-bold text-slate-950 truncate">{s.name}</VFTableCell>
-                  <VFTableCell className="font-mono text-xs text-slate-700">{s.admNo}</VFTableCell>
-                  <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
-                  <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
-                  <VFTableCell align="center">
-                    <VFBadge variant={st === 'withdrawn' ? 'danger' : st === 'active' ? 'success' : 'outline'}>
-                      {s.status}
-                    </VFBadge>
-                  </VFTableCell>
-                  <VFTableCell align="right">
-                    <div className="inline-flex items-center gap-1.5">
-                      <VFButton size="sm" variant="outline" leftIcon={<Printer className="h-3.5 w-3.5" />} onClick={() => handlePrintTC(s)}>
-                        TC
-                      </VFButton>
-                      {st === 'withdrawn' ? (
-                        <VFButton
-                          size="sm"
-                          variant="success"
-                          isLoading={busyId === s.id}
-                          leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
-                          onClick={() => void handleLifecycle(s, 'readmit')}
-                        >
-                          {hi ? 'पुनः प्रवेश' : 'Re-Admit'}
-                        </VFButton>
-                      ) : (
-                        <VFButton
-                          size="sm"
-                          variant="danger"
-                          isLoading={busyId === s.id}
-                          leftIcon={<UserX className="h-3.5 w-3.5" />}
-                          onClick={() => void handleLifecycle(s, 'withdraw')}
-                        >
-                          {hi ? 'निकास' : 'Withdraw'}
-                        </VFButton>
-                      )}
+      {mode === 'individual' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start max-w-5xl">
+          <VFCard title={tr('1. Find Student', '1. छात्र खोजें')} bodyClassName="p-3.5 space-y-3">
+            <div className="relative">
+              <VFSearchBar
+                value={search}
+                onChange={(v) => setSearch(v)}
+                onSearch={(v) => setSearch(v)}
+                placeholder={tr('Type student name or admission no...', 'नाम या प्रवेश क्रमांक लिखें...')}
+                className="w-full"
+              />
+              {search.trim().length >= 2 && (
+                <div className="mt-2 border border-border rounded-[4px] bg-white max-h-60 overflow-y-auto divide-y divide-border">
+                  {searchQuery.isLoading ? (
+                    <div className="p-3 text-xs text-slate-500">{tr('Searching...', 'खोज रहे हैं...')}</div>
+                  ) : (searchQuery.data ?? []).length === 0 ? (
+                    <div className="p-3 text-xs text-slate-500">{tr('No matching student found.', 'कोई छात्र नहीं मिला।')}</div>
+                  ) : (
+                    (searchQuery.data ?? []).map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedStudent(s);
+                          setSearch('');
+                        }}
+                        className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-blue-50/70 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <VFPersonPhoto src={s.photo_url || s.avatar_url} name={s.full_name} size="sm" />
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-900 truncate">{s.full_name}</div>
+                            <div className="text-[11px] font-mono text-slate-600">
+                              {s.admission_number} · {formatStudentClass(s)}
+                            </div>
+                          </div>
+                        </div>
+                        <VFBadge variant={String(s.status).toLowerCase() === 'active' ? 'success' : String(s.status).toLowerCase() === 'withdrawn' ? 'danger' : 'outline'}>
+                          {s.status}
+                        </VFBadge>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            {selectedStudent ? (
+              <div className="rounded-[4px] border border-blue-200 bg-blue-50/60 p-3 flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <VFPersonPhoto src={selectedStudent.photo_url || selectedStudent.avatar_url} name={selectedStudent.full_name} size="md" />
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="text-sm font-black text-slate-950 truncate">{selectedStudent.full_name}</div>
+                    <div className="text-xs font-mono text-slate-700">
+                      {tr('Adm No:', 'प्रवेश क्र.:')} {selectedStudent.admission_number}
                     </div>
-                  </VFTableCell>
-                </VFTableRow>
-              );
-            })}
-          </VFTableBody>
-        </VFTable>
-      </VFCard>
+                    <div className="text-xs text-slate-700">
+                      {tr('Class:', 'कक्षा:')} <strong>{formatStudentClass(selectedStudent)}</strong>
+                      {' · '}
+                      {selectedStudent.father_name || selectedStudent.guardian_name || '—'}
+                    </div>
+                    <div className="pt-0.5">
+                      <VFBadge variant={selectedStatus === 'active' ? 'success' : selectedStatus === 'withdrawn' ? 'danger' : 'outline'}>
+                        {selectedStudent.status}
+                      </VFBadge>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedStudent(null)}
+                  className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
+                  aria-label="Clear selected student"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="rounded-[4px] border border-dashed border-slate-300 bg-slate-50/70 p-4 text-xs text-slate-600 flex items-center gap-2.5">
+                <Search className="h-4 w-4 text-slate-400 shrink-0" />
+                <span>
+                  {tr(
+                    'Search by student name or admission number (at least 2 characters) to prepare a Transfer Certificate or withdraw/re-admit.',
+                    'TC जारी करने, निकास या पुनः प्रवेश के लिए छात्र का नाम या प्रवेश क्रमांक खोजें।'
+                  )}
+                </span>
+              </div>
+            )}
+          </VFCard>
+
+          <VFCard title={tr('2. Transfer Certificate Form', '2. TC विवरण फ़ॉर्म')} bodyClassName="p-3.5 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <VFInput
+                label={tr('Date of Leaving', 'विद्यालय छोड़ने की तिथि')}
+                type="date"
+                value={leavingDate}
+                onChange={(e) => setLeavingDate(e.target.value)}
+              />
+              <VFSelect
+                size="sm"
+                label={tr('Fee Dues Status', 'शुल्क स्थिति')}
+                value={duesStatus}
+                onChange={(e) => setDuesStatus(String(e.target.value))}
+                options={[
+                  { value: 'Cleared / No Dues', label: tr('Cleared / No Dues', 'सभी देय चुकता') },
+                  { value: 'Pending', label: tr('Pending Dues', 'बकाया शेष') },
+                ]}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <VFInput
+                label={tr('Reason for Leaving', 'कारण')}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+              <VFSelect
+                size="sm"
+                label={tr('Conduct / Character', 'आचरण')}
+                value={conduct}
+                onChange={(e) => setConduct(String(e.target.value))}
+                options={[
+                  { value: 'Very Good', label: tr('Very Good', 'अति उत्तम') },
+                  { value: 'Good', label: tr('Good', 'उत्तम') },
+                  { value: 'Satisfactory', label: tr('Satisfactory', 'संतोषजनक') },
+                ]}
+              />
+            </div>
+            <VFInput
+              label={tr('Remarks (Optional)', 'टिप्पणी (वैकल्पिक)')}
+              value={tcRemarks}
+              onChange={(e) => setTcRemarks(e.target.value)}
+              placeholder={tr('Optional note on TC...', 'वैकल्पिक टिप्पणी...')}
+            />
+            <div className="flex items-center gap-2 flex-wrap pt-1">
+              <VFButton
+                variant="outline"
+                disabled={!selectedStudent}
+                leftIcon={<Printer className="h-3.5 w-3.5" />}
+                onClick={() => selectedStudent && handlePrintSingleTC(selectedStudent)}
+              >
+                {tr('Print TC', 'TC प्रिंट')}
+              </VFButton>
+              {selectedStudent && selectedStatus === 'withdrawn' ? (
+                <VFButton
+                  variant="success"
+                  isLoading={busy}
+                  leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+                  onClick={() => void handleSingleLifecycle('readmit')}
+                >
+                  {tr('Re-Admit Student', 'पुनः प्रवेश')}
+                </VFButton>
+              ) : (
+                <VFButton
+                  variant="danger"
+                  disabled={!selectedStudent}
+                  isLoading={busy}
+                  leftIcon={<UserX className="h-3.5 w-3.5" />}
+                  onClick={() => void handleSingleLifecycle('withdraw')}
+                >
+                  {tr('Issue TC & Withdraw', 'TC जारी करें व निकास')}
+                </VFButton>
+              )}
+            </div>
+          </VFCard>
+        </div>
+      ) : (
+        <div className="max-w-3xl">
+          <VFCard
+            title={tr('Generate Batch TC for Final / Graduating Class', 'अंतिम कक्षा हेतु एक साथ TC जारी करें')}
+            bodyClassName="p-3.5 space-y-3"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <VFSelect
+                size="sm"
+                label={tr('Target Class (Defaults to Highest Grade)', 'कक्षा (उच्चतम कक्षा स्वतः चयनित)')}
+                value={batchClassId}
+                onChange={(e) => {
+                  setBatchClassId(String(e.target.value));
+                  setBatchSectionId('');
+                  setBatchExcludedIds([]);
+                }}
+                options={classes.map((c) => ({
+                  value: c.id,
+                  label: `${c.name}${classes[0]?.id === c.id ? ' (Final Class)' : ''}`,
+                }))}
+              />
+              <VFSelect
+                size="sm"
+                label={tr('Section (Optional)', 'सेक्शन (वैकल्पिक)')}
+                disabled={batchSections.length === 0}
+                value={batchSectionId}
+                onChange={(e) => {
+                  setBatchSectionId(String(e.target.value));
+                  setBatchExcludedIds([]);
+                }}
+                options={[
+                  { value: '', label: tr('All Sections', 'सभी सेक्शन') },
+                  ...batchSections.map((sec) => ({ value: sec.id, label: sec.name })),
+                ]}
+              />
+            </div>
+
+            <div className="rounded-[4px] border border-border bg-slate-50 px-3 py-2.5 flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 text-xs">
+                <GraduationCap className="h-4 w-4 text-indigo-600" />
+                <span className="font-bold text-slate-900">
+                  {batchStudentsQuery.isLoading
+                    ? tr('Loading active students...', 'छात्र लोड हो रहे हैं...')
+                    : tr(
+                        `${batchSelectedStudents.length} of ${batchAllStudents.length} active student(s) selected`,
+                        `${batchAllStudents.length} में से ${batchSelectedStudents.length} सक्रिय छात्र चयनित`
+                      )}
+                </span>
+                {isHighestGrade && <VFBadge variant="info">{tr('Highest Grade', 'अंतिम कक्षा')}</VFBadge>}
+              </div>
+              <VFButton
+                size="sm"
+                variant="outline"
+                disabled={batchAllStudents.length === 0}
+                onClick={() => setBatchPreviewOpen(true)}
+              >
+                {tr(`Preview List (${batchAllStudents.length})`, `सूची देखें (${batchAllStudents.length})`)}
+              </VFButton>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <VFInput
+                label={tr('Date of Leaving', 'निकास तिथि')}
+                type="date"
+                value={batchDate}
+                onChange={(e) => setBatchDate(e.target.value)}
+              />
+              <VFSelect
+                size="sm"
+                label={tr('Fee Dues Status', 'शुल्क स्थिति')}
+                value={batchDues}
+                onChange={(e) => setBatchDues(String(e.target.value))}
+                options={[
+                  { value: 'Cleared / No Dues', label: tr('Cleared / No Dues', 'सभी देय चुकता') },
+                  { value: 'Pending', label: tr('Pending Dues', 'बकाया शेष') },
+                ]}
+              />
+              <VFInput
+                label={tr('Reason for Leaving', 'कारण')}
+                value={batchReason}
+                onChange={(e) => setBatchReason(e.target.value)}
+              />
+              <VFSelect
+                size="sm"
+                label={tr('General Conduct', 'आचरण')}
+                value={batchConduct}
+                onChange={(e) => setBatchConduct(String(e.target.value))}
+                options={[
+                  { value: 'Very Good', label: tr('Very Good', 'अति उत्तम') },
+                  { value: 'Good', label: tr('Good', 'उत्तम') },
+                  { value: 'Satisfactory', label: tr('Satisfactory', 'संतोषजनक') },
+                ]}
+              />
+            </div>
+
+            <VFInput
+              label={tr('Common Remarks (Optional)', 'सामान्य टिप्पणी (वैकल्पिक)')}
+              value={batchRemarks}
+              onChange={(e) => setBatchRemarks(e.target.value)}
+              placeholder={tr('e.g. Board Batch 2026', 'जैसे: बोर्ड बैच 2026')}
+            />
+
+            <div className="flex items-center gap-2 flex-wrap pt-1">
+              <VFButton
+                variant="outline"
+                disabled={batchSelectedStudents.length === 0}
+                leftIcon={<Printer className="h-3.5 w-3.5" />}
+                onClick={() => handlePrintBatchSheet(batchSelectedStudents)}
+              >
+                {tr(`Print TC Sheet (${batchSelectedStudents.length})`, `TC शीट प्रिंट (${batchSelectedStudents.length})`)}
+              </VFButton>
+              <VFButton
+                variant="danger"
+                disabled={batchSelectedStudents.length === 0}
+                isLoading={batchBusy}
+                leftIcon={<FileText className="h-3.5 w-3.5" />}
+                onClick={() => void handleBatchGenerateTC()}
+              >
+                {tr(`Generate Batch TC & Withdraw (${batchSelectedStudents.length})`, `बैच TC जारी व निकास (${batchSelectedStudents.length})`)}
+              </VFButton>
+            </div>
+          </VFCard>
+        </div>
+      )}
+
+      {/* Batch Preview Drawer */}
+      <VFDrawer
+        isOpen={batchPreviewOpen}
+        onClose={() => setBatchPreviewOpen(false)}
+        title={tr(`Batch TC Students — ${batchClass?.name || ''}`, `बैच TC छात्र — ${batchClass?.name || ''}`)}
+        className="max-w-xl"
+        footerActions={
+          <div className="flex items-center justify-between w-full">
+            <span className="text-xs text-slate-600">
+              {batchSelectedStudents.length} / {batchAllStudents.length} {tr('included', 'शामिल')}
+            </span>
+            <VFButton size="sm" onClick={() => setBatchPreviewOpen(false)}>
+              {tr('Done', 'पूर्ण')}
+            </VFButton>
+          </div>
+        }
+      >
+        <div className="divide-y divide-border border border-border rounded-[4px]">
+          {batchAllStudents.map((s) => {
+            const excluded = batchExcludedIds.includes(s.id);
+            return (
+              <label key={s.id} className="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer hover:bg-slate-50">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <input
+                    type="checkbox"
+                    checked={!excluded}
+                    onChange={(e) =>
+                      setBatchExcludedIds((prev) =>
+                        e.target.checked ? prev.filter((id) => id !== s.id) : [...prev, s.id]
+                      )
+                    }
+                    className="h-3.5 w-3.5"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 truncate">{s.full_name}</div>
+                    <div className="text-[11px] font-mono text-slate-600">
+                      {s.admission_number} · {formatStudentClass(s)}
+                    </div>
+                  </div>
+                </div>
+                <VFBadge variant={excluded ? 'outline' : 'success'}>{excluded ? tr('Skip', 'छोड़ें') : tr('Issue TC', 'TC जारी')}</VFBadge>
+              </label>
+            );
+          })}
+        </div>
+      </VFDrawer>
     </div>
   );
 }
 
-// 4. Student Reports (Roster + Sibling, Transfer, House, Gate-Pass History)
-type ReportSubTab = 'roster' | 'siblings' | 'transfers' | 'houses' | 'gate-passes';
+// 4. Student Reports (Real Institutional Summary & Register Reports — Printable + CSV)
+type ReportSubTab = 'class-strength' | 'houses' | 'siblings' | 'transfers' | 'gate-passes';
 
-const REPORT_ENDPOINTS: Record<Exclude<ReportSubTab, 'roster'>, string> = {
+const REPORT_ENDPOINTS: Record<Exclude<ReportSubTab, 'class-strength'>, string> = {
+  houses: '/api/v1/students/reports/houses/',
   siblings: '/api/v1/students/reports/siblings/',
   transfers: '/api/v1/students/reports/transfers/',
-  houses: '/api/v1/students/reports/houses/',
   'gate-passes': '/api/v1/students/reports/gate-passes/',
 };
 
-export function StudentReportsView({ students }: { students: BasicStudentRow[] }) {
+function wrapPrintableReport(title: string, subtitle: string, tableHtml: string): string {
+  return `<div style="font-family:'Segoe UI',Arial,sans-serif;padding:24px;color:#0f172a">
+    <div style="border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-end">
+      <div>
+        <h2 style="margin:0;font-size:18px;letter-spacing:0.4px">${escapeHtml(title)}</h2>
+        <div style="font-size:12px;color:#475569;margin-top:3px">${escapeHtml(subtitle)}</div>
+      </div>
+      <div style="font-size:11px;color:#64748b">Generated: ${escapeHtml(new Date().toLocaleDateString('en-IN'))}</div>
+    </div>
+    ${tableHtml}
+    <div style="display:flex;justify-content:space-between;margin-top:38px;font-size:11px;color:#475569">
+      <div style="border-top:1px solid #94a3b8;padding-top:5px;min-width:130px;text-align:center">Prepared By</div>
+      <div style="border-top:1px solid #94a3b8;padding-top:5px;min-width:130px;text-align:center">Principal</div>
+    </div>
+  </div>`;
+}
+
+export function StudentReportsView({ students: _students }: { students: BasicStudentRow[] }) {
   const { lang } = useTranslation();
   const { activeSession } = useGlobalStore();
   const hi = lang === 'hi';
   const tr = (en: string, h: string) => (hi ? h : en);
 
-  const [reportTab, setReportTab] = React.useState<ReportSubTab>('roster');
-  const [classFilter, setClassFilter] = React.useState('');
+  const [reportTab, setReportTab] = React.useState<ReportSubTab>('class-strength');
   const [statusFilter, setStatusFilter] = React.useState('');
   const [searchQuery, setSearchQuery] = React.useState('');
 
-  const classOptions = React.useMemo(
-    () => Array.from(new Set(students.map((s) => s.class).filter(Boolean))).sort(),
-    [students]
-  );
-
-  const filtered = React.useMemo(
-    () =>
-      students.filter((s) => {
-        if (classFilter && s.class !== classFilter) return false;
-        if (statusFilter && String(s.status).toLowerCase() !== statusFilter) return false;
-        return true;
-      }),
-    [students, classFilter, statusFilter]
-  );
-
-  const activeCount = filtered.filter((s) => String(s.status).toLowerCase() === 'active').length;
-  const graduatedCount = filtered.filter((s) => String(s.status).toLowerCase() === 'graduated').length;
+  const overviewQuery = useQuery({
+    queryKey: ['students-overview-summary'],
+    queryFn: async () => {
+      const res = await apiClient.get('/api/v1/students/overview-summary/');
+      return (res.data?.data ?? res.data) as OverviewSummaryData;
+    },
+  });
 
   const backendReportQuery = useQuery({
     queryKey: ['student-parity-report', reportTab, searchQuery, statusFilter],
-    enabled: reportTab !== 'roster',
+    enabled: reportTab !== 'class-strength',
     queryFn: async () => {
-      const endpoint = REPORT_ENDPOINTS[reportTab as Exclude<ReportSubTab, 'roster'>];
+      const endpoint = REPORT_ENDPOINTS[reportTab as Exclude<ReportSubTab, 'class-strength'>];
       const params = new URLSearchParams();
       if (searchQuery.trim()) params.set('search', searchQuery.trim());
       if (statusFilter) params.set('status', statusFilter);
@@ -2233,8 +2917,55 @@ export function StudentReportsView({ students }: { students: BasicStudentRow[] }
     },
   });
 
-  const handleBackendCsvExport = async () => {
-    if (reportTab === 'roster') return handleExportCsv();
+  const overview = overviewQuery.data;
+  const classBreakdown = overview?.class_breakdown ?? [];
+  const filteredClasses = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return classBreakdown;
+    return classBreakdown.filter(
+      (c) => c.name.toLowerCase().includes(q) || (c.stage || '').toLowerCase().includes(q)
+    );
+  }, [classBreakdown, searchQuery]);
+
+  const sumTotal = filteredClasses.reduce((acc, c) => acc + c.total, 0);
+  const sumActive = filteredClasses.reduce((acc, c) => acc + c.active, 0);
+  const sumOther = Math.max(0, sumTotal - sumActive);
+
+  const reportRows: any[] = backendReportQuery.data?.results || backendReportQuery.data?.data || [];
+  const reportSummary = backendReportQuery.data?.summary || {};
+
+  const handleExportCsv = async () => {
+    if (reportTab === 'class-strength') {
+      const header = ['Class', 'Stage', 'Sections', 'Active Students', 'Other / Inactive', 'Total Students', 'Section Breakdown'];
+      const rows = filteredClasses.map((c) => [
+        c.name,
+        c.stage || '',
+        c.sections.length,
+        c.active,
+        Math.max(0, c.total - c.active),
+        c.total,
+        c.sections.map((s) => `${s.name}:${s.active}`).join(' | '),
+      ]);
+      rows.push(['TOTAL', '', filteredClasses.reduce((a, c) => a + c.sections.length, 0), sumActive, sumOther, sumTotal, '']);
+      const csv = [header, ...rows]
+        .map((line) => line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `class-strength-report-${activeSession.replace(/[^a-zA-Z0-9]/g, '_')}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showCompletionModal({
+        title: tr('CSV Report Downloaded', 'रिपोर्ट डाउनलोड पूर्ण'),
+        description: tr('Class Strength summary report exported to CSV.', 'कक्षा छात्र संख्या रिपोर्ट CSV में निर्यात हो गई।'),
+      });
+      return;
+    }
+
     try {
       const endpoint = REPORT_ENDPOINTS[reportTab];
       const params = new URLSearchParams({ export: 'csv' });
@@ -2262,30 +2993,97 @@ export function StudentReportsView({ students }: { students: BasicStudentRow[] }
     }
   };
 
-  const handleExportCsv = () => {
-    const header = ['Admission No', 'Student Name', 'Class', 'Section', 'Roll No', 'Guardian', 'Phone', 'Status'];
-    const rows = filtered.map((s) => [s.admNo, s.name, s.class, s.section || '', s.roll ?? '', s.guardian || '', s.phone || '', s.status]);
-    const csv = [header, ...rows]
-      .map((line) => line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `student-report-${activeSession.replace(/[^a-zA-Z0-9]/g, '_')}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    showCompletionModal({
-      title: hi ? 'रिपोर्ट डाउनलोड पूर्ण' : 'CSV Report Downloaded',
-      description: hi ? `${filtered.length} छात्र रिकॉर्ड CSV में निर्यात हो गए।` : `Exported ${filtered.length} student record(s) to CSV.`,
-      details: [{ label: hi ? 'सत्र' : 'Session', value: activeSession, mono: true }],
-    });
-  };
+  const handlePrintSheet = () => {
+    const th = (label: string, align = 'left') =>
+      `<th style="padding:7px 9px;border:1px solid #cbd5e1;background:#f1f5f9;text-align:${align};font-size:11px;text-transform:uppercase">${escapeHtml(label)}</th>`;
+    const td = (val: string, align = 'left', bold = false) =>
+      `<td style="padding:6px 9px;border:1px solid #cbd5e1;text-align:${align};font-size:12px;${bold ? 'font-weight:700;' : ''}">${escapeHtml(val)}</td>`;
 
-  const reportRows: any[] = backendReportQuery.data?.results || backendReportQuery.data?.data || [];
-  const reportSummary = backendReportQuery.data?.summary || {};
+    if (reportTab === 'class-strength') {
+      const body = filteredClasses
+        .map((c) => {
+          const other = Math.max(0, c.total - c.active);
+          const secSummary = c.sections.map((s) => `${s.name} (${s.active})`).join(', ') || '—';
+          return `<tr>${td(c.name, 'left', true)}${td(c.stage || '—')}${td(secSummary)}${td(String(c.active), 'right')}${td(String(other), 'right')}${td(String(c.total), 'right', true)}</tr>`;
+        })
+        .join('');
+      const foot = `<tr style="background:#f8fafc;font-weight:700">${td('GRAND TOTAL', 'left', true)}${td('—')}${td(`${filteredClasses.reduce((a, c) => a + c.sections.length, 0)} Sections`)}${td(String(sumActive), 'right', true)}${td(String(sumOther), 'right', true)}${td(String(sumTotal), 'right', true)}</tr>`;
+      printHtmlViaIframe(
+        wrapPrintableReport(
+          'Class & Section Strength Summary',
+          `Academic Session: ${activeSession}`,
+          `<table style="width:100%;border-collapse:collapse"><thead><tr>${th('Class')}${th('Stage')}${th('Section Strength')}${th('Active', 'right')}${th('Other', 'right')}${th('Total', 'right')}</tr></thead><tbody>${body}${foot}</tbody></table>`
+        ),
+        'Class Strength Report'
+      );
+      return;
+    }
+
+    if (reportTab === 'houses') {
+      const body = reportRows
+        .map((r: any) =>
+          `<tr>${td(r.house_name + (r.code ? ` (${r.code})` : ''), 'left', true)}${td(r.house_head_name || '—')}${td([r.captain_name, r.vice_captain_name].filter(Boolean).join(' / ') || '—')}${td(String(r.active_students ?? 0), 'right')}${td(`${r.male_count ?? 0}/${r.female_count ?? 0}/${r.other_count ?? 0}`, 'center')}${td(String(r.total_students ?? 0), 'right', true)}</tr>`
+        )
+        .join('');
+      printHtmlViaIframe(
+        wrapPrintableReport(
+          'House Strength & Leadership Report',
+          `Academic Session: ${activeSession}`,
+          `<table style="width:100%;border-collapse:collapse"><thead><tr>${th('House')}${th('House Head')}${th('Captain / Vice-Captain')}${th('Active', 'right')}${th('B/G/O', 'center')}${th('Total', 'right')}</tr></thead><tbody>${body}</tbody></table>`
+        ),
+        'House Report'
+      );
+      return;
+    }
+
+    if (reportTab === 'siblings') {
+      const body = reportRows
+        .map((g: any) =>
+          `<tr>${td(g.guardian_name || '—', 'left', true)}${td(g.guardian_phone || '—')}${td(String(g.sibling_count ?? 0), 'center')}${td((g.students || []).map((st: any) => `${st.full_name} (${st.admission_number}, ${st.class_section_label})`).join(' · '))}</tr>`
+        )
+        .join('');
+      printHtmlViaIframe(
+        wrapPrintableReport(
+          'Sibling Groups Report',
+          `Academic Session: ${activeSession}`,
+          `<table style="width:100%;border-collapse:collapse"><thead><tr>${th('Guardian')}${th('Phone')}${th('Count', 'center')}${th('Students')}</tr></thead><tbody>${body}</tbody></table>`
+        ),
+        'Sibling Report'
+      );
+      return;
+    }
+
+    if (reportTab === 'transfers') {
+      const body = reportRows
+        .map((r: any) =>
+          `<tr>${td(r.event_date || '—')}${td(r.event_type || '—')}${td(`${r.full_name || ''} (${r.admission_number || ''})`, 'left', true)}${td(`${r.from_class_label || '—'} → ${r.to_class_label || '—'}`)}${td(r.reason || '—')}</tr>`
+        )
+        .join('');
+      printHtmlViaIframe(
+        wrapPrintableReport(
+          'Transfer / TC Register',
+          `Academic Session: ${activeSession}`,
+          `<table style="width:100%;border-collapse:collapse"><thead><tr>${th('Date')}${th('Event')}${th('Student')}${th('Movement')}${th('Reason')}</tr></thead><tbody>${body}</tbody></table>`
+        ),
+        'TC Register'
+      );
+      return;
+    }
+
+    const body = reportRows
+      .map((r: any) =>
+        `<tr>${td(r.pass_number || '—')}${td(r.issue_date || '—')}${td(`${r.student_name || ''} (${r.admission_number || ''})`, 'left', true)}${td(`${r.pickup_person_name || '—'}${r.pickup_phone ? ` (${r.pickup_phone})` : ''}`)}${td(r.status || '—', 'center')}</tr>`
+      )
+      .join('');
+    printHtmlViaIframe(
+      wrapPrintableReport(
+        'Gate-Pass Issue Log',
+        `Academic Session: ${activeSession}`,
+        `<table style="width:100%;border-collapse:collapse"><thead><tr>${th('Pass No.')}${th('Date')}${th('Student')}${th('Pickup Person')}${th('Status', 'center')}</tr></thead><tbody>${body}</tbody></table>`
+      ),
+      'Gate-Pass Log'
+    );
+  };
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
@@ -2299,110 +3097,128 @@ export function StudentReportsView({ students }: { students: BasicStudentRow[] }
             setSearchQuery('');
           }}
           items={[
-            { id: 'roster', label: tr('Roster Report', 'रोस्टर रिपोर्ट') },
-            { id: 'siblings', label: tr('Sibling Report', 'भाई-बहन रिपोर्ट') },
-            { id: 'transfers', label: tr('Transfer Report', 'स्थानांतरण रिपोर्ट') },
+            { id: 'class-strength', label: tr('Class Strength', 'कक्षा संख्या') },
             { id: 'houses', label: tr('House Report', 'हाउस रिपोर्ट') },
-            { id: 'gate-passes', label: tr('Gate-Pass History', 'गेट-पास इतिहास') },
+            { id: 'siblings', label: tr('Sibling Groups', 'भाई-बहन समूह') },
+            { id: 'transfers', label: tr('TC / Transfer Register', 'TC / स्थानांतरण रजिस्टर') },
+            { id: 'gate-passes', label: tr('Gate-Pass Log', 'गेट-पास लॉग') },
           ]}
         />
-        <VFButton size="sm" className="h-8 rounded-[4px]" leftIcon={<Download className="h-3.5 w-3.5" />} onClick={() => void handleBackendCsvExport()}>
-          {tr('Export CSV', 'CSV डाउनलोड')}
-        </VFButton>
+        <div className="flex items-center gap-2">
+          <VFButton
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-[4px]"
+            leftIcon={<Printer className="h-3.5 w-3.5" />}
+            onClick={handlePrintSheet}
+          >
+            {tr('Print Report', 'प्रिंट रिपोर्ट')}
+          </VFButton>
+          <VFButton
+            size="sm"
+            className="h-8 rounded-[4px]"
+            leftIcon={<Download className="h-3.5 w-3.5" />}
+            onClick={() => void handleExportCsv()}
+          >
+            {tr('Export CSV', 'CSV डाउनलोड')}
+          </VFButton>
+        </div>
       </div>
 
-      {reportTab === 'roster' ? (
+      {reportTab === 'class-strength' ? (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-            <VFStatCard title={hi ? 'चयनित छात्र' : 'Matched Students'} value={String(filtered.length)} accentColor="blue" icon={<FileSpreadsheet className="h-[18px] w-[18px]" />} />
-            <VFStatCard title={hi ? 'सक्रिय' : 'Active'} value={String(activeCount)} accentColor="emerald" icon={<Check className="h-[18px] w-[18px]" />} />
-            <VFStatCard title={hi ? 'उत्तीर्ण' : 'Graduated'} value={String(graduatedCount)} accentColor="indigo" icon={<GraduationCap className="h-[18px] w-[18px]" />} />
-            <VFStatCard title={hi ? 'सत्र' : 'Session'} value={activeSession} accentColor="amber" icon={<Layers className="h-[18px] w-[18px]" />} />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+            <VFStatCard title={tr('Total Students', 'कुल छात्र')} value={String(overview?.total ?? 0)} accentColor="blue" icon={<Users className="h-[18px] w-[18px]" />} />
+            <VFStatCard title={tr('Active Enrolled', 'सक्रिय नामांकन')} value={String(overview?.active ?? 0)} accentColor="emerald" icon={<UserCheck className="h-[18px] w-[18px]" />} />
+            <VFStatCard title={tr('Graduated', 'उत्तीर्ण')} value={String(overview?.graduated ?? 0)} accentColor="indigo" icon={<GraduationCap className="h-[18px] w-[18px]" />} />
+            <VFStatCard
+              title={tr('Classes / Sections', 'कक्षाएँ / सेक्शन')}
+              value={`${overview?.total_classes ?? 0} / ${overview?.total_sections ?? 0}`}
+              accentColor="amber"
+              icon={<Layers className="h-[18px] w-[18px]" />}
+            />
           </div>
 
-          <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
+          <VFCard className="flex-1 min-h-0 flex flex-col rounded-[4px]" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
             <div className="p-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap shrink-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <div className="w-36">
-                  <VFSelect
-                    size="sm"
-                    value={classFilter}
-                    onChange={(e) => setClassFilter(String(e.target.value))}
-                    options={[
-                      { value: '', label: hi ? 'सभी कक्षाएँ' : 'All Classes' },
-                      ...classOptions.map((c) => ({ value: c, label: `Class ${c}` })),
-                    ]}
-                  />
-                </div>
-                <div className="w-36">
-                  <VFSelect
-                    size="sm"
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(String(e.target.value))}
-                    options={[
-                      { value: '', label: hi ? 'सभी स्थिति' : 'All Statuses' },
-                      { value: 'active', label: hi ? 'सक्रिय' : 'Active' },
-                      { value: 'graduated', label: hi ? 'उत्तीर्ण' : 'Graduated' },
-                      { value: 'withdrawn', label: hi ? 'निकासित' : 'Withdrawn' },
-                    ]}
-                  />
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <VFButton
-                  size="sm"
-                  variant="outline"
-                  className="h-8"
-                  leftIcon={<Printer className="h-3.5 w-3.5" />}
-                  onClick={() => {
-                    const rowsHtml = filtered
-                      .map((s) => `<tr><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.admNo)}</td><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.name)}</td><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.class)}-${escapeHtml(s.section || '')}</td><td style="padding:6px;border:1px solid #cbd5e1">${escapeHtml(s.status)}</td></tr>`)
-                      .join('');
-                    printHtmlViaIframe(
-                      `<div style="font-family:sans-serif;padding:24px"><h2>Student Roster Report (${escapeHtml(activeSession)})</h2><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Adm No</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Name</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Class</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Status</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`,
-                      'Student Report'
-                    );
-                  }}
-                >
-                  {hi ? 'प्रिंट' : 'Print'}
-                </VFButton>
-              </div>
+              <VFSearchBar
+                value={searchQuery}
+                onChange={setSearchQuery}
+                onSearch={setSearchQuery}
+                placeholder={tr('Filter class or stage...', 'कक्षा या स्तर खोजें...')}
+                className="w-60"
+              />
+              <span className="text-xs text-slate-600 font-medium">
+                {tr('Session:', 'सत्र:')} <strong className="font-mono text-slate-900">{activeSession}</strong>
+              </span>
             </div>
-            <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1">
-              <VFTableHead>
-                <VFTableRow>
-                  <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{hi ? 'पिता / अभिभावक' : 'Father / Guardian'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
-                </VFTableRow>
-              </VFTableHead>
-              <VFTableBody>
-                {filtered.map((s) => {
-                  const parsed = s.section ? { className: s.class || '—', section: s.section } : splitClassSection(s.class);
-                  return (
-                  <VFTableRow key={s.id}>
-                    <VFTableCell align="center">
-                      <VFPersonPhoto src={s.avatarUrl} name={s.name} size="sm" />
-                    </VFTableCell>
-                    <VFTableCell className="font-bold text-slate-950 truncate">{s.name}</VFTableCell>
-                    <VFTableCell className="text-xs text-slate-700 truncate">{s.guardian || '—'}</VFTableCell>
-                    <VFTableCell className="font-mono text-xs text-slate-800">{s.admNo}</VFTableCell>
-                    <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
-                    <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
-                    <VFTableCell align="center">
-                      <VFBadge variant={String(s.status).toLowerCase() === 'active' ? 'success' : String(s.status).toLowerCase() === 'withdrawn' ? 'danger' : 'outline'}>
-                        {s.status}
-                      </VFBadge>
-                    </VFTableCell>
+
+            {overviewQuery.isLoading ? (
+              <VFLoadingTable rows={6} />
+            ) : filteredClasses.length === 0 ? (
+              <VFEmptyState
+                icon={<FileSpreadsheet className="h-8 w-8 text-slate-400" />}
+                title={tr('No Classes Found', 'कोई कक्षा नहीं मिली')}
+                description={tr('Add classes or clear the filter to view strength summary.', 'फ़िल्टर हटाएँ या कक्षाएँ जोड़ें।')}
+              />
+            ) : (
+              <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1">
+                <VFTableHead>
+                  <VFTableRow>
+                    <VFTableHeaderCell sticky>{tr('Class', 'कक्षा')}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky>{tr('Stage', 'स्तर')}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky>{tr('Section-wise Active Strength', 'सेक्शन अनुसार संख्या')}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky align="center">{tr('Active', 'सक्रिय')}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky align="center">{tr('Other', 'अन्य')}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky align="center">{tr('Total', 'कुल')}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky align="right">{tr('Share', 'अनुपात')}</VFTableHeaderCell>
                   </VFTableRow>
-                  );
-                })}
-              </VFTableBody>
-            </VFTable>
+                </VFTableHead>
+                <VFTableBody>
+                  {filteredClasses.map((c) => {
+                    const other = Math.max(0, c.total - c.active);
+                    const share = sumTotal > 0 ? ((c.total / sumTotal) * 100).toFixed(1) : '0.0';
+                    return (
+                      <VFTableRow key={c.id}>
+                        <VFTableCell className="font-bold text-slate-950">{c.name}</VFTableCell>
+                        <VFTableCell className="text-xs text-slate-600 capitalize">{c.stage || '—'}</VFTableCell>
+                        <VFTableCell className="text-xs">
+                          <div className="flex flex-wrap gap-1">
+                            {c.sections.length === 0 ? (
+                              <span className="text-slate-400">—</span>
+                            ) : (
+                              c.sections.map((sec) => (
+                                <span
+                                  key={sec.id}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[11px] text-slate-800"
+                                >
+                                  {sec.name}: <strong>{sec.active}</strong>
+                                </span>
+                              ))
+                            )}
+                          </div>
+                        </VFTableCell>
+                        <VFTableCell align="center" className="font-mono text-xs font-bold text-emerald-700">{c.active}</VFTableCell>
+                        <VFTableCell align="center" className="font-mono text-xs text-slate-500">{other}</VFTableCell>
+                        <VFTableCell align="center" className="font-mono text-xs font-black text-slate-900">{c.total}</VFTableCell>
+                        <VFTableCell align="right" className="font-mono text-xs text-slate-600">{share}%</VFTableCell>
+                      </VFTableRow>
+                    );
+                  })}
+                  <VFTableRow className="bg-slate-50 font-black border-t-2 border-slate-300">
+                    <VFTableCell className="text-slate-950">{tr('GRAND TOTAL', 'कुल योग')}</VFTableCell>
+                    <VFTableCell className="text-xs text-slate-600">—</VFTableCell>
+                    <VFTableCell className="text-xs font-mono text-slate-700">
+                      {filteredClasses.reduce((a, c) => a + c.sections.length, 0)} {tr('sections', 'सेक्शन')}
+                    </VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs text-emerald-700">{sumActive}</VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs text-slate-600">{sumOther}</VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs text-slate-950">{sumTotal}</VFTableCell>
+                    <VFTableCell align="right" className="font-mono text-xs text-slate-900">100%</VFTableCell>
+                  </VFTableRow>
+                </VFTableBody>
+              </VFTable>
+            )}
           </VFCard>
         </>
       ) : (
@@ -2479,7 +3295,7 @@ export function StudentReportsView({ students }: { students: BasicStudentRow[] }
                   <VFTableHeaderCell sticky>{tr('Date', 'तिथि')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{tr('Event', 'प्रकार')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{tr('Student', 'छात्र')}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{tr('From -> To', 'कहाँ से -> कहाँ')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{tr('From → To', 'कहाँ से → कहाँ')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{tr('Reason', 'कारण')}</VFTableHeaderCell>
                 </VFTableRow>
               </VFTableHead>
@@ -2488,7 +3304,9 @@ export function StudentReportsView({ students }: { students: BasicStudentRow[] }
                   <VFTableRow key={`${r.admission_number}-${idx}`}>
                     <VFTableCell className="font-mono text-xs">{r.event_date}</VFTableCell>
                     <VFTableCell><VFBadge variant="outline">{r.event_type}</VFBadge></VFTableCell>
-                    <VFTableCell className="font-semibold text-slate-900">{r.full_name} <span className="font-mono text-xs text-slate-500">({r.admission_number})</span></VFTableCell>
+                    <VFTableCell className="font-semibold text-slate-900">
+                      {r.full_name} <span className="font-mono text-xs text-slate-500">({r.admission_number})</span>
+                    </VFTableCell>
                     <VFTableCell className="text-xs">{r.from_class_label || '—'} → {r.to_class_label || '—'}</VFTableCell>
                     <VFTableCell className="text-xs text-slate-600">{r.reason || '—'}</VFTableCell>
                   </VFTableRow>
@@ -2500,19 +3318,35 @@ export function StudentReportsView({ students }: { students: BasicStudentRow[] }
               <VFTableHead>
                 <VFTableRow>
                   <VFTableHeaderCell sticky>{tr('House', 'हाउस')}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky align="center">{tr('Total', 'कुल')}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky align="center">{tr('Active', 'सक्रिय')}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky align="center">{tr('M / F / O', 'छात्र / छात्रा')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{tr('House Head', 'हाउस प्रमुख')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{tr('Captain / Vice-Captain', 'कैप्टन / वाइस-कैप्टन')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{tr('Active / Total', 'सक्रिय / कुल')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky align="center">{tr('B / G / O', 'छात्र / छात्रा')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{tr('Class Breakdown', 'कक्षा विवरण')}</VFTableHeaderCell>
                 </VFTableRow>
               </VFTableHead>
               <VFTableBody>
                 {reportRows.map((r: any) => (
                   <VFTableRow key={r.house_name}>
-                    <VFTableCell className="font-semibold text-slate-900">{r.house_name} {r.code ? <span className="font-mono text-xs text-slate-500">({r.code})</span> : null}</VFTableCell>
-                    <VFTableCell align="center" className="font-mono text-xs">{r.total_students}</VFTableCell>
-                    <VFTableCell align="center" className="font-mono text-xs text-emerald-700">{r.active_students}</VFTableCell>
-                    <VFTableCell align="center" className="font-mono text-xs">{r.male_count} / {r.female_count} / {r.other_count}</VFTableCell>
+                    <VFTableCell className="font-semibold text-slate-900">
+                      <span className="inline-flex items-center gap-2">
+                        {r.color_hex && (
+                          <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: r.color_hex }} />
+                        )}
+                        {r.house_name}
+                        {r.code ? <span className="font-mono text-xs text-slate-500">({r.code})</span> : null}
+                      </span>
+                    </VFTableCell>
+                    <VFTableCell className="text-xs text-slate-800">{r.house_head_name || '—'}</VFTableCell>
+                    <VFTableCell className="text-xs text-slate-700">
+                      {[r.captain_name, r.vice_captain_name].filter(Boolean).join(' / ') || '—'}
+                    </VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs">
+                      <span className="text-emerald-700 font-bold">{r.active_students}</span> / {r.total_students}
+                    </VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs">
+                      {r.male_count} / {r.female_count} / {r.other_count}
+                    </VFTableCell>
                     <VFTableCell className="text-xs text-slate-600">
                       {(r.class_breakdown || []).map((b: any) => `${b.class_section_label}: ${b.count}`).join(', ') || '—'}
                     </VFTableCell>
@@ -2536,8 +3370,12 @@ export function StudentReportsView({ students }: { students: BasicStudentRow[] }
                   <VFTableRow key={r.id}>
                     <VFTableCell className="font-mono text-xs">{r.pass_number}</VFTableCell>
                     <VFTableCell className="font-mono text-xs">{r.issue_date}</VFTableCell>
-                    <VFTableCell className="font-semibold text-slate-900">{r.student_name} <span className="font-mono text-xs text-slate-500">({r.admission_number})</span></VFTableCell>
-                    <VFTableCell className="text-xs">{r.pickup_person_name} {r.pickup_phone ? `(${r.pickup_phone})` : ''}</VFTableCell>
+                    <VFTableCell className="font-semibold text-slate-900">
+                      {r.student_name} <span className="font-mono text-xs text-slate-500">({r.admission_number})</span>
+                    </VFTableCell>
+                    <VFTableCell className="text-xs">
+                      {r.pickup_person_name} {r.pickup_phone ? `(${r.pickup_phone})` : ''}
+                    </VFTableCell>
                     <VFTableCell align="center"><VFBadge variant="outline">{r.status}</VFBadge></VFTableCell>
                   </VFTableRow>
                 ))}
