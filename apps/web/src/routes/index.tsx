@@ -104,6 +104,12 @@ function formatRelativeTime(timestampMs: number, isHindi: boolean): string {
   return isHindi ? `${diffDays} दि. पहले` : `${diffDays}d ago`;
 }
 
+const CARD_HEADER_BTN =
+  'inline-flex h-7 px-2.5 items-center justify-center gap-1 rounded-[4px] border border-border bg-white hover:bg-slate-50 hover:border-slate-400 text-[11px] font-bold text-slate-900 whitespace-nowrap shrink-0 transition-colors cursor-pointer';
+
+const CARD_HEADER_BTN_MUTED =
+  'inline-flex h-7 px-2.5 items-center justify-center gap-1 rounded-[4px] border border-border bg-slate-50 hover:bg-slate-100 hover:border-slate-400 text-[11px] font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer';
+
 interface NotificationsPanelProps {
   isHindi: boolean;
   onViewAll: () => void;
@@ -131,7 +137,8 @@ function NotificationsPanel({
     <div className={cn('w-full min-w-0 min-h-0 flex flex-col', className)}>
       <VFCard
         title={
-          <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Bell className="h-4 w-4 text-primary shrink-0" />
             <span className="truncate">{isHindi ? 'नोटिफिकेशन्स' : 'Notifications'}</span>
             {unreadNotifCount > 0 && (
               <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-[3px] bg-orange-100 border border-orange-500 text-orange-950 text-[10px] font-bold font-mono leading-[1.2] shrink-0">
@@ -140,7 +147,6 @@ function NotificationsPanel({
             )}
           </div>
         }
-        headerClassName="px-3.5 py-2.5 shrink-0"
         className="rounded-[4px] border-border/80 bg-card shadow-xs flex flex-col flex-1 h-full min-h-0"
         bodyClassName="p-3 flex flex-col flex-1 min-h-0 overflow-hidden"
         actions={
@@ -149,7 +155,7 @@ function NotificationsPanel({
               <button
                 type="button"
                 onClick={() => markAllNotificationsRead()}
-                className="h-7 px-2 rounded-[4px] bg-white hover:bg-slate-50 border border-border text-[11px] font-semibold text-foreground flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+                className={CARD_HEADER_BTN_MUTED}
               >
                 {isHindi ? 'सभी पढ़ें' : 'Mark read'}
               </button>
@@ -157,9 +163,10 @@ function NotificationsPanel({
             <button
               type="button"
               onClick={onViewAll}
-              className="h-7 px-2.5 rounded-[4px] bg-primary hover:bg-orange-800 border border-orange-800/70 text-[11px] font-bold text-white flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+              className={CARD_HEADER_BTN}
             >
               {isHindi ? 'सभी देखें' : 'View All'}
+              <ArrowRight className="h-3 w-3 text-primary" />
             </button>
           </div>
         }
@@ -610,13 +617,12 @@ function useTeacherClassroomWorkspace(
             )}
           </div>
         }
-        headerClassName="py-2 px-3 shrink-0"
         className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col shrink-0"
         bodyClassName="p-2.5 space-y-2"
         actions={
-          <Link to="/attendance" search={{ view: 'students' } as never} className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+          <Link to="/attendance" search={{ view: 'students' } as never} className={CARD_HEADER_BTN}>
             {isHindi ? 'रजिस्टर खोलें' : 'Mark Register'}
-            <ArrowRight className="h-3 w-3" />
+            <ArrowRight className="h-3 w-3 text-primary" />
           </Link>
         }
       >
@@ -682,13 +688,12 @@ function useTeacherClassroomWorkspace(
             )}
           </div>
         }
-        headerClassName="py-2 px-3 shrink-0"
         className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col shrink-0"
         bodyClassName="p-2.5"
         actions={
-          <Link to="/academics" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+          <Link to="/academics" className={CARD_HEADER_BTN}>
             {isHindi ? 'खोलें' : 'Open'}
-            <ArrowRight className="h-3 w-3" />
+            <ArrowRight className="h-3 w-3 text-primary" />
           </Link>
         }
       >
@@ -742,13 +747,12 @@ function useTeacherClassroomWorkspace(
               )}
             </div>
           }
-          headerClassName="py-2 px-3 shrink-0"
           className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[170px] lg:min-h-0 h-full"
           bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
           actions={
-            <Link to="/tasks" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+            <Link to="/tasks" className={CARD_HEADER_BTN}>
               {isHindi ? 'खोलें' : 'Open'}
-              <ArrowRight className="h-3 w-3" />
+              <ArrowRight className="h-3 w-3 text-primary" />
             </Link>
           }
         >
@@ -813,13 +817,12 @@ function useTeacherClassroomWorkspace(
               )}
             </div>
           }
-          headerClassName="py-2 px-3 shrink-0"
           className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[170px] lg:min-h-0 h-full"
           bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
           actions={
-            <Link to="/leave" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+            <Link to="/leave" className={CARD_HEADER_BTN}>
               {isHindi ? 'खोलें' : 'Open'}
-              <ArrowRight className="h-3 w-3" />
+              <ArrowRight className="h-3 w-3 text-primary" />
             </Link>
           }
         >
@@ -992,13 +995,12 @@ function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
                         <span className="truncate">{section.title}</span>
                       </div>
                     }
-                    headerClassName="px-2.5 py-1.5 shrink-0"
                     className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col"
                     bodyClassName="p-3 flex flex-col justify-between"
                     actions={
-                      <Link to={section.route} className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+                      <Link to={section.route} className={CARD_HEADER_BTN}>
                         {isHindi ? 'खोलें' : 'Open'}
-                        <ArrowRight className="h-3 w-3" />
+                        <ArrowRight className="h-3 w-3 text-primary" />
                       </Link>
                     }
                   >
@@ -1319,22 +1321,33 @@ function SchoolDashboard() {
           ) : (
             <>
               {summary.isPending && !data ? (
-                <VFCard title={tr('Campus Snapshot', 'कैंपस सारांश')} headerClassName="px-3.5 py-2.5" bodyClassName="p-3" className="rounded-[4px] border-border/80 bg-card shadow-xs shrink-0">
+                <VFCard
+                  title={
+                    <div className="flex items-center gap-2 min-w-0">
+                      <School className="h-4 w-4 text-primary shrink-0" />
+                      <span className="truncate">{tr('Campus Snapshot', 'कैंपस सारांश')}</span>
+                    </div>
+                  }
+                  bodyClassName="p-3"
+                  className="rounded-[4px] border-border/80 bg-card shadow-xs shrink-0"
+                >
                   <VFLoadingList rows={4} showIcon showBadge />
                 </VFCard>
               ) : (
                 <VFCard
-                  title={tr('Campus Snapshot', 'कैंपस सारांश')}
-                  headerClassName="px-3.5 py-2.5"
+                  title={
+                    <div className="flex items-center gap-2 min-w-0">
+                      <School className="h-4 w-4 text-primary shrink-0" />
+                      <span className="truncate">{tr('Campus Snapshot', 'कैंपस सारांश')}</span>
+                    </div>
+                  }
                   bodyClassName="p-3 space-y-3"
                   className="rounded-[4px] border-border/80 bg-card shadow-xs shrink-0"
                   actions={
                     canOpen('/finance') ? (
-                      <Link
-                        to="/finance"
-                        className="text-[11px] font-bold text-primary hover:underline whitespace-nowrap"
-                      >
-                        {tr('Open Finance →', 'वित्त खोलें →')}
+                      <Link to="/finance" className={CARD_HEADER_BTN}>
+                        {tr('Open Finance', 'वित्त खोलें')}
+                        <ArrowRight className="h-3 w-3 text-primary" />
                       </Link>
                     ) : undefined
                   }
@@ -1411,7 +1424,6 @@ function SchoolDashboard() {
                 {formatInr(totalExpensesNum)}
               </VFBadge>
             }
-            headerClassName="px-3.5 py-2.5 shrink-0"
             bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
             className="rounded-[4px] border-border/80 bg-card shadow-xs flex-1 min-h-0 flex flex-col"
           >
@@ -1445,9 +1457,9 @@ function SchoolDashboard() {
             {canOpen('/accounting') && (
               <div className="shrink-0 px-3.5 py-2 border-t border-border bg-slate-50/70 flex items-center justify-between text-xs">
                 <span className="text-muted-foreground font-medium">{tr('Total Recorded', 'कुल दर्ज व्यय')}</span>
-                <Link to="/accounting" className="font-bold text-primary hover:underline inline-flex items-center gap-1">
+                <Link to="/accounting" className={CARD_HEADER_BTN}>
                   {tr('Open Accounting', 'लेखांकन खोलें')}
-                  <ArrowRight className="h-3 w-3" />
+                  <ArrowRight className="h-3 w-3 text-primary" />
                 </Link>
               </div>
             )}

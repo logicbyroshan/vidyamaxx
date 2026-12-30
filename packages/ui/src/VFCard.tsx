@@ -62,12 +62,12 @@ export function VFCard({
 
       {(title || description || actions) && (
         <div className={cn(
-          "relative z-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-1.5 min-h-[2.25rem] border-b border-slate-200 shrink-0 bg-white",
+          "relative z-1 flex flex-row items-center justify-between gap-2 px-3 py-1.5 min-h-[2.5rem] border-b border-slate-200 shrink-0 bg-white",
           headerBgClassName,
           headerClassName
         )}>
-          <div className="min-w-0">
-            {title && <h3 className="text-sm font-black text-slate-950 tracking-tight leading-snug">{title}</h3>}
+          <div className="min-w-0 flex-1">
+            {title && <h3 className="text-[13px] font-black text-slate-950 tracking-tight leading-none truncate">{title}</h3>}
             {description && <p className="text-xs text-slate-700 font-medium mt-0.5 leading-snug">{description}</p>}
           </div>
           {actions && <div className="shrink-0 flex items-center gap-1.5">{actions}</div>}

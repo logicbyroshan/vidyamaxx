@@ -13,6 +13,7 @@ import {
   ClipboardList,
   FileSpreadsheet,
   GraduationCap,
+  LayoutGrid,
   ListChecks,
   LucideIcon,
   Megaphone,
@@ -420,15 +421,20 @@ export function QuickActionsCard({
 
   return (
     <VFCard
-      title={title}
-      headerClassName={compact ? 'px-3 py-2 shrink-0' : 'px-3.5 py-2.5 shrink-0'}
+      title={
+        <div className="flex items-center gap-2 min-w-0">
+          <LayoutGrid className="h-4 w-4 text-primary shrink-0" />
+          <span className="truncate">{title}</span>
+        </div>
+      }
       className={cn('border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-0', className)}
       bodyClassName={compact ? 'p-2.5' : 'p-3.5 flex-1 min-h-0 overflow-y-auto'}
       actions={
         showEditButton && isDashboardRouteAccessible('/shortcuts', access) ? (
           <Link to="/shortcuts" aria-label={t('action.edit')} title={t('action.edit')}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-orange-800/70 bg-primary text-white hover:bg-orange-800 shadow-xs">
-            <SlidersHorizontal className="h-3.5 w-3.5" />
+            className="inline-flex h-7 px-2.5 items-center justify-center gap-1 rounded-[4px] border border-border bg-white hover:bg-slate-50 hover:border-slate-400 text-[11px] font-bold text-slate-900 whitespace-nowrap shrink-0 transition-colors cursor-pointer">
+            <SlidersHorizontal className="h-3 w-3 text-primary" />
+            <span>{t('action.edit')}</span>
           </Link>
         ) : undefined
       }

@@ -340,8 +340,8 @@ function SectionHeader({
   right?: React.ReactNode;
 }) {
   return (
-    <div className="px-3 py-2 border-b border-border bg-white flex items-center justify-between gap-2">
-      <h2 className="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-2 min-w-0 truncate">
+    <div className="px-3 py-1.5 min-h-[2.5rem] border-b border-slate-200 bg-white flex items-center justify-between gap-2 shrink-0">
+      <h2 className="text-[13px] font-black text-slate-950 tracking-tight leading-none flex items-center gap-2 min-w-0 truncate">
         {icon}
         <span className="truncate">{title}</span>
       </h2>
@@ -3098,7 +3098,7 @@ export function FamilyDashboard() {
                       <button
                         type="button"
                         onClick={() => go('/', { view: 'circulars' })}
-                        className="text-[11px] font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        className="inline-flex h-7 px-2.5 items-center justify-center gap-1 rounded-[4px] border border-border bg-white hover:bg-slate-50 hover:border-slate-400 text-[11px] font-bold text-slate-900 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                       >
                         {tr('View all', 'सब देखें')}
                         <ArrowRight className="h-3 w-3" />
@@ -3137,7 +3137,7 @@ export function FamilyDashboard() {
                         <button
                           type="button"
                           onClick={() => go('/timetable', { view: 'calendar' })}
-                          className="text-[11px] font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+                          className="inline-flex h-7 px-2.5 items-center justify-center gap-1 rounded-[4px] border border-border bg-white hover:bg-slate-50 hover:border-slate-400 text-[11px] font-bold text-slate-900 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                         >
                           {tr('Calendar', 'कैलेंडर')}
                           <ArrowRight className="h-3 w-3" />
@@ -3249,7 +3249,7 @@ export function FamilyDashboard() {
                       <button
                         type="button"
                         onClick={() => go('/', { view: 'exams' })}
-                        className="text-[11px] font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        className="inline-flex h-7 px-2.5 items-center justify-center gap-1 rounded-[4px] border border-border bg-white hover:bg-slate-50 hover:border-slate-400 text-[11px] font-bold text-slate-900 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                       >
                         {tr('View all', 'सब देखें')}
                         <ArrowRight className="h-3 w-3" />
@@ -3299,7 +3299,7 @@ export function FamilyDashboard() {
                       <button
                         type="button"
                         onClick={() => go('/', { view: 'circulars' })}
-                        className="text-[11px] font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        className="inline-flex h-7 px-2.5 items-center justify-center gap-1 rounded-[4px] border border-border bg-white hover:bg-slate-50 hover:border-slate-400 text-[11px] font-bold text-slate-900 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                       >
                         {tr('View all', 'सब देखें')}
                         <ArrowRight className="h-3 w-3" />
@@ -3337,7 +3337,7 @@ export function FamilyDashboard() {
                       <button
                         type="button"
                         onClick={() => go('/homework', { view: 'review' })}
-                        className="text-[11px] font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        className="inline-flex h-7 px-2.5 items-center justify-center gap-1 rounded-[4px] border border-border bg-white hover:bg-slate-50 hover:border-slate-400 text-[11px] font-bold text-slate-900 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                       >
                         {tr('View all', 'सब देखें')}
                         <ArrowRight className="h-3 w-3" />
@@ -3380,7 +3380,7 @@ export function FamilyDashboard() {
                       <button
                         type="button"
                         onClick={() => go('/timetable', { view: 'calendar' })}
-                        className="text-[11px] font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        className="inline-flex h-7 px-2.5 items-center justify-center gap-1 rounded-[4px] border border-border bg-white hover:bg-slate-50 hover:border-slate-400 text-[11px] font-bold text-slate-900 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                       >
                         {tr('Calendar', 'कैलेंडर')}
                         <ArrowRight className="h-3 w-3" />
