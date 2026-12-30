@@ -20,15 +20,18 @@ import {
 import {
   ArrowLeft,
   CheckCircle2,
+  Shield,
   Users,
   Sliders,
   Save,
   UserCog,
 } from 'lucide-react';
-import { useGlobalStore } from '../stores/globalStore';
+import { useGlobalStore, getEffectiveUserRoles } from '../stores/globalStore';
+import { ROLES } from '@vidyafloww/constants';
 import { useTranslation } from '../hooks/useTranslation';
 import { apiClient, getAuthToken } from '@vidyafloww/api';
 import { AccountOperationsPanel } from '../components/permissions/AccountOperationsPanel';
+import { ExecutiveControlPanel } from '../components/permissions/ExecutiveControlPanel';
 
 export const Route = createFileRoute('/security')({
   component: SecurityManagementPage,
@@ -178,12 +181,20 @@ function applySavedRoleMatrix(savedMatrix: unknown): RolePermission[] {
 }
 
 function SecurityManagementPage() {
-  const { addNotification } = useGlobalStore();
+  const { addNotification, activeMembership, memberships, currentUser } = useGlobalStore();
+  const effectiveRoles = getEffectiveUserRoles(activeMembership, memberships, currentUser?.user_type);
+  const isPlatformRole =
+    effectiveRoles.includes(ROLES.PLATFORM_ADMIN) ||
+    effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE);
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   const tr = React.useCallback((en: string, hi: string) => (isHindi ? hi : en), [isHindi]);
-  React.useEffect(() => { document.title = tr('Security & Roles', 'सिक्योरिटी & रोल्स') + ' – AdarshFlow'; }, [tr]);
-  const [securityTab, setSecurityTab] = React.useState<'permissions' | 'accounts'>('permissions');
+  React.useEffect(() => {
+    document.title = (isPlatformRole ? tr('Security & Roles', 'सिक्योरिटी & रोल्स') : tr('Executive Control', 'एग्ज़ीक्यूटिव नियंत्रण')) + ' – AdarshFlow';
+  }, [tr, isPlatformRole]);
+  const [securityTab, setSecurityTab] = React.useState<'executives' | 'permissions' | 'accounts'>(
+    isPlatformRole ? 'permissions' : 'executives'
+  );
 
   // Permission Matrix State
   const [permissions, setPermissions] = React.useState<RolePermission[]>(DEFAULT_PERMISSIONS);
@@ -206,7 +217,7 @@ function SecurityManagementPage() {
   >([]);
 
   const loadSecurityData = React.useCallback(async () => {
-    if (!getAuthToken()) return;
+    if (!getAuthToken() || !isPlatformRole) return;
     const [polRes, respRes] = await Promise.allSettled([
       apiClient.get('/permissions/policies/'),
       apiClient.get('/permissions/responsibilities/'),
@@ -249,7 +260,7 @@ function SecurityManagementPage() {
         type: 'error',
       });
     }
-  }, [addNotification, isHindi]);
+  }, [addNotification, isHindi, isPlatformRole]);
 
   React.useEffect(() => {
     loadSecurityData();
@@ -369,39 +380,50 @@ function SecurityManagementPage() {
     <VFPageContainer>
       {/* 1. Sleek Header Toolbar Box */}
       <VFPageToolbar>
-        {/* Left: Back to Settings + Tabs */}
+        {/* Left: Back to Settings (Platform only) + Tabs */}
         <div className="flex items-center gap-2 flex-wrap">
-          <Link to="/settings">
-            <VFButton
-              size="sm"
-              variant="outline"
-              className="h-8 px-2.5 text-xs font-bold rounded-[4px]"
-              leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
-            >
-              {isHindi ? 'सेटिंग्स' : 'Settings'}
-            </VFButton>
-          </Link>
+          {isPlatformRole && (
+            <Link to="/settings">
+              <VFButton
+                size="sm"
+                variant="outline"
+                className="h-8 px-2.5 text-xs font-bold rounded-[4px]"
+                leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+              >
+                {isHindi ? 'सेटिंग्स' : 'Settings'}
+              </VFButton>
+            </Link>
+          )}
           <VFTabs
             variant="pills"
             activeTabId={securityTab}
-            onTabChange={(id) => setSecurityTab(id as 'permissions' | 'accounts')}
+            onTabChange={(id) => setSecurityTab(id as 'executives' | 'permissions' | 'accounts')}
             items={[
               {
-                id: 'permissions',
-                label: tr('Permissions & Delegation', 'अनुमतियाँ व प्रतिनिधिमंडल'),
-                icon: <Users className="h-3.5 w-3.5" />,
+                id: 'executives',
+                label: tr('Executive Control', 'एग्ज़ीक्यूटिव नियंत्रण'),
+                icon: <Shield className="h-3.5 w-3.5" />,
               },
-              {
-                id: 'accounts',
-                label: tr('Roles & Accounts', 'भूमिकाएँ व खाते'),
-                icon: <UserCog className="h-3.5 w-3.5" />,
-              },
+              ...(isPlatformRole
+                ? [
+                    {
+                      id: 'permissions',
+                      label: tr('Permissions & Delegation', 'अनुमतियाँ व प्रतिनिधिमंडल'),
+                      icon: <Users className="h-3.5 w-3.5" />,
+                    },
+                    {
+                      id: 'accounts',
+                      label: tr('Roles & Accounts', 'भूमिकाएँ व खाते'),
+                      icon: <UserCog className="h-3.5 w-3.5" />,
+                    },
+                  ]
+                : []),
             ]}
           />
         </div>
 
         {/* Right Actions */}
-        {securityTab === 'permissions' && (
+        {isPlatformRole && securityTab === 'permissions' && (
           <div className="flex items-center gap-2 shrink-0">
             <VFButton
               size="sm"
@@ -417,7 +439,9 @@ function SecurityManagementPage() {
         )}
       </VFPageToolbar>
 
-      {securityTab === 'accounts' ? (
+      {securityTab === 'executives' || !isPlatformRole ? (
+        <ExecutiveControlPanel />
+      ) : securityTab === 'accounts' ? (
         <AccountOperationsPanel />
       ) : (
         <>

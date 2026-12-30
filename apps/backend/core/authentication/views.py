@@ -312,10 +312,12 @@ class MeView(APIView):
             .filter(user=request.user, is_active=True)
         )
 
+        from core.permissions.executive_views import get_executive_access
         from core.permissions.services import get_active_class_scope, get_active_teacher_modules
 
         responsibilities = []
         teacher_modules = None
+        executive_access = None
         class_scope = None
         roles = effective_roles(request)
         active_school_id = (
@@ -344,6 +346,9 @@ class MeView(APIView):
                     "grade_class_ids": raw_scope["grade_class_ids"],
                     "section_ids": raw_scope["section_ids"],
                 }
+
+        if exec_mem and active_school_id and UserType.PRINCIPAL not in roles:
+            executive_access = get_executive_access(active_school_id, exec_mem)
 
         if teacher_mem and active_school_id:
             if UserType.SCHOOL_EXECUTIVE not in roles and UserType.SCHOOL_ADMIN not in roles:
@@ -402,6 +407,7 @@ class MeView(APIView):
                 "memberships": [_serialize_membership(m) for m in memberships],
                 "responsibilities": responsibilities,
                 "teacher_modules": teacher_modules,
+                "executive_access": executive_access,
                 "class_scope": class_scope,
                 "security_policy": sec_policy_summary,
             },

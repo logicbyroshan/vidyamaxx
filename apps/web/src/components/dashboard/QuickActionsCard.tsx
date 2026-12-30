@@ -48,6 +48,7 @@ export interface DashboardAccessOptions {
   responsibilities?: ResponsibilityLike[];
   disabledModules?: string[];
   teacherModules?: string[] | null;
+  executiveAccess?: { modules: string[]; actions: string[] } | null;
   moduleAccessKnown?: boolean;
 }
 
@@ -61,6 +62,7 @@ export function isDashboardRouteAccessible(
     responsibilities = [],
     disabledModules = [],
     teacherModules = null,
+    executiveAccess = null,
     moduleAccessKnown = true,
   }: DashboardAccessOptions,
   moduleIdOrOptions?: string | { moduleId?: string; view?: string | null },
@@ -88,6 +90,7 @@ export function isDashboardRouteAccessible(
       responsibilities,
       disabledModules,
       teacherModules,
+      executiveAccess,
     },
     opts
   );

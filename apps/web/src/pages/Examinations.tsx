@@ -170,6 +170,7 @@ function ExaminationsWorkspace({
   const currentUser = useGlobalStore((s) => s.currentUser);
   const responsibilities = useGlobalStore((s) => s.responsibilities);
   const teacherModules = useGlobalStore((s) => s.teacherModules);
+  const executiveAccess = useGlobalStore((s) => s.executiveAccess);
   const branch = useGlobalStore((s) => s.activeBranchId);
   const effectiveRoles = getEffectiveUserRoles(scope, memberships, currentUser?.user_type);
   const disabledModules = useSchoolDisabledModules(scope?.school_id || currentUser?.active_school_id || 'platform');
@@ -178,6 +179,7 @@ function ExaminationsWorkspace({
     responsibilities,
     disabledModules,
     teacherModules,
+    executiveAccess,
   });
   const canConfigureExams = isWorkspaceTargetAllowed(
     '/examinations',
@@ -186,6 +188,7 @@ function ExaminationsWorkspace({
       responsibilities,
       disabledModules,
       teacherModules,
+      executiveAccess,
     },
     { view: 'config' },
   );

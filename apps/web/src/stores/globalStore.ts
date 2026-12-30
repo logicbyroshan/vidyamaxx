@@ -162,6 +162,7 @@ interface GlobalState {
   memberships: UserMembership[];
   responsibilities: StaffResponsibilityScope[];
   teacherModules: string[] | null;
+  executiveAccess: { modules: string[]; actions: string[] } | null;
   classScope: {
     restricted: boolean;
     grade_class_ids: string[];
@@ -179,6 +180,7 @@ interface GlobalState {
     memberships: UserMembership[];
     responsibilities?: StaffResponsibilityScope[];
     teacherModules?: string[] | null;
+    executiveAccess?: { modules: string[]; actions: string[] } | null;
     classScope?: {
       restricted: boolean;
       grade_class_ids: string[];
@@ -255,6 +257,7 @@ export const useGlobalStore = create<GlobalState>()(
       memberships: [],
       responsibilities: [],
       teacherModules: null,
+      executiveAccess: null,
       classScope: null,
       branches: [],
       activeBranchId: null,
@@ -269,6 +272,7 @@ export const useGlobalStore = create<GlobalState>()(
         memberships,
         responsibilities = [],
         teacherModules = null,
+        executiveAccess = null,
         classScope = null,
       }) => {
         const schoolId = activeMembership?.school_id ?? user.active_school_id ?? null;
@@ -282,6 +286,7 @@ export const useGlobalStore = create<GlobalState>()(
           memberships,
           responsibilities,
           teacherModules,
+          executiveAccess,
           classScope,
           activeBranchId: branchId,
           dashboardShortcuts: DEFAULT_DASHBOARD_SHORTCUTS,
@@ -311,6 +316,7 @@ export const useGlobalStore = create<GlobalState>()(
           memberships: [],
           responsibilities: [],
           teacherModules: null,
+          executiveAccess: null,
           classScope: null,
           branches: [],
           activeBranchId: null,
@@ -373,22 +379,71 @@ export const useGlobalStore = create<GlobalState>()(
           };
         }),
       hasDivisionAccess: (division, action = 'view') => {
-        const { activeMembership, memberships, responsibilities } = get();
+        const { activeMembership, memberships, responsibilities, executiveAccess } = get();
         const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
         if (effectiveRoles.length === 0) return false;
         if (
           effectiveRoles.includes(ROLES.PLATFORM_ADMIN) ||
           effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE)
         ) {
+          const oversightExempt = new Set([
+            'school_administration', 'security_audit', 'tasks', 'reports',
+            'reports_analytics', 'support', 'settings', 'platform_settings', 'licensing',
+          ]);
+          if (oversightExempt.has(division) || action === 'view') return true;
+          if (
+            !effectiveRoles.includes(ROLES.PRINCIPAL) &&
+            !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE)
+          ) {
+            return false;
+          }
+        }
+        if (effectiveRoles.includes(ROLES.PRINCIPAL)) {
+          if (division === 'security_audit') return false;
           return true;
         }
-        if (
-          effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
-          effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE)
-        ) {
+        if (effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE)) {
           if (division === 'security_audit') return false;
           if (division === 'school_administration' && action !== 'view') return false;
+          if (executiveAccess) {
+            const divToMod: Record<string, string> = {
+              admissions: 'admissions',
+              students: 'students',
+              attendance: 'attendance',
+              academics: 'academics',
+              timetable: 'timetable',
+              examinations: 'examinations',
+              teaching: 'academics',
+              homework: 'academics',
+              learning_resources: 'academics',
+              online_classes: 'academics',
+              staff_hr: 'teachers',
+              hr: 'hr',
+              payroll: 'payroll',
+              fees_finance: 'finance',
+              accounting: 'accounting',
+              reports_analytics: 'reports',
+              reports: 'reports',
+              tasks: 'tasks',
+              school_profile: 'school-profile',
+              support: 'help',
+            };
+            const mod = divToMod[division];
+            if (mod && !executiveAccess.modules.includes(mod)) return false;
+            if (action === 'manage') {
+              return executiveAccess.actions.includes('edit') || executiveAccess.actions.includes('create');
+            }
+            if (!executiveAccess.actions.includes(action)) return false;
+          }
           return true;
+        }
+        if (effectiveRoles.includes(ROLES.SCHOOL_ADMIN)) {
+          if (division === 'security_audit') return false;
+          const oversightExempt = new Set([
+            'school_administration', 'tasks', 'reports', 'reports_analytics',
+            'support', 'settings', 'school_profile',
+          ]);
+          return oversightExempt.has(division) || action === 'view';
         }
         if (effectiveRoles.includes(ROLES.TEACHER)) {
           return responsibilities.some(

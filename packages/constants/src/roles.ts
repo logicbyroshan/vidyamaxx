@@ -120,12 +120,25 @@ const SCHOOL_ONLY: Role[] = [
   ROLES.PRINCIPAL,
 ];
 
+// Day-to-day school operations: Principal & School Executive (School Admin / Platform Admin / Platform Executive are oversight-only)
+const SCHOOL_OPS: Role[] = [
+  ROLES.PRINCIPAL,
+  ROLES.SCHOOL_EXECUTIVE,
+];
+
+const OVERSIGHT_ROLES: Role[] = [
+  ...PLATFORM_ONLY,
+  ROLES.SCHOOL_ADMIN,
+  ROLES.PRINCIPAL,
+];
+
 /**
  * Strict separate module access map across all tiers & roles:
- * - Platform Admin / Platform Executive: Governance, Licensing, Settings, Security, Audit, Statistics, Reports
- * - School Admin: Full school management, oversight, accounting & operations
- * - School Executive: Operational & HR modules (Teachers, Admissions, Finance, Payroll, Library, Hostel, Transport, etc.)
- * - Teacher: Classroom & common teacher modules; when marked as School Executive by a School Admin, gets union of both
+ * - Platform Admin / Platform Executive: Oversight & Governance (Reports, Tasks, Executive Control, Licensing, Settings, Security, Audit)
+ * - School Admin: Oversight-only (Dashboard, Reports, Tasks, Executive Control, School Profile, Help) — no direct day-to-day edits
+ * - Principal: Full day-to-day school operations + Executive Control (controls School Executive alongside School Admin)
+ * - School Executive: Full day-to-day school operations (under both Principal & School Admin, subject to module/action toggles)
+ * - Teacher: Classroom & common teacher modules; when marked as School Executive, gets union of both
  * - Student / Parent: Self-service portal modules only
  * - Demo: Showcase role with interactive access to every module across the platform
  */
@@ -135,36 +148,36 @@ const BASE_ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/dashboard': { roles: ALL_ROLES },
   '/profile': { roles: ALL_ROLES },
   '/help': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY, ROLES.TEACHER] },
-  // Core school & teacher modules
-  '/students': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
+  '/tasks': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY, ROLES.TEACHER] },
   '/reports': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY, ROLES.TEACHER] },
-  // Teacher / classroom modules
-  '/attendance': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
-  '/timetable': { roles: [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
-  '/calendar': { roles: [...SCHOOL_ONLY, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
-  '/academics': { roles: [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.TEACHER, ROLES.STUDENT] },
-  '/teaching': { roles: [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.TEACHER] },
-  '/homework': { roles: [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
-  '/examinations': { roles: [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.TEACHER] },
-  '/leave': { roles: [...SCHOOL_ONLY, ROLES.TEACHER] },
-  // School operational modules (School Admin / School Executive / Principal; Teachers gain these when also marked Executive)
-  '/teachers': { roles: SCHOOL_ONLY },
-  '/admissions': { roles: SCHOOL_ONLY },
-  '/enquiries': { roles: SCHOOL_ONLY },
-  '/finance': { roles: SCHOOL_ONLY },
-  '/report-cards': { roles: SCHOOL_ONLY },
+  '/school-profile': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.SCHOOL_EXECUTIVE] },
   '/shortcuts': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY] },
-  // School Admin & Executive admin/doc tools
-  '/payroll': { roles: SCHOOL_ONLY },
-  '/accounting': { roles: [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL] },
-  '/scheduler': { roles: [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL] },
-  '/school-profile': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL] },
   '/login': { roles: ALL_ROLES },
+  // Teacher / classroom modules (day-to-day ops: Principal & School Executive)
+  '/students': { roles: [...SCHOOL_OPS, ROLES.TEACHER] },
+  '/attendance': { roles: [...SCHOOL_OPS, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
+  '/timetable': { roles: [...SCHOOL_OPS, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
+  '/calendar': { roles: [...SCHOOL_OPS, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
+  '/academics': { roles: [...SCHOOL_OPS, ROLES.TEACHER, ROLES.STUDENT] },
+  '/teaching': { roles: [...SCHOOL_OPS, ROLES.TEACHER] },
+  '/homework': { roles: [...SCHOOL_OPS, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
+  '/examinations': { roles: [...SCHOOL_OPS, ROLES.TEACHER] },
+  '/leave': { roles: [...SCHOOL_OPS, ROLES.TEACHER] },
+  // School operational modules (Principal & School Executive)
+  '/teachers': { roles: SCHOOL_OPS },
+  '/admissions': { roles: SCHOOL_OPS },
+  '/enquiries': { roles: SCHOOL_OPS },
+  '/finance': { roles: SCHOOL_OPS },
+  '/report-cards': { roles: SCHOOL_OPS },
+  '/payroll': { roles: SCHOOL_OPS },
+  '/accounting': { roles: SCHOOL_OPS },
+  '/scheduler': { roles: SCHOOL_OPS },
+  // Executive Control & Security (Platform Admin/Exec, School Admin, Principal)
+  '/security': { roles: OVERSIGHT_ROLES },
   // Platform Tier governance
   '/modules': { roles: PLATFORM_ONLY },
   '/license': { roles: PLATFORM_ONLY },
   '/settings': { roles: PLATFORM_ONLY },
-  '/security': { roles: PLATFORM_ONLY },
   '/audit': { roles: PLATFORM_ONLY },
 };
 

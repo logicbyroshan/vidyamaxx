@@ -90,25 +90,29 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(useGlobalStore.getState().hasDivisionAccess('security_audit', 'manage')).toBe(true);
   });
 
-  it('grants SCHOOL_ADMIN full school operations & accounting while denying platform governance', () => {
-    expect(canAccessRoute('/students', ROLES.SCHOOL_ADMIN)).toBe(true);
-    expect(canAccessRoute('/admissions', ROLES.SCHOOL_ADMIN)).toBe(true);
-    expect(canAccessRoute('/finance', ROLES.SCHOOL_ADMIN)).toBe(true);
-    expect(canAccessRoute('/accounting', ROLES.SCHOOL_ADMIN)).toBe(true);
-    expect(canAccessRoute('/examinations', ROLES.SCHOOL_ADMIN)).toBe(true);
+  it('keeps SCHOOL_ADMIN oversight-only with Executive Control while denying operational menus & platform governance', () => {
+    expect(canAccessRoute('/students', ROLES.SCHOOL_ADMIN)).toBe(false);
+    expect(canAccessRoute('/admissions', ROLES.SCHOOL_ADMIN)).toBe(false);
+    expect(canAccessRoute('/finance', ROLES.SCHOOL_ADMIN)).toBe(false);
+    expect(canAccessRoute('/accounting', ROLES.SCHOOL_ADMIN)).toBe(false);
+    expect(canAccessRoute('/examinations', ROLES.SCHOOL_ADMIN)).toBe(false);
+    expect(canAccessRoute('/reports', ROLES.SCHOOL_ADMIN)).toBe(true);
+    expect(canAccessRoute('/tasks', ROLES.SCHOOL_ADMIN)).toBe(true);
+    expect(canAccessRoute('/security', ROLES.SCHOOL_ADMIN)).toBe(true);
 
     expect(canAccessRoute('/modules', ROLES.SCHOOL_ADMIN)).toBe(false);
     expect(canAccessRoute('/license', ROLES.SCHOOL_ADMIN)).toBe(false);
     expect(canAccessRoute('/settings', ROLES.SCHOOL_ADMIN)).toBe(false);
-    expect(canAccessRoute('/security', ROLES.SCHOOL_ADMIN)).toBe(false);
     expect(canAccessRoute('/audit', ROLES.SCHOOL_ADMIN)).toBe(false);
 
     seedStoreSession('acc.schooladmin@acceptance.vidyafloww.local', ROLES.SCHOOL_ADMIN, 'acc-north');
-    expect(useGlobalStore.getState().hasDivisionAccess('fees_finance', 'manage')).toBe(true);
+    expect(useGlobalStore.getState().hasDivisionAccess('fees_finance', 'view')).toBe(true);
+    expect(useGlobalStore.getState().hasDivisionAccess('fees_finance', 'manage')).toBe(false);
     expect(useGlobalStore.getState().hasDivisionAccess('security_audit', 'view')).toBe(false);
+    expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'edit')).toBe(true);
   });
 
-  it('grants SCHOOL_EXECUTIVE common & operational routes while hiding teacher-only, school-admin-only & platform routes', () => {
+  it('grants SCHOOL_EXECUTIVE full day-to-day school operations (same as Principal) while hiding teacher-only & platform routes', () => {
     // Common workspace modules
     expect(canAccessRoute('/dashboard', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/profile', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
@@ -122,21 +126,21 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/finance', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/report-cards', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
-    // Executive operational & register modules
+    // Executive operational & register modules (matches Principal)
     expect(canAccessRoute('/attendance', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
-    // Teacher / classroom-only modules hidden in Executive mode
-    expect(canAccessRoute('/timetable', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
-    expect(canAccessRoute('/academics', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
-    expect(canAccessRoute('/teaching', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
-    expect(canAccessRoute('/homework', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
-    expect(canAccessRoute('/examinations', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/timetable', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/academics', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/teaching', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/homework', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/examinations', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/leave', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
-    // School Admin-only & platform governance hidden
-    expect(canAccessRoute('/accounting', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    // Accounting allowed; platform governance & Executive Control hidden from School Executive
+    expect(canAccessRoute('/accounting', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/payroll', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/modules', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/license', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/security', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/audit', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
   });
 
@@ -187,9 +191,9 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(useGlobalStore.getState().hasDivisionAccess('library', 'view')).toBe(false);
   });
 
-  it('verifies all 8 ROLES (7 core + DEMO), ROLE_LABELS, and DEMO full module access', () => {
-    expect(Object.keys(ROLES)).toHaveLength(8);
-    expect(Object.keys(ROLE_LABELS)).toHaveLength(8);
+  it('verifies all 9 ROLES (8 core + DEMO), ROLE_LABELS, and DEMO full module access', () => {
+    expect(Object.keys(ROLES)).toHaveLength(9);
+    expect(Object.keys(ROLE_LABELS)).toHaveLength(9);
 
     const demoMembership: UserMembership = {
       id: 'mem-demo',
@@ -248,8 +252,11 @@ describe('Browser Acceptance Role Access Checklist', () => {
     const platformSchoolRoles = getEffectiveRoles(paMembership, [paMembership, saMembership]);
     expect(platformSchoolRoles).toEqual([ROLES.PLATFORM_ADMIN, ROLES.SCHOOL_ADMIN]);
     expect(formatEffectiveRoleLabels(platformSchoolRoles)).toBe('Platform Admin + School Admin');
-    for (const route of ['/license', '/audit', '/school-profile', '/finance', '/students', '/settings']) {
+    for (const route of ['/license', '/audit', '/school-profile', '/reports', '/security', '/settings']) {
       expect(canAccessRouteForRoles(route, platformSchoolRoles), route).toBe(true);
+    }
+    for (const opsRoute of ['/finance', '/students']) {
+      expect(canAccessRouteForRoles(opsRoute, platformSchoolRoles), opsRoute).toBe(false);
     }
 
     const teacherMembership: UserMembership = {
