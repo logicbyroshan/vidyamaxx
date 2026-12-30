@@ -182,6 +182,7 @@ export function AppShell() {
     memberships,
     responsibilities,
     teacherModules,
+    executiveAccess,
     supportSession,
     setAuthStatus,
     setAuthSession,
@@ -586,7 +587,6 @@ export function AppShell() {
     );
   }
 
-  const executiveAccess = useGlobalStore((s) => s.executiveAccess);
   const hasRouteAccess = isWorkspaceTargetAllowed(
     location.pathname,
     {
