@@ -124,15 +124,17 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/admissions', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/enquiries', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/finance', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
-    expect(canAccessRoute('/report-cards', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/report-cards', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
 
-    // Executive operational & register modules (matches Principal)
-    expect(canAccessRoute('/attendance', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    // Attendance & Examinations removed from Executive & Principal (moved to /reports)
+    expect(canAccessRoute('/attendance', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/attendance', ROLES.PRINCIPAL)).toBe(false);
     expect(canAccessRoute('/timetable', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/academics', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
-    expect(canAccessRoute('/teaching', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/teaching', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/homework', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
-    expect(canAccessRoute('/examinations', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/examinations', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/examinations', ROLES.PRINCIPAL)).toBe(false);
     expect(canAccessRoute('/leave', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
     // Accounting allowed; platform governance & Executive Control hidden from School Executive
@@ -162,7 +164,7 @@ describe('Browser Acceptance Role Access Checklist', () => {
     expect(canAccessRoute('/enquiries', ROLES.TEACHER, resp)).toBe(false);
     expect(canAccessRoute('/teachers', ROLES.TEACHER, resp)).toBe(false);
     expect(canAccessRoute('/accounting', ROLES.TEACHER, resp)).toBe(false);
-    expect(canAccessRoute('/report-cards', ROLES.TEACHER, resp)).toBe(false);
+    expect(canAccessRoute('/report-cards', ROLES.TEACHER, resp)).toBe(true);
     expect(canAccessRoute('/audit', ROLES.TEACHER, resp)).toBe(false);
 
     // Holding SCHOOL_EXECUTIVE unlocks operational tasks

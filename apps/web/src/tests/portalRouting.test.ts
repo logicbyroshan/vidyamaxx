@@ -14,10 +14,10 @@ it.each([...moduleHosts])('limits %s to authorized workspaces', (path, host) => 
     'https://portal.vidyafloww.com/',
   );
   expect(portalRedirect(api, host, true)).toBe(main + '/login');
-  expect(canAccessRoute(path, 'PRINCIPAL')).toBe(true);
-  expect(canAccessRoute(path, 'SCHOOL_EXECUTIVE')).toBe(true);
+  expect(canAccessRoute(path, 'PRINCIPAL')).toBe(!['/examinations', '/report-cards'].includes(path));
+  expect(canAccessRoute(path, 'SCHOOL_EXECUTIVE')).toBe(!['/examinations', '/report-cards', '/scheduler'].includes(path));
   expect(canAccessRoute(path, 'SCHOOL_ADMIN')).toBe(false);
-  expect(canAccessRoute(path, 'TEACHER')).toBe(['/leave', '/examinations'].includes(path));
+  expect(canAccessRoute(path, 'TEACHER')).toBe(['/leave', '/examinations', '/report-cards'].includes(path));
   expect(canAccessRoute(path, 'STUDENT')).toBe(false);
   expect(canAccessRoute(path, 'PARENT')).toBe(false);
   expect(canAccessRoute(path, 'PLATFORM_ADMIN')).toBe(false);

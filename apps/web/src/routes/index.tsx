@@ -1148,7 +1148,10 @@ function SchoolDashboard() {
       effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE)) &&
     !effectiveRoles.includes(ROLES.PRINCIPAL) &&
     !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE);
-  const canViewSummary = (route: string) => isOversightOnly || canOpen(route);
+  const canViewSummary = (route: string) =>
+    isOversightOnly ||
+    route === '/attendance' ||
+    canOpen(route);
   const kpiTarget = (route: string) => (canOpen(route) ? route : '/reports');
 
   const metrics = [
@@ -1179,8 +1182,8 @@ function SchoolDashboard() {
     canViewSummary('/attendance') && (
       <Link
         key="student-att"
-        to={kpiTarget('/attendance')}
-        search={canOpen('/attendance') ? ({ view: 'overview' } as never) : undefined}
+        to={canOpen('/attendance') ? '/attendance' : '/reports'}
+        search={(canOpen('/attendance') ? { view: 'overview' } : { view: 'attendance-reports' }) as never}
         className="block group/kpi focus:outline-none"
       >
         <VFStatCard

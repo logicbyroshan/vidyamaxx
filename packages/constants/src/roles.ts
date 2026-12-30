@@ -153,25 +153,26 @@ const BASE_ROUTE_ACCESS_RULES: Record<string, RouteAccessRule> = {
   '/school-profile': { roles: [...PLATFORM_ONLY, ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL, ROLES.SCHOOL_EXECUTIVE] },
   '/shortcuts': { roles: [...PLATFORM_ONLY, ...SCHOOL_ONLY] },
   '/login': { roles: ALL_ROLES },
-  // Teacher / classroom modules (day-to-day ops: Principal & School Executive)
+  // Teacher / classroom modules
   '/students': { roles: [...SCHOOL_OPS, ROLES.TEACHER] },
-  '/attendance': { roles: [...SCHOOL_OPS, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
+  // Attendance & Examinations: removed from Principal and School Executive (reports live inside /reports)
+  '/attendance': { roles: [ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
   '/timetable': { roles: [...SCHOOL_OPS, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
   '/calendar': { roles: [...SCHOOL_OPS, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
   '/academics': { roles: [...SCHOOL_OPS, ROLES.TEACHER, ROLES.STUDENT] },
-  '/teaching': { roles: [...SCHOOL_OPS, ROLES.TEACHER] },
+  '/teaching': { roles: [ROLES.TEACHER] },
   '/homework': { roles: [...SCHOOL_OPS, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] },
-  '/examinations': { roles: [...SCHOOL_OPS, ROLES.TEACHER] },
+  '/examinations': { roles: [ROLES.TEACHER] },
   '/leave': { roles: [...SCHOOL_OPS, ROLES.TEACHER] },
   // School operational modules (Principal & School Executive)
   '/teachers': { roles: SCHOOL_OPS },
   '/admissions': { roles: SCHOOL_OPS },
   '/enquiries': { roles: SCHOOL_OPS },
   '/finance': { roles: SCHOOL_OPS },
-  '/report-cards': { roles: SCHOOL_OPS },
+  '/report-cards': { roles: [ROLES.TEACHER] },
   '/payroll': { roles: SCHOOL_OPS },
   '/accounting': { roles: SCHOOL_OPS },
-  '/scheduler': { roles: SCHOOL_OPS },
+  '/scheduler': { roles: [ROLES.PRINCIPAL] },
   // Executive Control & Security (Platform Admin/Exec, School Admin, Principal)
   '/security': { roles: OVERSIGHT_ROLES },
   // Platform Tier governance

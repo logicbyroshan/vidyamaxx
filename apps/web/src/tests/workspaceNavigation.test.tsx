@@ -106,9 +106,9 @@ describe('Simption-inspired module workspaces & access alignment', () => {
           PLATFORM_ADMIN: false,
           PLATFORM_EXECUTIVE: false,
           SCHOOL_ADMIN: false,
-          SCHOOL_EXECUTIVE: true,
-          PRINCIPAL: true,
-          TEACHER: false,
+          SCHOOL_EXECUTIVE: false,
+          PRINCIPAL: false,
+          TEACHER: true,
           STUDENT: false,
           PARENT: false,
           DEMO: true,
@@ -122,8 +122,8 @@ describe('Simption-inspired module workspaces & access alignment', () => {
           PLATFORM_ADMIN: false,
           PLATFORM_EXECUTIVE: false,
           SCHOOL_ADMIN: false,
-          SCHOOL_EXECUTIVE: true,
-          PRINCIPAL: true,
+          SCHOOL_EXECUTIVE: false,
+          PRINCIPAL: false,
           TEACHER: true,
           STUDENT: true,
           PARENT: true,
@@ -170,7 +170,7 @@ describe('Simption-inspired module workspaces & access alignment', () => {
           PLATFORM_ADMIN: false,
           PLATFORM_EXECUTIVE: false,
           SCHOOL_ADMIN: false,
-          SCHOOL_EXECUTIVE: true,
+          SCHOOL_EXECUTIVE: false,
           PRINCIPAL: true,
           TEACHER: false,
           STUDENT: false,
@@ -218,7 +218,7 @@ describe('Simption-inspired module workspaces & access alignment', () => {
           PLATFORM_ADMIN: false,
           PLATFORM_EXECUTIVE: false,
           SCHOOL_ADMIN: false,
-          SCHOOL_EXECUTIVE: true,
+          SCHOOL_EXECUTIVE: false,
           PRINCIPAL: true,
           TEACHER: false,
           STUDENT: false,
@@ -237,11 +237,15 @@ describe('Simption-inspired module workspaces & access alignment', () => {
       }
     }
 
-    // Combined PRINCIPAL + SCHOOL_ADMIN unlocks school operational subviews
+    // Combined PRINCIPAL + SCHOOL_ADMIN unlocks school ops + Principal-only reports
     const combinedRoles = [ROLES.PRINCIPAL, ROLES.SCHOOL_ADMIN];
     expect(isWorkspaceTargetAllowed('/admissions', { effectiveRoles: combinedRoles }, { view: 'enquiries' })).toBe(true);
-    expect(isWorkspaceTargetAllowed('/examinations', { effectiveRoles: combinedRoles }, { view: 'report-cards' })).toBe(true);
     expect(isWorkspaceTargetAllowed('/timetable', { effectiveRoles: combinedRoles }, { view: 'auto-build' })).toBe(true);
+    expect(isWorkspaceTargetAllowed('/reports', { effectiveRoles: [ROLES.PRINCIPAL] }, { view: 'attendance-reports' })).toBe(true);
+    expect(isWorkspaceTargetAllowed('/reports', { effectiveRoles: [ROLES.SCHOOL_EXECUTIVE] }, { view: 'attendance-reports' })).toBe(true);
+    expect(isWorkspaceTargetAllowed('/reports', { effectiveRoles: [ROLES.PRINCIPAL] }, { view: 'exam-reports' })).toBe(true);
+    expect(isWorkspaceTargetAllowed('/reports', { effectiveRoles: [ROLES.SCHOOL_EXECUTIVE] }, { view: 'exam-reports' })).toBe(false);
+    expect(isWorkspaceTargetAllowed('/reports', { effectiveRoles: [ROLES.SCHOOL_ADMIN] }, { view: 'exam-reports' })).toBe(false);
     // Restricted SCHOOL_EXECUTIVE only sees configured modules
     expect(
       isWorkspaceTargetAllowed(
@@ -257,10 +261,10 @@ describe('Simption-inspired module workspaces & access alignment', () => {
         { view: 'overview' }
       )
     ).toBe(true);
-    // Teacher denied exam config / grading / reports
-    expect(isWorkspaceTargetAllowed('/examinations', { effectiveRoles: [ROLES.TEACHER] }, { view: 'config' })).toBe(false);
-    expect(isWorkspaceTargetAllowed('/examinations', { effectiveRoles: [ROLES.TEACHER] }, { view: 'grading' })).toBe(false);
-    expect(isWorkspaceTargetAllowed('/examinations', { effectiveRoles: [ROLES.TEACHER] }, { view: 'reports' })).toBe(false);
+    // Teacher owns examinations workspace (Principal reads /reports?view=exam-reports)
+    expect(isWorkspaceTargetAllowed('/examinations', { effectiveRoles: [ROLES.TEACHER] }, { view: 'config' })).toBe(true);
+    expect(isWorkspaceTargetAllowed('/examinations', { effectiveRoles: [ROLES.TEACHER] }, { view: 'grading' })).toBe(true);
+    expect(isWorkspaceTargetAllowed('/examinations', { effectiveRoles: [ROLES.TEACHER] }, { view: 'reports' })).toBe(true);
     // Help & Support restricted away from students and parents
     expect(isWorkspaceTargetAllowed('/help', { effectiveRoles: [ROLES.STUDENT] })).toBe(false);
     expect(isWorkspaceTargetAllowed('/help', { effectiveRoles: [ROLES.PARENT] })).toBe(false);
@@ -288,20 +292,21 @@ describe('Simption-inspired module workspaces & access alignment', () => {
       isWorkspaceTargetAllowed('/admissions', { ...adminCtx, disabledModules: ['enquiries'] }, { view: 'applications' })
     ).toBe(true);
 
-    // report-cards enabled, examinations disabled
+    // report-cards enabled, examinations disabled (Teacher owns examinations & report-cards)
+    const teacherCtx = { effectiveRoles: [ROLES.TEACHER] as Role[] };
     expect(
-      isWorkspaceTargetAllowed('/examinations', { ...adminCtx, disabledModules: ['examinations'] }, { view: 'report-cards' })
+      isWorkspaceTargetAllowed('/examinations', { ...teacherCtx, disabledModules: ['examinations'] }, { view: 'report-cards' })
     ).toBe(true);
     expect(
-      isWorkspaceTargetAllowed('/examinations', { ...adminCtx, disabledModules: ['examinations'] }, { view: 'marks' })
+      isWorkspaceTargetAllowed('/examinations', { ...teacherCtx, disabledModules: ['examinations'] }, { view: 'marks' })
     ).toBe(false);
 
     // examinations enabled, report-cards disabled
     expect(
-      isWorkspaceTargetAllowed('/examinations', { ...adminCtx, disabledModules: ['report-cards'] }, { view: 'report-cards' })
+      isWorkspaceTargetAllowed('/examinations', { ...teacherCtx, disabledModules: ['report-cards'] }, { view: 'report-cards' })
     ).toBe(false);
     expect(
-      isWorkspaceTargetAllowed('/examinations', { ...adminCtx, disabledModules: ['report-cards'] }, { view: 'marks' })
+      isWorkspaceTargetAllowed('/examinations', { ...teacherCtx, disabledModules: ['report-cards'] }, { view: 'marks' })
     ).toBe(true);
 
     // QuickActions log-enquiry & assign-proxy stay synchronized

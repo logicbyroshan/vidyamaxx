@@ -39,6 +39,8 @@ import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { escapeCsvCell, escapeHtml, printHtmlViaIframe } from '@vidyafloww/utils';
 import { StudentMastersView } from '../components/students/StudentParityViews';
+import { AttendanceReportsPanel } from '../components/reports/AttendanceReportsPanel';
+import { ExamReportsPanel } from '../components/reports/ExamReportsPanel';
 
 export const Route = createFileRoute('/reports')({
   validateSearch: (search: Record<string, unknown>): { view?: string } => ({
@@ -47,7 +49,7 @@ export const Route = createFileRoute('/reports')({
   component: ReportsPage,
 });
 
-type ReportTab = 'udise' | 'cbse' | 'mpbse' | 'rte' | 'filings' | 'masters';
+type ReportTab = 'udise' | 'cbse' | 'mpbse' | 'rte' | 'filings' | 'masters' | 'attendance-reports' | 'exam-reports';
 
 interface StatutoryColumn {
   key: string;
@@ -209,21 +211,35 @@ function ReportsPage() {
   const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
   const canAccessStatutory =
     effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effectiveRoles.includes(ROLES.PRINCIPAL) ||
     effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) ||
     effectiveRoles.includes(ROLES.PLATFORM_ADMIN) ||
     effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE);
+  const canViewExamReports =
+    effectiveRoles.includes(ROLES.PRINCIPAL) || effectiveRoles.includes(ROLES.DEMO);
+
+  const validTabs: ReportTab[] = [
+    'udise',
+    'cbse',
+    'mpbse',
+    'rte',
+    'filings',
+    'masters',
+    'attendance-reports',
+    'exam-reports',
+  ];
 
   const { view: searchView } = Route.useSearch();
   const [activeTab, setActiveTab] = React.useState<ReportTab>(() => {
-    if (searchView === 'cbse' || searchView === 'mpbse' || searchView === 'rte' || searchView === 'filings' || searchView === 'udise' || searchView === 'masters') {
-      return searchView;
+    if (searchView && validTabs.includes(searchView as ReportTab)) {
+      return searchView as ReportTab;
     }
     return 'udise';
   });
   React.useEffect(() => {
-    if (searchView === 'cbse' || searchView === 'mpbse' || searchView === 'rte' || searchView === 'filings' || searchView === 'udise' || searchView === 'masters') {
+    if (searchView && validTabs.includes(searchView as ReportTab)) {
       setSearchQuery('');
-      setActiveTab(searchView);
+      setActiveTab(searchView as ReportTab);
     }
   }, [searchView]);
 
@@ -297,12 +313,26 @@ function ReportsPage() {
 
   // Ensure selectedPackId stays aligned with active tab
   const tabPacks = React.useMemo(
-    () => (activeTab === 'filings' || activeTab === 'masters' ? [] : packs.filter((p) => p.group === activeTab)),
+    () =>
+      activeTab === 'filings' ||
+      activeTab === 'masters' ||
+      activeTab === 'attendance-reports' ||
+      activeTab === 'exam-reports'
+        ? []
+        : packs.filter((p) => p.group === activeTab),
     [activeTab, packs],
   );
 
   React.useEffect(() => {
-    if (activeTab === 'filings' || activeTab === 'masters' || tabPacks.length === 0) return;
+    if (
+      activeTab === 'filings' ||
+      activeTab === 'masters' ||
+      activeTab === 'attendance-reports' ||
+      activeTab === 'exam-reports' ||
+      tabPacks.length === 0
+    ) {
+      return;
+    }
     if (!tabPacks.some((p) => p.id === selectedPackId)) {
       setSelectedPackId(tabPacks[0].id);
     }
@@ -437,6 +467,36 @@ function ReportsPage() {
     return (
       <VFPageContainer className="overflow-hidden gap-2 space-y-0">
         <StudentMastersView />
+      </VFPageContainer>
+    );
+  }
+
+  if (activeTab === 'attendance-reports') {
+    return (
+      <VFPageContainer className="overflow-hidden gap-2 space-y-0">
+        <AttendanceReportsPanel />
+      </VFPageContainer>
+    );
+  }
+
+  if (activeTab === 'exam-reports') {
+    return (
+      <VFPageContainer className="overflow-hidden gap-2 space-y-0">
+        {canViewExamReports ? (
+          <ExamReportsPanel />
+        ) : (
+          <div className="flex-1 flex items-center justify-center p-4">
+            <VFEmptyState
+              icon={<ShieldCheck className="h-5 w-5 text-primary" />}
+              title={isHindi ? 'केवल प्रधानाचार्य के लिए' : 'Principal Access Only'}
+              description={
+                isHindi
+                  ? 'परीक्षा रिपोर्ट केवल प्रधानाचार्य द्वारा देखी जा सकती हैं।'
+                  : 'Examination reports are available exclusively to the Principal.'
+              }
+            />
+          </div>
+        )}
       </VFPageContainer>
     );
   }
