@@ -556,7 +556,7 @@ interface BulkPreviewRow {
 }
 
 export function StudentBulkUpdateView({
-  students,
+  students: _students,
   onUpdated,
 }: {
   students: BasicStudentRow[];
@@ -567,14 +567,11 @@ export function StudentBulkUpdateView({
   const t = (en: string, h: string) => (hi ? h : en);
 
   const [search, setSearch] = React.useState('');
-  const [classFilter, setClassFilter] = React.useState('');
+  const [classIdFilter, setClassIdFilter] = React.useState('');
+  const [page, setPage] = React.useState(1);
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
   const [houseName, setHouseName] = React.useState('');
-  const [studentTypeId, setStudentTypeId] = React.useState('');
-  const [religion, setReligion] = React.useState('');
-  const [subcategory, setSubcategory] = React.useState('');
   const [transportFlag, setTransportFlag] = React.useState<'' | 'true' | 'false'>('');
-  const [transportRoute, setTransportRoute] = React.useState('');
   const [statusVal, setStatusVal] = React.useState('');
   const [reason, setReason] = React.useState('');
   const [step, setStep] = React.useState<'configure' | 'review'>('configure');
@@ -587,53 +584,61 @@ export function StudentBulkUpdateView({
     rows: BulkPreviewRow[];
   } | null>(null);
 
-  const typesQuery = useQuery({
-    queryKey: ['student-type-masters-active'],
+  const PAGE_SIZE = 20;
+
+  const classesQuery = useQuery({
+    queryKey: ['bulk-update-classes'],
     queryFn: async () => {
-      const res = await apiClient.get(`${TYPE_MASTER_URL}?is_active=true`);
-      return extractApiList<StudentTypeMasterRow>(res.data);
+      const res = await apiClient.get(API_ENDPOINTS.ACADEMICS.CLASSES);
+      return extractApiList<{ id: string; name: string }>(res);
     },
   });
 
-  const religionsQuery = useQuery({
-    queryKey: ['student-ref-religion'],
+  const housesQuery = useQuery({
+    queryKey: ['bulk-update-houses'],
     queryFn: async () => {
-      const res = await apiClient.get(`${REF_VALUES_URL}?category=religion&is_active=true`);
-      return extractApiList<StudentReferenceValueRow>(res.data);
+      const res = await apiClient.get(HOUSE_REPORT_URL);
+      return extractApiList<{ house_name: string }>(res.data);
     },
   });
 
-  const subcategoriesQuery = useQuery({
-    queryKey: ['student-ref-subcategory'],
+  const studentsQuery = useQuery({
+    queryKey: ['bulk-update-students', classIdFilter, search, page],
     queryFn: async () => {
-      const res = await apiClient.get(`${REF_VALUES_URL}?category=subcategory&is_active=true`);
-      return extractApiList<StudentReferenceValueRow>(res.data);
+      const params: Record<string, string | number> = {
+        page,
+        page_size: PAGE_SIZE,
+      };
+      if (classIdFilter) params.grade_class = classIdFilter;
+      if (search.trim()) params.search = search.trim();
+      const res = await apiClient.get(API_ENDPOINTS.STUDENTS.LIST, { params });
+      const rows = extractApiList<{
+        id: string;
+        admission_number: string;
+        full_name: string;
+        class_section_label: string;
+        house_name: string;
+        status: string;
+      }>(res);
+      const payload = res.data as { count?: number; total_pages?: number };
+      const count = typeof payload?.count === 'number' ? payload.count : rows.length;
+      const totalPages =
+        typeof payload?.total_pages === 'number'
+          ? payload.total_pages
+          : Math.max(1, Math.ceil(count / PAGE_SIZE));
+      return { rows, count, totalPages };
     },
   });
 
-  const classOptions = React.useMemo(
-    () => Array.from(new Set(students.map((s) => s.class).filter(Boolean))).sort(),
-    [students]
-  );
-
-  const filtered = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return students.filter((s) => {
-      if (classFilter && s.class !== classFilter) return false;
-      if (q && !s.name.toLowerCase().includes(q) && !s.admNo.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [students, classFilter, search]);
+  const filtered = studentsQuery.data?.rows ?? [];
+  const totalItems = studentsQuery.data?.count ?? 0;
+  const totalPages = studentsQuery.data?.totalPages ?? 1;
 
   const buildUpdatesPayload = () => {
     const updates: Record<string, unknown> = {};
     if (houseName.trim()) updates.house_name = houseName.trim();
-    if (studentTypeId) updates.student_type_id = studentTypeId;
-    if (religion.trim()) updates.religion = religion.trim();
-    if (subcategory.trim()) updates.subcategory = subcategory.trim();
     if (transportFlag === 'true') updates.transport_opted = true;
     if (transportFlag === 'false') updates.transport_opted = false;
-    if (transportRoute.trim()) updates.transport_route_label = transportRoute.trim();
     if (statusVal) updates.status = statusVal;
     return updates;
   };
@@ -680,6 +685,7 @@ export function StudentBulkUpdateView({
         setSelectedIds([]);
         setPreviewResult(null);
         setStep('configure');
+        void studentsQuery.refetch();
         onUpdated?.();
       }
     } catch (err) {
@@ -715,42 +721,15 @@ export function StudentBulkUpdateView({
       {step === 'configure' ? (
         <>
           <VFCard className="shrink-0 rounded-[4px]" bodyClassName="p-3">
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 items-end">
-              <VFInput
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end">
+              <VFSelect
                 label={t('House', 'हाउस')}
-                className="h-8 rounded-[4px]"
-                placeholder={t('e.g. Ashoka', 'जैसे: Ashoka')}
+                size="sm"
                 value={houseName}
-                onChange={(e) => setHouseName(e.target.value)}
-              />
-              <VFSelect
-                label={t('Student Type', 'छात्र प्रकार')}
-                size="sm"
-                value={studentTypeId}
-                onChange={(e) => setStudentTypeId(String(e.target.value))}
+                onChange={(e) => setHouseName(String(e.target.value))}
                 options={[
                   { value: '', label: t('No change', 'कोई बदलाव नहीं') },
-                  ...(typesQuery.data || []).map((tItem) => ({ value: tItem.id, label: tItem.name })),
-                ]}
-              />
-              <VFSelect
-                label={t('Religion', 'धर्म')}
-                size="sm"
-                value={religion}
-                onChange={(e) => setReligion(String(e.target.value))}
-                options={[
-                  { value: '', label: t('No change', 'कोई बदलाव नहीं') },
-                  ...(religionsQuery.data || []).map((r) => ({ value: r.label, label: r.label })),
-                ]}
-              />
-              <VFSelect
-                label={t('Subcategory', 'उप-श्रेणी')}
-                size="sm"
-                value={subcategory}
-                onChange={(e) => setSubcategory(String(e.target.value))}
-                options={[
-                  { value: '', label: t('No change', 'कोई बदलाव नहीं') },
-                  ...(subcategoriesQuery.data || []).map((r) => ({ value: r.label, label: r.label })),
+                  ...(housesQuery.data || []).map((h) => ({ value: h.house_name, label: h.house_name })),
                 ]}
               />
               <VFSelect
@@ -764,13 +743,6 @@ export function StudentBulkUpdateView({
                   { value: 'false', label: t('Opted Out', 'नहीं') },
                 ]}
               />
-              <VFInput
-                label={t('Route Label', 'रूट')}
-                className="h-8 rounded-[4px]"
-                placeholder={t('e.g. Route-4', 'जैसे: Route-4')}
-                value={transportRoute}
-                onChange={(e) => setTransportRoute(e.target.value)}
-              />
               <VFSelect
                 label={t('Status', 'स्थिति')}
                 size="sm"
@@ -782,14 +754,15 @@ export function StudentBulkUpdateView({
                   { value: 'inactive', label: 'Inactive' },
                 ]}
               />
-            </div>
-            <div className="mt-2.5 flex items-center justify-between gap-2 flex-wrap">
               <VFInput
-                className="h-8 rounded-[4px] max-w-xs"
-                placeholder={t('Audit reason (optional)...', 'कारण (वैकल्पिक)...')}
+                label={t('Audit Reason (optional)', 'कारण (वैकल्पिक)')}
+                className="h-8 rounded-[4px]"
+                placeholder={t('e.g. Annual house reshuffle', 'जैसे: वार्षिक हाउस बदलाव')}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
               />
+            </div>
+            <div className="mt-2.5 flex items-center justify-end gap-2">
               <VFButton
                 size="sm"
                 className="h-8 rounded-[4px]"
@@ -802,25 +775,39 @@ export function StudentBulkUpdateView({
           </VFCard>
 
           <VFCard className="flex-1 min-h-0 flex flex-col rounded-[4px]" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
-            <div className="p-2.5 border-b border-border bg-muted/20 flex items-center gap-2 flex-wrap shrink-0">
-              <VFSearchBar
-                value={search}
-                onChange={(v) => setSearch(v)}
-                onSearch={(v) => setSearch(v)}
-                placeholder={t('Filter students...', 'छात्र खोजें...')}
-                className="w-60"
-              />
-              <div className="w-36">
-                <VFSelect
-                  size="sm"
-                  value={classFilter}
-                  onChange={(e) => setClassFilter(String(e.target.value))}
-                  options={[
-                    { value: '', label: t('All Classes', 'सभी कक्षाएँ') },
-                    ...classOptions.map((c) => ({ value: c, label: `Class ${c}` })),
-                  ]}
+            <div className="p-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap shrink-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <VFSearchBar
+                  value={search}
+                  onChange={(v) => {
+                    setSearch(v);
+                    setPage(1);
+                  }}
+                  onSearch={(v) => {
+                    setSearch(v);
+                    setPage(1);
+                  }}
+                  placeholder={t('Filter students...', 'छात्र खोजें...')}
+                  className="w-60"
                 />
+                <div className="w-40">
+                  <VFSelect
+                    size="sm"
+                    value={classIdFilter}
+                    onChange={(e) => {
+                      setClassIdFilter(String(e.target.value));
+                      setPage(1);
+                    }}
+                    options={[
+                      { value: '', label: t('All Classes', 'सभी कक्षाएँ') },
+                      ...(classesQuery.data || []).map((c) => ({ value: c.id, label: c.name })),
+                    ]}
+                  />
+                </div>
               </div>
+              <span className="text-xs text-muted-foreground font-mono">
+                {totalItems.toLocaleString('en-IN')} {t('total', 'कुल')}
+              </span>
             </div>
             <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1">
               <VFTableHead>
@@ -830,7 +817,11 @@ export function StudentBulkUpdateView({
                       label=""
                       checked={allSelected}
                       onChange={(e) =>
-                        setSelectedIds(e.target.checked ? filtered.map((s) => s.id) : [])
+                        setSelectedIds((prev) =>
+                          e.target.checked
+                            ? Array.from(new Set([...prev, ...filtered.map((s) => s.id)]))
+                            : prev.filter((id) => !filtered.some((s) => s.id === id))
+                        )
                       }
                     />
                   </VFTableHeaderCell>
@@ -857,10 +848,10 @@ export function StudentBulkUpdateView({
                           }
                         />
                       </VFTableCell>
-                      <VFTableCell className="font-mono text-xs">{s.admNo}</VFTableCell>
-                      <VFTableCell className="font-semibold text-slate-900">{s.name}</VFTableCell>
-                      <VFTableCell className="text-xs">{s.class}{s.section ? `-${s.section}` : ''}</VFTableCell>
-                      <VFTableCell className="text-xs">{s.house || '—'}</VFTableCell>
+                      <VFTableCell className="font-mono text-xs">{s.admission_number}</VFTableCell>
+                      <VFTableCell className="font-semibold text-slate-900">{s.full_name}</VFTableCell>
+                      <VFTableCell className="text-xs">{s.class_section_label || '—'}</VFTableCell>
+                      <VFTableCell className="text-xs">{s.house_name || '—'}</VFTableCell>
                       <VFTableCell>
                         <VFBadge variant={String(s.status).toLowerCase() === 'active' ? 'success' : 'outline'}>
                           {s.status}
@@ -871,6 +862,31 @@ export function StudentBulkUpdateView({
                 })}
               </VFTableBody>
             </VFTable>
+            <div className="shrink-0 px-3 py-1.5 border-t border-border bg-slate-50/80 flex items-center justify-between gap-2 text-xs">
+              <span className="text-muted-foreground font-medium">
+                {t('Page', 'पृष्ठ')} {page} / {totalPages}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2"
+                  disabled={page <= 1 || studentsQuery.isFetching}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  {t('Prev', 'पिछला')}
+                </VFButton>
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2"
+                  disabled={page >= totalPages || studentsQuery.isFetching}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  {t('Next', 'अगला')}
+                </VFButton>
+              </div>
+            </div>
           </VFCard>
         </>
       ) : (

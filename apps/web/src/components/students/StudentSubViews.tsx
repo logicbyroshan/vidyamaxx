@@ -93,6 +93,7 @@ interface AcademicClassRow {
   room_number?: string;
   numeric_grade?: number;
   numeric_order?: number;
+  student_count?: number;
   sections?: AcademicSection[];
 }
 
@@ -151,6 +152,7 @@ export function StudentClassSectionView({
 
   const [classSearch, setClassSearch] = React.useState('');
   const [studentSearch, setStudentSearch] = React.useState('');
+  const [classStudentPage, setClassStudentPage] = React.useState(1);
   const [openedClassId, setOpenedClassId] = React.useState<string>('');
   const [openedSectionId, setOpenedSectionId] = React.useState<string>('');
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
@@ -219,8 +221,11 @@ export function StudentClassSectionView({
     [students]
   );
 
-  const countFor = (cls: AcademicClassRow, sec?: AcademicSection) =>
-    activeStudents.filter((s) => matchesClassSection(s, cls, sec)).length;
+  const countFor = (cls: AcademicClassRow, sec?: AcademicSection) => {
+    if (sec && typeof sec.student_count === 'number') return sec.student_count;
+    if (!sec && typeof cls.student_count === 'number') return cls.student_count;
+    return activeStudents.filter((s) => matchesClassSection(s, cls, sec)).length;
+  };
 
   const filteredClasses = React.useMemo(() => {
     const q = classSearch.trim().toLowerCase();
@@ -242,20 +247,52 @@ export function StudentClassSectionView({
   const activeFilterClass = classes.find((c) => c.id === openedClassId) || null;
   const activeFilterSection = activeFilterClass?.sections?.find((sec) => sec.id === openedSectionId) || null;
 
+  const CLASS_PAGE_SIZE = 20;
+  const classStudentsQuery = useQuery({
+    queryKey: ['students-class-section-roster', openedClassId, openedSectionId, studentSearch, classStudentPage],
+    enabled: Boolean(openedClassId),
+    queryFn: async () => {
+      const params: Record<string, string | number> = {
+        grade_class: openedClassId,
+        status: 'active',
+        page: classStudentPage,
+        page_size: CLASS_PAGE_SIZE,
+      };
+      if (openedSectionId) params.section = openedSectionId;
+      if (studentSearch.trim()) params.search = studentSearch.trim();
+      const res = await apiClient.get(API_ENDPOINTS.STUDENTS.LIST, { params });
+      const rawRows = extractApiList<Record<string, unknown>>(res);
+      const mapped: BasicStudentRow[] = rawRows.map((r) => {
+        const parsed = splitClassSection(String(r.class_section_label || ''));
+        return {
+          id: String(r.id || ''),
+          admNo: String(r.admission_number || ''),
+          name: String(r.full_name || ''),
+          class: parsed.className,
+          section: parsed.section,
+          roll: r.current_roll_number ? String(r.current_roll_number) : undefined,
+          house: String(r.house_name || ''),
+          guardian: String(r.primary_guardian_name || ''),
+          status: String(r.status || 'active'),
+          avatarUrl: r.avatar_url ? String(r.avatar_url) : undefined,
+        };
+      });
+      const payload = res.data as { count?: number; total_pages?: number };
+      const count = typeof payload?.count === 'number' ? payload.count : mapped.length;
+      const totalPages =
+        typeof payload?.total_pages === 'number'
+          ? payload.total_pages
+          : Math.max(1, Math.ceil(count / CLASS_PAGE_SIZE));
+      return { rows: mapped, count, totalPages };
+    },
+  });
+
   const filteredStudents = React.useMemo(() => {
-    const q = studentSearch.trim().toLowerCase();
-    return activeStudents.filter((s) => {
-      if (activeFilterClass && !matchesClassSection(s, activeFilterClass, activeFilterSection)) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        s.name.toLowerCase().includes(q) ||
-        s.admNo.toLowerCase().includes(q) ||
-        `${s.class}-${s.section || ''}`.toLowerCase().includes(q)
-      );
-    });
-  }, [activeStudents, activeFilterClass, activeFilterSection, studentSearch]);
+    if (openedClassId) return classStudentsQuery.data?.rows ?? [];
+    return [];
+  }, [openedClassId, classStudentsQuery.data]);
+  const classStudentTotal = classStudentsQuery.data?.count ?? 0;
+  const classStudentTotalPages = classStudentsQuery.data?.totalPages ?? 1;
 
   const targetClass = classes.find((c) => c.id === targetClassId) || null;
   const targetSections = targetClass?.sections ?? [];
@@ -287,6 +324,7 @@ export function StudentClassSectionView({
     setOpenedSectionId(sectionId);
     setSelectedIds([]);
     setStudentSearch('');
+    setClassStudentPage(1);
   };
 
   const openCreateClass = () => {
@@ -617,6 +655,7 @@ export function StudentClassSectionView({
       setSelectedIds([]);
       setMoveReason('');
       await classesQuery.refetch();
+      await classStudentsQuery.refetch();
       onUpdated?.();
 
       showCompletionModal({
@@ -731,6 +770,7 @@ export function StudentClassSectionView({
                     onClick={() => {
                       setOpenedSectionId('');
                       setSelectedIds([]);
+                      setClassStudentPage(1);
                     }}
                     className={cn(
                       'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border text-xs transition-colors cursor-pointer',
@@ -754,6 +794,7 @@ export function StudentClassSectionView({
                         onClick={() => {
                           setOpenedSectionId(sec.id);
                           setSelectedIds([]);
+                          setClassStudentPage(1);
                         }}
                         className={cn(
                           'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border text-xs transition-colors cursor-pointer',
@@ -790,7 +831,7 @@ export function StudentClassSectionView({
                       <Users className="h-4 w-4 text-emerald-600 shrink-0" />
                       <span className="text-muted-foreground font-semibold">{hi ? 'छात्र संख्या' : 'Strength'}:</span>
                       <span className="font-mono font-black text-slate-950">
-                        {filteredStudents.length}{displayCap > 0 ? ` / ${displayCap}` : ''}
+                        {classStudentTotal}{displayCap > 0 ? ` / ${displayCap}` : ''}
                       </span>
                     </div>
                   </div>
@@ -815,8 +856,14 @@ export function StudentClassSectionView({
                     size="sm"
                     showShortcut={false}
                     value={studentSearch}
-                    onChange={setStudentSearch}
-                    onSearch={setStudentSearch}
+                    onChange={(v) => {
+                      setStudentSearch(v);
+                      setClassStudentPage(1);
+                    }}
+                    onSearch={(v) => {
+                      setStudentSearch(v);
+                      setClassStudentPage(1);
+                    }}
                     placeholder={hi ? 'छात्र नाम या प्रवेश क्र. खोजें...' : 'Search student name or Adm No...'}
                     className="w-60 sm:w-72"
                   />
@@ -908,6 +955,40 @@ export function StudentClassSectionView({
                     </VFTable>
                   )}
                 </div>
+
+                {/* Pagination Bar inside Class/Section View */}
+                {classStudentTotal > 0 && (
+                  <div className="shrink-0 px-3 py-1.5 border-t border-border bg-white flex items-center justify-between gap-2 text-xs">
+                    <span className="text-muted-foreground font-medium">
+                      {hi
+                        ? `${(classStudentPage - 1) * CLASS_PAGE_SIZE + 1}–${Math.min(classStudentTotal, classStudentPage * CLASS_PAGE_SIZE)} / ${classStudentTotal} छात्र`
+                        : `Showing ${(classStudentPage - 1) * CLASS_PAGE_SIZE + 1}–${Math.min(classStudentTotal, classStudentPage * CLASS_PAGE_SIZE)} of ${classStudentTotal}`}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <VFButton
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2"
+                        disabled={classStudentPage <= 1 || classStudentsQuery.isFetching}
+                        onClick={() => setClassStudentPage((p) => Math.max(1, p - 1))}
+                      >
+                        {hi ? 'पिछला' : 'Prev'}
+                      </VFButton>
+                      <span className="px-2 font-mono text-[11px] font-bold text-slate-800 whitespace-nowrap">
+                        {classStudentPage} / {classStudentTotalPages}
+                      </span>
+                      <VFButton
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2"
+                        disabled={classStudentPage >= classStudentTotalPages || classStudentsQuery.isFetching}
+                        onClick={() => setClassStudentPage((p) => Math.min(classStudentTotalPages, p + 1))}
+                      >
+                        {hi ? 'अगला' : 'Next'}
+                      </VFButton>
+                    </div>
+                  </div>
+                )}
 
                 {/* Bottom Move Action Bar */}
                 <div className="p-2.5 border-t border-border bg-slate-50 shrink-0 flex flex-wrap items-center gap-2">

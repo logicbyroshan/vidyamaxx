@@ -1,6 +1,6 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Prefetch, Q
+from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -157,6 +157,18 @@ class StudentListCreateView(APIView):
         class_sec = request.query_params.get("class_section")
         if class_sec:
             qs = qs.filter(class_section_label__iexact=class_sec)
+        grade_class_param = request.query_params.get("grade_class")
+        if grade_class_param:
+            qs = qs.filter(current_grade_class_id=grade_class_param)
+        section_param = request.query_params.get("section")
+        if section_param:
+            qs = qs.filter(current_section_id=section_param)
+        house_param = request.query_params.get("house")
+        if house_param:
+            if house_param.strip().lower() == "unassigned":
+                qs = qs.filter(Q(house_name="") | Q(house_name__isnull=True))
+            else:
+                qs = qs.filter(house_name__iexact=house_param.strip())
         fee_status = request.query_params.get("fee_status")
         if fee_status:
             qs = qs.filter(fee_status__iexact=fee_status)
@@ -209,6 +221,99 @@ class StudentListCreateView(APIView):
             {"success": True, "data": payload, "student": payload},
             status=status.HTTP_201_CREATED,
         )
+
+
+class StudentOverviewSummaryView(APIView):
+    """Exact DB-aggregated student counts across all classes, sections, statuses, and houses."""
+
+    work_division = WorkDivision.STUDENTS
+    permission_classes = [IsInstitutionalStaffOrAdmin]
+
+    def get(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        qs = _scope_students_for_membership(
+            Student.objects.for_school(request.school.id).for_branch(branch_id), request, membership
+        )
+
+        status_counts = {
+            row["status"].lower(): row["cnt"]
+            for row in qs.values("status").annotate(cnt=Count("id"))
+            if row["status"]
+        }
+        total = sum(status_counts.values())
+        active = status_counts.get("active", 0)
+        graduated = status_counts.get("graduated", 0)
+        other = max(0, total - active - graduated)
+
+        cls_totals: dict[str, dict[str, int]] = {}
+        for row in qs.values("current_grade_class_id", "status").annotate(cnt=Count("id")):
+            cid = str(row["current_grade_class_id"] or "")
+            if not cid:
+                continue
+            bucket = cls_totals.setdefault(cid, {"total": 0, "active": 0})
+            bucket["total"] += row["cnt"]
+            if (row["status"] or "").lower() == "active":
+                bucket["active"] += row["cnt"]
+
+        sec_totals: dict[str, dict[str, int]] = {}
+        for row in qs.values("current_section_id", "status").annotate(cnt=Count("id")):
+            sid = str(row["current_section_id"] or "")
+            if not sid:
+                continue
+            bucket = sec_totals.setdefault(sid, {"total": 0, "active": 0})
+            bucket["total"] += row["cnt"]
+            if (row["status"] or "").lower() == "active":
+                bucket["active"] += row["cnt"]
+
+        grade_classes = (
+            GradeClass.objects.for_school(request.school.id)
+            .for_branch(branch_id)
+            .prefetch_related(
+                Prefetch("sections", queryset=Section.objects.for_school(request.school.id).for_branch(branch_id).order_by("name"))
+            )
+            .order_by("display_order", "numeric_grade", "name")
+        )
+        class_breakdown = []
+        total_sections = 0
+        for gc in grade_classes:
+            cb = cls_totals.get(str(gc.id), {"total": 0, "active": 0})
+            sec_list = []
+            for sec in gc.sections.all():
+                total_sections += 1
+                sb = sec_totals.get(str(sec.id), {"total": 0, "active": 0})
+                sec_list.append({
+                    "id": str(sec.id),
+                    "name": sec.name,
+                    "total": sb["total"],
+                    "active": sb["active"],
+                })
+            class_breakdown.append({
+                "id": str(gc.id),
+                "name": gc.name,
+                "stage": gc.stage,
+                "numeric_grade": gc.numeric_grade,
+                "total": cb["total"],
+                "active": cb["active"],
+                "sections": sec_list,
+            })
+
+        houses = [
+            {"name": row["house_name"] or "Unassigned", "count": row["cnt"]}
+            for row in qs.values("house_name").annotate(cnt=Count("id")).order_by("-cnt")
+        ]
+
+        return Response({
+            "success": True,
+            "total": total,
+            "active": active,
+            "graduated": graduated,
+            "other": other,
+            "total_classes": len(class_breakdown),
+            "total_sections": total_sections,
+            "class_breakdown": class_breakdown,
+            "houses": houses,
+        })
 
 
 class StudentDetailView(APIView):

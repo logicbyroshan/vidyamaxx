@@ -20,12 +20,17 @@ class AcademicSessionSerializer(serializers.ModelSerializer):
 
 class SectionSerializer(serializers.ModelSerializer):
     class_teacher_name = serializers.SerializerMethodField()
+    student_count = serializers.SerializerMethodField()
 
     def get_class_teacher_name(self, obj):
         if not obj.class_teacher_id:
             return ""
         teacher_names = self.context.get("teacher_names") or {}
         return teacher_names.get(str(obj.class_teacher_id), "")
+
+    def get_student_count(self, obj):
+        counts = self.context.get("section_student_counts") or {}
+        return int(counts.get(str(obj.id), 0))
 
     class Meta:
         model = Section
@@ -38,8 +43,9 @@ class SectionSerializer(serializers.ModelSerializer):
             "room_number",
             "class_teacher_id",
             "class_teacher_name",
+            "student_count",
         ]
-        read_only_fields = ["id", "class_teacher_name"]
+        read_only_fields = ["id", "class_teacher_name", "student_count"]
 
 
 class ClassSubjectMappingSerializer(serializers.ModelSerializer):
@@ -77,6 +83,11 @@ class GradeClassSerializer(serializers.ModelSerializer):
     sections = SectionSerializer(many=True, read_only=True)
     subjects = ClassSubjectMappingSerializer(source="subject_mappings", many=True, read_only=True)
     subject_mappings = ClassSubjectMappingSerializer(many=True, read_only=True)
+    student_count = serializers.SerializerMethodField()
+
+    def get_student_count(self, obj):
+        counts = self.context.get("class_student_counts") or {}
+        return int(counts.get(str(obj.id), 0))
 
     class Meta:
         model = GradeClass
@@ -90,11 +101,12 @@ class GradeClassSerializer(serializers.ModelSerializer):
             "class_mentor_name",
             "room_number",
             "display_order",
+            "student_count",
             "sections",
             "subjects",
             "subject_mappings",
         ]
-        read_only_fields = ["id"]
+        read_only_fields = ["id", "student_count"]
 
 
 class AcademicMilestoneSerializer(serializers.ModelSerializer):
