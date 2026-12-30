@@ -53,6 +53,10 @@ class House(TenantScopedModel):
     name = models.CharField(max_length=100)
     color_hex = models.CharField(max_length=15, default="#3b82f6")
     motto = models.CharField(max_length=200, blank=True, default="")
+    house_head_id = models.UUIDField(null=True, blank=True)
+    house_head_name = models.CharField(max_length=150, blank=True, default="")
+    captain_name = models.CharField(max_length=150, blank=True, default="")
+    vice_captain_name = models.CharField(max_length=150, blank=True, default="")
 
     class Meta:
         db_table = "academics_house"

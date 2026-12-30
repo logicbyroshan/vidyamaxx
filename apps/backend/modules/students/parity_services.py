@@ -1200,10 +1200,15 @@ def build_house_report(school_id, branch_id, scoped_students_qs, params) -> dict
     house_map: dict[str, dict] = {}
     for h in configured_houses:
         house_map[h.name.lower()] = {
+            "id": str(h.id),
             "house_name": h.name,
             "code": h.code,
             "color_hex": h.color_hex,
             "motto": h.motto,
+            "house_head_id": str(h.house_head_id) if h.house_head_id else None,
+            "house_head_name": h.house_head_name or "",
+            "captain_name": h.captain_name or "",
+            "vice_captain_name": h.vice_captain_name or "",
             "total_students": 0,
             "active_students": 0,
             "male_count": 0,
@@ -1217,10 +1222,15 @@ def build_house_report(school_id, branch_id, scoped_students_qs, params) -> dict
         key = h_name.lower()
         if key not in house_map:
             house_map[key] = {
+                "id": None,
                 "house_name": h_name,
                 "code": _slug_code(h_name, "HS"),
                 "color_hex": "#64748b",
                 "motto": "",
+                "house_head_id": None,
+                "house_head_name": "",
+                "captain_name": "",
+                "vice_captain_name": "",
                 "total_students": 0,
                 "active_students": 0,
                 "male_count": 0,

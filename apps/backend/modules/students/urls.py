@@ -16,6 +16,7 @@ from .alumni_self_service import (
     AlumniVerifyIdentityView,
 )
 from .id_cards import StudentCards, StudentCardStageUpdateView
+from .house_views import StudentHouseDetailView, StudentHouseListCreateView
 from .parity_views import (
     StudentBulkUpdateView,
     StudentGatePassDetailView,
@@ -84,6 +85,8 @@ urlpatterns = [
     path("reports/siblings/", StudentSiblingReportView.as_view(), name="student-report-siblings"),
     path("reports/transfers/", StudentTransferReportView.as_view(), name="student-report-transfers"),
     path("reports/houses/", StudentHouseReportView.as_view(), name="student-report-houses"),
+    path("houses/", StudentHouseListCreateView.as_view(), name="student-houses-list-create"),
+    path("houses/<uuid:pk>/", StudentHouseDetailView.as_view(), name="student-houses-detail"),
     path("reports/gate-passes/", StudentGatePassReportView.as_view(), name="student-report-gate-passes"),
     path("dossier-fields/", StudentDossierFieldListCreateView.as_view(), name="student-dossier-fields"),
     path("<uuid:pk>/", StudentDetailView.as_view(), name="student-detail"),

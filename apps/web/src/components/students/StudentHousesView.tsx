@@ -8,7 +8,8 @@ import {
   VFButton,
   VFCard,
   VFCheckbox,
-  VFEmptyState,
+  VFDrawer,
+  VFInput,
   VFPersonPhoto,
   VFSearchBar,
   VFSelect,
@@ -21,7 +22,19 @@ import {
   cn,
 } from '@vidyafloww/ui';
 import { splitClassSection } from '@vidyafloww/utils';
-import { ChevronLeft, ChevronRight, Home, Users } from 'lucide-react';
+import {
+  ArrowRightLeft,
+  ChevronLeft,
+  ChevronRight,
+  Crown,
+  Home,
+  Pencil,
+  Plus,
+  Shield,
+  Trash2,
+  UserCheck,
+  Users,
+} from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 import {
   confirmAction,
@@ -30,15 +43,26 @@ import {
 } from '../../lib/actionModal';
 
 interface HouseSummaryRow {
+  id?: string | null;
   house_name: string;
   code: string;
   color_hex: string;
   motto?: string;
+  house_head_id?: string | null;
+  house_head_name?: string;
+  captain_name?: string;
+  vice_captain_name?: string;
   total_students: number;
   active_students: number;
   male_count: number;
   female_count: number;
   other_count: number;
+}
+
+interface StaffOption {
+  id: string;
+  full_name: string;
+  designation_title?: string;
 }
 
 interface ApiStudentRow {
@@ -56,6 +80,17 @@ interface ApiStudentRow {
 
 const PAGE_SIZE = 20;
 
+const HOUSE_COLORS = [
+  '#2563eb', // Blue
+  '#dc2626', // Red
+  '#059669', // Emerald
+  '#d97706', // Amber
+  '#7c3aed', // Violet
+  '#0d9488', // Teal
+  '#e11d48', // Rose
+  '#4f46e5', // Indigo
+];
+
 export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -67,14 +102,37 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
   const [search, setSearch] = React.useState('');
   const [page, setPage] = React.useState(1);
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
+
+  // Assign House Drawer
+  const [assignDrawerOpen, setAssignDrawerOpen] = React.useState(false);
   const [targetHouse, setTargetHouse] = React.useState('');
   const [assigning, setAssigning] = React.useState(false);
+
+  // Create / Edit House Drawer
+  const [houseDrawerOpen, setHouseDrawerOpen] = React.useState(false);
+  const [editingHouse, setEditingHouse] = React.useState<HouseSummaryRow | null>(null);
+  const [hName, setHName] = React.useState('');
+  const [hCode, setHCode] = React.useState('');
+  const [hColor, setHColor] = React.useState('#2563eb');
+  const [hMotto, setHMotto] = React.useState('');
+  const [hHeadId, setHHeadId] = React.useState('');
+  const [hCaptain, setHCaptain] = React.useState('');
+  const [hViceCaptain, setHViceCaptain] = React.useState('');
+  const [savingHouse, setSavingHouse] = React.useState(false);
 
   const housesQuery = useQuery({
     queryKey: ['student-house-report-full'],
     queryFn: async () => {
       const res = await apiClient.get('/api/v1/students/reports/houses/');
       return extractApiList<HouseSummaryRow>(res.data);
+    },
+  });
+
+  const staffQuery = useQuery({
+    queryKey: ['student-houses-staff'],
+    queryFn: async () => {
+      const res = await apiClient.get(API_ENDPOINTS.STAFF.LIST);
+      return extractApiList<StaffOption>(res);
     },
   });
 
@@ -100,6 +158,8 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
   });
 
   const houses = housesQuery.data ?? [];
+  const configurableHouses = houses.filter((h) => h.house_name.toLowerCase() !== 'unassigned');
+  const staffOptions = staffQuery.data ?? [];
   const rows = studentsQuery.data?.rows ?? [];
   const totalItems = studentsQuery.data?.count ?? 0;
   const totalPages = studentsQuery.data?.totalPages ?? 1;
@@ -109,19 +169,106 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
   const visibleIds = rows.map((r) => r.id);
   const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
 
-  const handleAssignHouse = async () => {
-    if (selectedIds.length === 0 || !targetHouse) return;
+  const invalidateAll = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['student-house-report-full'] });
+    await queryClient.invalidateQueries({ queryKey: ['student-house-roster'] });
+    await queryClient.invalidateQueries({ queryKey: ['students-overview-summary'] });
+    onUpdated?.();
+  };
+
+  const openCreateHouse = () => {
+    setEditingHouse(null);
+    setHName('');
+    setHCode('');
+    setHColor(HOUSE_COLORS[configurableHouses.length % HOUSE_COLORS.length]);
+    setHMotto('');
+    setHHeadId('');
+    setHCaptain('');
+    setHViceCaptain('');
+    setHouseDrawerOpen(true);
+  };
+
+  const openEditHouse = (h: HouseSummaryRow) => {
+    setEditingHouse(h);
+    setHName(h.house_name);
+    setHCode(h.code);
+    setHColor(h.color_hex || '#2563eb');
+    setHMotto(h.motto || '');
+    setHHeadId(h.house_head_id || '');
+    setHCaptain(h.captain_name || '');
+    setHViceCaptain(h.vice_captain_name || '');
+    setHouseDrawerOpen(true);
+  };
+
+  const handleSaveHouse = async () => {
+    if (!hName.trim()) {
+      showErrorModal({
+        title: t('House Name Required', 'हाउस नाम आवश्यक'),
+        description: t('Please enter a house name.', 'कृपया हाउस का नाम दर्ज करें।'),
+      });
+      return;
+    }
+    setSavingHouse(true);
+    const chosenStaff = staffOptions.find((s) => s.id === hHeadId);
+    const payload = {
+      name: hName.trim(),
+      code: hCode.trim() || undefined,
+      color_hex: hColor || '#2563eb',
+      motto: hMotto.trim(),
+      house_head_id: hHeadId || null,
+      house_head_name: chosenStaff?.full_name || '',
+      captain_name: hCaptain.trim(),
+      vice_captain_name: hViceCaptain.trim(),
+    };
+    try {
+      if (editingHouse?.id) {
+        await apiClient.patch(`/api/v1/students/houses/${editingHouse.id}/`, payload);
+      } else {
+        await apiClient.post('/api/v1/students/houses/', payload);
+      }
+      setHouseDrawerOpen(false);
+      await invalidateAll();
+      showCompletionModal({
+        title: editingHouse?.id ? t('House Updated', 'हाउस अपडेट हुआ') : t('House Created', 'हाउस बनाया गया'),
+        description: t(`Saved ${hName.trim()} settings and leadership.`, `${hName.trim()} की जानकारी सहेजी गई।`),
+      });
+    } catch (err: any) {
+      showErrorModal({
+        title: t('Save Failed', 'सहेजने में त्रुटि'),
+        description: err?.response?.data?.message || (err instanceof Error ? err.message : 'Unable to save house.'),
+      });
+    } finally {
+      setSavingHouse(false);
+    }
+  };
+
+  const handleDeleteHouse = async (h: HouseSummaryRow) => {
+    if (!h.id) return;
     const ok = await confirmAction({
-      title: t('Assign House?', 'हाउस आवंटित करें?'),
+      title: t('Delete House?', 'हाउस हटाएँ?'),
       description: t(
-        `Move ${selectedIds.length} selected student(s) to ${targetHouse}.`,
-        `${selectedIds.length} चयनित छात्रों को ${targetHouse} में स्थानांतरित करें।`
+        `Remove "${h.house_name}". Students in this house will become Unassigned.`,
+        `"${h.house_name}" हटाएँ। इसके छात्र बिना हाउस के हो जाएँगे।`
       ),
-      confirmLabel: t('Assign House', 'आवंटित करें'),
+      confirmLabel: t('Delete House', 'हटाएँ'),
       cancelLabel: t('Cancel', 'रद्द करें'),
-      variant: 'warning',
+      variant: 'danger',
     });
     if (!ok) return;
+    try {
+      await apiClient.delete(`/api/v1/students/houses/${h.id}/`);
+      if (selectedHouse.toLowerCase() === h.house_name.toLowerCase()) setSelectedHouse('');
+      await invalidateAll();
+    } catch (err) {
+      showErrorModal({
+        title: t('Delete Failed', 'हटाने में त्रुटि'),
+        description: err instanceof Error ? err.message : 'Unable to delete house.',
+      });
+    }
+  };
+
+  const handleAssignHouse = async () => {
+    if (selectedIds.length === 0 || !targetHouse) return;
     setAssigning(true);
     try {
       await apiClient.post('/api/v1/students/bulk-update/', {
@@ -130,14 +277,13 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
         dry_run: false,
         reason: `House assignment to ${targetHouse}`,
       });
+      const movedCount = selectedIds.length;
       setSelectedIds([]);
-      await queryClient.invalidateQueries({ queryKey: ['student-house-report-full'] });
-      await queryClient.invalidateQueries({ queryKey: ['student-house-roster'] });
-      await queryClient.invalidateQueries({ queryKey: ['students-overview-summary'] });
-      onUpdated?.();
+      setAssignDrawerOpen(false);
+      await invalidateAll();
       showCompletionModal({
-        title: t('House Updated', 'हाउस अपडेट हुआ'),
-        description: t(`Assigned ${selectedIds.length} student(s) to ${targetHouse}.`, `${selectedIds.length} छात्र ${targetHouse} में जोड़े गए।`),
+        title: t('House Assigned', 'हाउस आवंटित हुआ'),
+        description: t(`Moved ${movedCount} student(s) to ${targetHouse}.`, `${movedCount} छात्र ${targetHouse} में जोड़े गए।`),
       });
     } catch (err) {
       showErrorModal({
@@ -149,74 +295,144 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
     }
   };
 
+  const selectedStudentsList = rows.filter((r) => selectedIds.includes(r.id));
+
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
-      {/* House Summary Cards */}
+      {/* House Cards Grid with Leadership & Edit Controls */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
         {housesQuery.isPending ? (
           [0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-24 rounded-[4px] border border-border bg-white animate-pulse" />
+            <div key={i} className="h-32 rounded-[4px] border border-border bg-white animate-pulse" />
           ))
-        ) : houses.length === 0 ? (
-          <div className="col-span-full">
-            <VFEmptyState
-              compact
-              icon={<Home className="h-5 w-5" />}
-              title={t('No Houses Configured', 'कोई हाउस कॉन्फ़िगर नहीं है')}
-              description={t('Assign a house to students to see house-wise counts here.', 'हाउस वार संख्या देखने के लिए छात्रों को हाउस आवंटित करें।')}
-            />
-          </div>
         ) : (
-          houses.map((h) => {
-            const isSelected = selectedHouse.toLowerCase() === h.house_name.toLowerCase();
-            const color = h.color_hex || '#2563eb';
-            return (
-              <button
-                key={h.house_name}
-                type="button"
-                onClick={() => {
-                  setSelectedHouse(isSelected ? '' : h.house_name);
-                  setPage(1);
-                  setSelectedIds([]);
-                }}
-                className={cn(
-                  'text-left rounded-[4px] border bg-white p-3 transition-all cursor-pointer flex flex-col justify-between gap-1.5',
-                  isSelected
-                    ? 'border-primary ring-1 ring-primary/30 bg-orange-50/30'
-                    : 'border-border hover:border-slate-400'
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="h-3.5 w-3.5 rounded-[3px] shrink-0"
-                      style={{ backgroundColor: color }}
-                    />
-                    <span className="text-sm font-black text-slate-950 truncate">{h.house_name}</span>
+          <>
+            {houses.map((h) => {
+              const isSelected = selectedHouse.toLowerCase() === h.house_name.toLowerCase();
+              const color = h.color_hex || '#2563eb';
+              const isUnassigned = h.house_name.toLowerCase() === 'unassigned';
+              return (
+                <div
+                  key={h.house_name}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    setSelectedHouse(isSelected ? '' : h.house_name);
+                    setPage(1);
+                    setSelectedIds([]);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      setSelectedHouse(isSelected ? '' : h.house_name);
+                      setPage(1);
+                      setSelectedIds([]);
+                    }
+                  }}
+                  className={cn(
+                    'text-left rounded-[4px] border bg-white p-3 transition-all cursor-pointer flex flex-col gap-2 relative overflow-hidden',
+                    isSelected
+                      ? 'border-primary ring-1 ring-primary/30 bg-orange-50/20'
+                      : 'border-border hover:border-slate-400'
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="h-7 w-7 rounded-[4px] flex items-center justify-center shrink-0 text-white"
+                        style={{ backgroundColor: color }}
+                      >
+                        <Home className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-black text-slate-950 truncate leading-tight">{h.house_name}</p>
+                        <span className="font-mono text-[10px] font-bold text-muted-foreground">{h.code}</span>
+                      </div>
+                    </div>
+                    {!isUnassigned && (
+                      <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => openEditHouse(h)}
+                          className="h-6 w-6 rounded-[4px] border border-border bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer"
+                          title={t('Edit House & Head', 'हाउस व प्रमुख बदलें')}
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </button>
+                        {h.id && (
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteHouse(h)}
+                            className="h-6 w-6 rounded-[4px] border border-border bg-white hover:bg-rose-50 hover:border-rose-300 text-rose-600 inline-flex items-center justify-center cursor-pointer"
+                            title={t('Delete House', 'हाउस हटाएँ')}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <VFBadge variant={isSelected ? 'warning' : 'outline'} className="font-mono text-[10px]">
-                    {h.code}
-                  </VFBadge>
+
+                  {h.motto && (
+                    <p className="text-[11px] text-muted-foreground truncate italic">"{h.motto}"</p>
+                  )}
+
+                  {!isUnassigned && (
+                    <div className="space-y-1 text-[11px] bg-slate-50/80 rounded-[4px] border border-border/60 px-2 py-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 text-muted-foreground font-semibold shrink-0">
+                          <UserCheck className="h-3 w-3 text-primary" />
+                          {t('Head', 'प्रमुख')}
+                        </span>
+                        <span className="font-bold text-slate-900 truncate">
+                          {h.house_head_name || t('Not set', 'तय नहीं')}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 text-muted-foreground font-semibold shrink-0">
+                          <Crown className="h-3 w-3 text-amber-600" />
+                          {t('Captain', 'कप्तान')}
+                        </span>
+                        <span className="font-semibold text-slate-800 truncate">
+                          {h.captain_name || '—'}
+                        </span>
+                      </div>
+                      {h.vice_captain_name && (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 text-muted-foreground font-semibold shrink-0">
+                            <Shield className="h-3 w-3 text-slate-500" />
+                            {t('Vice Capt.', 'उप-कप्तान')}
+                          </span>
+                          <span className="font-semibold text-slate-800 truncate">{h.vice_captain_name}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 mt-auto">
+                    <span className="inline-flex items-center gap-1 font-bold text-slate-900">
+                      <Users className="h-3.5 w-3.5 text-slate-500" />
+                      <span className="font-mono">{h.total_students.toLocaleString('en-IN')}</span>
+                    </span>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      B: {h.male_count} · G: {h.female_count}
+                    </span>
+                  </div>
                 </div>
-                {h.motto && (
-                  <p className="text-[11px] text-muted-foreground truncate italic">"{h.motto}"</p>
-                )}
-                <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
-                  <span className="inline-flex items-center gap-1 font-bold text-slate-900">
-                    <Users className="h-3.5 w-3.5 text-slate-500" />
-                    <span className="font-mono">{h.total_students.toLocaleString('en-IN')}</span>
-                  </span>
-                  <span className="font-mono text-[11px] text-muted-foreground">
-                    B: {h.male_count} · G: {h.female_count}
-                  </span>
-                </div>
-              </button>
-            );
-          })
+              );
+            })}
+            <button
+              type="button"
+              onClick={openCreateHouse}
+              className="min-h-[120px] rounded-[4px] border border-dashed border-slate-300 bg-slate-50/50 hover:bg-orange-50/40 hover:border-primary/60 p-3 flex flex-col items-center justify-center gap-1.5 text-xs font-bold text-slate-700 hover:text-primary transition-colors cursor-pointer"
+            >
+              <Plus className="h-5 w-5" />
+              <span>{t('Add New House', 'नया हाउस जोड़ें')}</span>
+            </button>
+          </>
         )}
       </div>
 
-      {/* Filter + Bulk Assign Bar + Paginated Table */}
+      {/* Filter + Move Button + Paginated Table */}
       <VFCard className="flex-1 min-h-0 flex flex-col overflow-hidden" bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden">
         <div className="p-2.5 border-b border-border bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 flex-wrap">
@@ -254,28 +470,25 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
 
           <div className="flex items-center gap-2 flex-wrap">
             {selectedIds.length > 0 && (
-              <>
-                <div className="w-44">
-                  <VFSelect
-                    size="sm"
-                    value={targetHouse}
-                    onChange={(e) => setTargetHouse(String(e.target.value))}
-                    options={[
-                      { value: '', label: t('Move to House...', 'हाउस चुनें...') },
-                      ...houses.map((h) => ({ value: h.house_name, label: h.house_name })),
-                    ]}
-                  />
-                </div>
-                <VFButton
-                  size="sm"
-                  disabled={!targetHouse}
-                  isLoading={assigning}
-                  onClick={() => void handleAssignHouse()}
-                >
-                  {t(`Assign (${selectedIds.length})`, `आवंटित करें (${selectedIds.length})`)}
-                </VFButton>
-              </>
+              <VFButton
+                size="sm"
+                leftIcon={<ArrowRightLeft className="h-3.5 w-3.5" />}
+                onClick={() => {
+                  setTargetHouse(configurableHouses[0]?.house_name || '');
+                  setAssignDrawerOpen(true);
+                }}
+              >
+                {t(`Move to House (${selectedIds.length})`, `हाउस बदलें (${selectedIds.length})`)}
+              </VFButton>
             )}
+            <VFButton
+              size="sm"
+              variant="outline"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+              onClick={openCreateHouse}
+            >
+              {t('Add House', 'हाउस जोड़ें')}
+            </VFButton>
           </div>
         </div>
 
@@ -317,7 +530,9 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
               rows.map((s) => {
                 const checked = selectedIds.includes(s.id);
                 const parsed = splitClassSection(s.class_section_label);
-                const houseMeta = houses.find((h) => h.house_name.toLowerCase() === String(s.house_name || '').toLowerCase());
+                const houseMeta = houses.find(
+                  (h) => h.house_name.toLowerCase() === String(s.house_name || '').toLowerCase()
+                );
                 return (
                   <VFTableRow
                     key={s.id}
@@ -343,19 +558,21 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
                     <VFTableCell align="center">
                       <VFPersonPhoto src={s.avatar_url} name={s.full_name} size="sm" />
                     </VFTableCell>
-                    <VFTableCell className="text-[13px] font-bold text-slate-950 truncate">{s.full_name}</VFTableCell>
+                    <VFTableCell className="font-bold text-slate-950 truncate">{s.full_name}</VFTableCell>
                     <VFTableCell className="font-mono text-xs text-slate-700">{s.admission_number}</VFTableCell>
                     <VFTableCell align="center" className="text-xs font-semibold text-slate-800">
                       {parsed.className}{parsed.section ? `-${parsed.section}` : ''}
                     </VFTableCell>
-                    <VFTableCell align="center" className="font-mono text-xs text-slate-700">{s.current_roll_number || '—'}</VFTableCell>
+                    <VFTableCell align="center" className="font-mono text-xs text-slate-800">
+                      {s.current_roll_number || '—'}
+                    </VFTableCell>
                     <VFTableCell>
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800">
                         <span
                           className="h-2.5 w-2.5 rounded-[2px] shrink-0"
-                          style={{ backgroundColor: houseMeta?.color_hex || '#94a3b8' }}
+                          style={{ backgroundColor: houseMeta?.color_hex || '#64748b' }}
                         />
-                        {s.house_name || 'Unassigned'}
+                        {s.house_name || t('Unassigned', 'बिना हाउस')}
                       </span>
                     </VFTableCell>
                     <VFTableCell align="center">
@@ -373,9 +590,7 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
         <div className="shrink-0 px-3 py-1.5 border-t border-border bg-slate-50/80 flex items-center justify-between gap-2 text-xs">
           <span className="text-muted-foreground font-medium">
             {totalItems > 0
-              ? hi
-                ? `${startIdx}–${endIdx} / ${totalItems.toLocaleString('en-IN')} छात्र`
-                : `Showing ${startIdx.toLocaleString('en-IN')}–${endIdx.toLocaleString('en-IN')} of ${totalItems.toLocaleString('en-IN')}`
+              ? `${startIdx}–${endIdx} / ${totalItems.toLocaleString('en-IN')}`
               : t('0 students', '0 छात्र')}
           </span>
           <div className="flex items-center gap-1.5">
@@ -407,6 +622,137 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
           </div>
         </div>
       </VFCard>
+
+      {/* Create / Edit House Drawer */}
+      <VFDrawer
+        isOpen={houseDrawerOpen}
+        onClose={() => setHouseDrawerOpen(false)}
+        title={
+          editingHouse
+            ? t(`Edit House · ${editingHouse.house_name}`, `हाउस संपादित करें · ${editingHouse.house_name}`)
+            : t('Create New House', 'नया हाउस बनाएँ')
+        }
+        className="max-w-md"
+        bodyClassName="p-4 space-y-3"
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton variant="outline" size="sm" onClick={() => setHouseDrawerOpen(false)}>
+              {t('Cancel', 'रद्द करें')}
+            </VFButton>
+            <VFButton size="sm" isLoading={savingHouse} onClick={() => void handleSaveHouse()}>
+              {editingHouse ? t('Save Changes', 'बदलाव सहेजें') : t('Create House', 'हाउस बनाएँ')}
+            </VFButton>
+          </div>
+        }
+      >
+        <VFInput
+          label={t('House Name', 'हाउस नाम')}
+          value={hName}
+          onChange={(e) => setHName(e.target.value)}
+          placeholder={t('e.g. Tagore House', 'जैसे टैगोर हाउस')}
+        />
+        <VFInput
+          label={t('House Code', 'हाउस कोड')}
+          value={hCode}
+          onChange={(e) => setHCode(e.target.value.toUpperCase())}
+          placeholder={t('e.g. TAGORE', 'जैसे TAGORE')}
+        />
+        <VFInput
+          label={t('Motto', 'आदर्श वाक्य')}
+          value={hMotto}
+          onChange={(e) => setHMotto(e.target.value)}
+          placeholder={t('e.g. Truth & Courage', 'जैसे सत्य और साहस')}
+        />
+        <div className="space-y-1.5">
+          <p className="text-xs font-bold text-slate-700">{t('House Color', 'हाउस रंग')}</p>
+          <div className="flex items-center gap-2 flex-wrap">
+            {HOUSE_COLORS.map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                onClick={() => setHColor(hex)}
+                className={cn(
+                  'h-7 w-7 rounded-[4px] border-2 cursor-pointer transition-transform',
+                  hColor === hex ? 'border-slate-950 scale-110' : 'border-transparent'
+                )}
+                style={{ backgroundColor: hex }}
+              />
+            ))}
+          </div>
+        </div>
+        <VFSelect
+          label={t('House Head / Master (Staff)', 'हाउस प्रमुख / मास्टर')}
+          value={hHeadId}
+          onChange={(e) => setHHeadId(String(e.target.value))}
+          options={[
+            { value: '', label: t('Select staff member...', 'शिक्षक चुनें...') },
+            ...staffOptions.map((st) => ({
+              value: st.id,
+              label: st.designation_title ? `${st.full_name} (${st.designation_title})` : st.full_name,
+            })),
+          ]}
+        />
+        <VFInput
+          label={t('House Captain', 'हाउस कप्तान')}
+          value={hCaptain}
+          onChange={(e) => setHCaptain(e.target.value)}
+          placeholder={t('Student leader name', 'छात्र नेता का नाम')}
+        />
+        <VFInput
+          label={t('Vice-Captain', 'उप-कप्तान')}
+          value={hViceCaptain}
+          onChange={(e) => setHViceCaptain(e.target.value)}
+          placeholder={t('Vice-captain name (optional)', 'उप-कप्तान का नाम (वैकल्पिक)')}
+        />
+      </VFDrawer>
+
+      {/* Move Selected Students to House Drawer */}
+      <VFDrawer
+        isOpen={assignDrawerOpen}
+        onClose={() => setAssignDrawerOpen(false)}
+        title={t(`Move ${selectedIds.length} Student(s) to House`, `${selectedIds.length} छात्रों को हाउस में भेजें`)}
+        className="max-w-md"
+        bodyClassName="p-4 space-y-3"
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton variant="outline" size="sm" onClick={() => setAssignDrawerOpen(false)}>
+              {t('Cancel', 'रद्द करें')}
+            </VFButton>
+            <VFButton
+              size="sm"
+              disabled={!targetHouse}
+              isLoading={assigning}
+              leftIcon={<ArrowRightLeft className="h-3.5 w-3.5" />}
+              onClick={() => void handleAssignHouse()}
+            >
+              {t('Confirm Move', 'स्थानांतरित करें')}
+            </VFButton>
+          </div>
+        }
+      >
+        <div className="rounded-[4px] border border-border bg-slate-50 p-2.5 max-h-44 overflow-y-auto space-y-1">
+          {selectedStudentsList.map((st) => (
+            <div key={st.id} className="flex items-center justify-between text-xs gap-2">
+              <span className="font-semibold text-slate-900 truncate">{st.full_name}</span>
+              <span className="font-mono text-[11px] text-muted-foreground shrink-0">
+                {st.house_name || t('Unassigned', 'बिना हाउस')}
+              </span>
+            </div>
+          ))}
+        </div>
+        <VFSelect
+          label={t('Target House', 'लक्ष्य हाउस')}
+          value={targetHouse}
+          onChange={(e) => setTargetHouse(String(e.target.value))}
+          options={[
+            { value: '', label: t('Select destination house...', 'हाउस चुनें...') },
+            ...configurableHouses.map((h) => ({
+              value: h.house_name,
+              label: `${h.house_name} (${h.total_students})`,
+            })),
+          ]}
+        />
+      </VFDrawer>
     </div>
   );
 }
