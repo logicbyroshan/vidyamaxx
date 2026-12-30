@@ -113,9 +113,29 @@ def _scope_students_for_membership(qs, request, membership):
                 .filter(Q(valid_until__isnull=True) | Q(valid_until__gt=now))
             ):
                 student_ids.extend(str(sid) for sid in (a.student_ids or []))
-            if not student_ids:
+
+            # Also include all students in sections where this teacher is the assigned Class Teacher
+            from modules.hr.models import StaffProfile
+
+            staff_ids = list(
+                StaffProfile.objects.for_school(request.school.id)
+                .filter(Q(user_id=membership.user_id) | Q(membership_id=membership.id))
+                .values_list("id", flat=True)
+            )
+            ct_section_ids = list(
+                Section.objects.for_school(request.school.id)
+                .filter(class_teacher_id__in=staff_ids + [membership.user_id])
+                .values_list("id", flat=True)
+            )
+
+            t_q = Q()
+            if student_ids:
+                t_q |= Q(id__in=student_ids)
+            if ct_section_ids:
+                t_q |= Q(current_section_id__in=ct_section_ids)
+            if not t_q:
                 return qs.none()
-            return qs.filter(id__in=student_ids)
+            return qs.filter(t_q)
     else:
         return qs
 
@@ -266,6 +286,22 @@ class StudentOverviewSummaryView(APIView):
             if (row["status"] or "").lower() == "active":
                 bucket["active"] += row["cnt"]
 
+        roles = effective_roles(request)
+        is_teacher_only = (
+            UserType.TEACHER in roles
+            and not bool(
+                roles
+                & {
+                    UserType.PLATFORM_ADMIN,
+                    UserType.PLATFORM_EXECUTIVE,
+                    UserType.SCHOOL_ADMIN,
+                    UserType.SCHOOL_EXECUTIVE,
+                    UserType.PRINCIPAL,
+                    UserType.DEMO,
+                }
+            )
+        )
+
         grade_classes = (
             GradeClass.objects.for_school(request.school.id)
             .for_branch(branch_id)
@@ -278,10 +314,14 @@ class StudentOverviewSummaryView(APIView):
         total_sections = 0
         for gc in grade_classes:
             cb = cls_totals.get(str(gc.id), {"total": 0, "active": 0})
+            if is_teacher_only and cb["total"] == 0:
+                continue
             sec_list = []
             for sec in gc.sections.all():
-                total_sections += 1
                 sb = sec_totals.get(str(sec.id), {"total": 0, "active": 0})
+                if is_teacher_only and sb["total"] == 0:
+                    continue
+                total_sections += 1
                 sec_list.append({
                     "id": str(sec.id),
                     "name": sec.name,

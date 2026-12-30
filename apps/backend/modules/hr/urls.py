@@ -39,6 +39,7 @@ from .parity_views import (
     StatutoryPreviewView,
 )
 from .views import (
+    MyStaffAttendanceView,
     MyStaffProfilePayslipsView,
     PayrollRunAddPayslipView,
     PayrollRunDetailView,
@@ -60,6 +61,7 @@ urlpatterns = [
     path("departments/", DepartmentListCreateView.as_view(work_division=WorkDivision.STAFF_HR), name="staff-departments"),
     path("departments/<uuid:pk>/", DepartmentDetailView.as_view(work_division=WorkDivision.STAFF_HR), name="staff-department-detail"),
     path("my-profile/", MyStaffProfilePayslipsView.as_view(), name="staff-my-profile"),
+    path("my-attendance/", MyStaffAttendanceView.as_view(), name="staff-my-attendance"),
     path("<uuid:pk>/", StaffDetailView.as_view(), name="staff-detail"),
     path("<uuid:pk>/exit/", StaffExitView.as_view(), name="staff-exit"),
     path("<uuid:pk>/history/", StaffHistoryView.as_view(), name="staff-history"),
