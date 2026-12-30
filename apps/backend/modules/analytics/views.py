@@ -473,7 +473,11 @@ class TeacherDashboardSummaryView(APIView):
             for m in mappings:
                 chapters = prog_map.get(str(m.id), [])
                 ch_tot = len(chapters) if chapters else int(m.syllabus_chapters or 0)
-                ch_done = sum(1 for c in chapters if str(c.get("status", "")).lower() == "completed")
+                ch_done = sum(
+                    1
+                    for c in chapters
+                    if c.get("completed") is True or str(c.get("status", "")).lower() == "completed"
+                )
                 total_chapters += ch_tot
                 completed_chapters += ch_done
                 assigned_subjects.append({
