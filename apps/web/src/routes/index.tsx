@@ -1257,7 +1257,6 @@ function SchoolDashboard() {
   const platformSections = hasPlatformScope
     ? getPlatformGovernanceSections(t, isHindi, canOpen)
     : [];
-  const [isAllNotifsOpen, setIsAllNotifsOpen] = React.useState(false);
   const [schoolDashTab, setSchoolDashTab] = React.useState<'overview' | 'classroom' | 'platform'>('overview');
   const summary = useQuery({
     queryKey: ['school-dashboard', activeMembership?.id, activeBranchId, activeSession],
@@ -1345,11 +1344,6 @@ function SchoolDashboard() {
   const feePaidNum = Number(data?.fee_total_paid_inr ?? 0);
   const feeDueNum = Number(data?.fee_total_due_inr ?? 0);
   const feeAssessedNum = Number(data?.fee_total_assessed_inr ?? (feePaidNum + feeDueNum));
-  const feePct = typeof data?.fee_collection_pct === 'number'
-    ? data.fee_collection_pct
-    : feeAssessedNum > 0
-      ? Math.round((feePaidNum / feeAssessedNum) * 1000) / 10
-      : 0;
   const recentExpenses = data?.recent_expenses ?? [];
   const totalExpensesNum = Number(data?.total_expenses_inr ?? 0);
 
@@ -1492,41 +1486,30 @@ function SchoolDashboard() {
                     ) : undefined
                   }
                 >
-                  {/* Fee Collection Summary */}
+                  {/* Fee Collection Stat Cards (no progress bar) */}
                   {canOpen('/finance') && (
-                    <div className="rounded-[4px] border border-border bg-slate-50/70 p-3 space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="h-7 w-7 rounded-[4px] border border-emerald-200 bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-                            <Wallet className="h-4 w-4" />
-                          </span>
-                          <div>
-                            <p className="text-xs font-bold text-foreground leading-none">{tr('Fee Collection Overview', 'शुल्क संग्रह सारांश')}</p>
-                            <p className="text-[11px] text-muted-foreground mt-0.5">
-                              {tr(`Assessed: ${formatInr(feeAssessedNum)}`, `कुल निर्धारित: ${formatInr(feeAssessedNum)}`)}
-                            </p>
-                          </div>
-                        </div>
-                        <VFBadge variant={feePct >= 80 ? 'success' : 'warning'} className="font-mono text-[11px]">
-                          {feePct.toFixed(1)}%
-                        </VFBadge>
-                      </div>
-                      <div className="h-2 w-full rounded-[3px] bg-slate-200 overflow-hidden">
-                        <div
-                          className="h-full bg-emerald-600 transition-all"
-                          style={{ width: `${Math.min(100, Math.max(0, feePct))}%` }}
-                        />
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
-                        <div className="rounded-[4px] border border-emerald-200 bg-white px-3 py-2 flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-emerald-800">{tr('Collected', 'संग्रहीत')}</span>
-                          <span className="text-sm font-black font-mono tabular-nums text-emerald-900">{formatInr(feePaidNum)}</span>
-                        </div>
-                        <div className="rounded-[4px] border border-amber-200 bg-white px-3 py-2 flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-amber-800">{tr('Yet to Collect', 'शेष वसूली')}</span>
-                          <span className="text-sm font-black font-mono tabular-nums text-amber-900">{formatInr(feeDueNum)}</span>
-                        </div>
-                      </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <VFStatCard
+                        title={tr('Total Assessed', 'कुल निर्धारित शुल्क')}
+                        value={formatInr(feeAssessedNum)}
+                        accentColor="blue"
+                        icon={<Wallet className="h-[18px] w-[18px]" />}
+                        isLoading={summary.isPending}
+                      />
+                      <VFStatCard
+                        title={tr('Fee Collected', 'संग्रहीत शुल्क')}
+                        value={formatInr(feePaidNum)}
+                        accentColor="emerald"
+                        icon={<CheckCircle2 className="h-[18px] w-[18px]" />}
+                        isLoading={summary.isPending}
+                      />
+                      <VFStatCard
+                        title={tr('Yet to Collect', 'शेष वसूली')}
+                        value={formatInr(feeDueNum)}
+                        accentColor="amber"
+                        icon={<Clock className="h-[18px] w-[18px]" />}
+                        isLoading={summary.isPending}
+                      />
                     </div>
                   )}
 
@@ -1553,42 +1536,6 @@ function SchoolDashboard() {
                       ))}
                     </div>
                   )}
-
-                  {/* Recent Spending / Expenses */}
-                  {canOpen('/accounting') && (
-                    <div className="rounded-[4px] border border-border bg-white overflow-hidden">
-                      <div className="px-3 py-2 border-b border-border bg-slate-50/70 flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <ScrollText className="h-3.5 w-3.5 text-slate-600" />
-                          <span className="text-xs font-bold text-foreground">{tr('Recent Spending & Expenses', 'हालिया व्यय विवरण')}</span>
-                        </div>
-                        <span className="text-[11px] font-mono font-bold text-rose-700">
-                          {tr('Total:', 'कुल:')} {formatInr(totalExpensesNum)}
-                        </span>
-                      </div>
-                      {recentExpenses.length === 0 ? (
-                        <div className="px-3 py-4 text-xs text-muted-foreground text-center">
-                          {tr('No expense entries recorded yet in Accounting.', 'लेखांकन में अभी कोई व्यय दर्ज नहीं है।')}
-                        </div>
-                      ) : (
-                        <ul className="divide-y divide-border">
-                          {recentExpenses.map((exp) => (
-                            <li key={exp.id} className="px-3 py-2 flex items-center justify-between gap-3 text-xs hover:bg-slate-50">
-                              <div className="min-w-0 flex-1">
-                                <p className="font-bold text-foreground truncate">{exp.description || exp.account_name}</p>
-                                <p className="text-[11px] text-muted-foreground truncate">
-                                  {exp.account_name} · {exp.entry_date}
-                                </p>
-                              </div>
-                              <span className="font-mono font-black text-rose-700 whitespace-nowrap shrink-0">
-                                {formatInr(exp.amount_inr)}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  )}
                 </VFCard>
               )}
 
@@ -1597,11 +1544,63 @@ function SchoolDashboard() {
           )}
         </div>
 
+        {/* Right Column: Recent Spending & Expenses (replaces Notifications on School Admin dashboard) */}
         <div className="w-full lg:w-[30%] flex-[1] min-w-0 min-h-0 flex flex-col overflow-hidden">
-          <NotificationsPanel isHindi={isHindi} onViewAll={() => setIsAllNotifsOpen(true)} className="flex-1 min-h-0" />
+          <VFCard
+            title={
+              <div className="flex items-center gap-2 min-w-0">
+                <ScrollText className="h-4 w-4 text-rose-700 shrink-0" />
+                <span className="truncate">{tr('Recent Expenses', 'हालिया व्यय विवरण')}</span>
+              </div>
+            }
+            actions={
+              <VFBadge variant="danger" className="font-mono text-[10.5px] shrink-0">
+                {formatInr(totalExpensesNum)}
+              </VFBadge>
+            }
+            headerClassName="px-3.5 py-2.5 shrink-0"
+            bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
+            className="rounded-[4px] border-border/80 bg-card shadow-xs flex-1 min-h-0 flex flex-col"
+          >
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+              {summary.isPending && !data ? (
+                <div className="p-3">
+                  <VFLoadingList rows={5} showIcon showBadge />
+                </div>
+              ) : recentExpenses.length === 0 ? (
+                <div className="p-6 text-xs text-muted-foreground text-center">
+                  {tr('No expense entries recorded yet in Accounting.', 'लेखांकन में अभी कोई व्यय दर्ज नहीं है।')}
+                </div>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {recentExpenses.map((exp) => (
+                    <li key={exp.id} className="px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs hover:bg-slate-50 transition-colors">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-foreground leading-snug">{exp.description || exp.account_name}</p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                          {exp.account_name} · <span className="font-mono">{exp.entry_date}</span>
+                        </p>
+                      </div>
+                      <span className="font-mono font-black text-rose-700 whitespace-nowrap shrink-0 mt-0.5">
+                        {formatInr(exp.amount_inr)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {canOpen('/accounting') && (
+              <div className="shrink-0 px-3.5 py-2 border-t border-border bg-slate-50/70 flex items-center justify-between text-xs">
+                <span className="text-muted-foreground font-medium">{tr('Total Recorded', 'कुल दर्ज व्यय')}</span>
+                <Link to="/accounting" className="font-bold text-primary hover:underline inline-flex items-center gap-1">
+                  {tr('Open Accounting', 'लेखांकन खोलें')}
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
+            )}
+          </VFCard>
         </div>
       </div>
-      <AllNotificationsDialog isOpen={isAllNotifsOpen} onClose={() => setIsAllNotifsOpen(false)} isHindi={isHindi} />
     </VFPageContainer>
   );
 }
