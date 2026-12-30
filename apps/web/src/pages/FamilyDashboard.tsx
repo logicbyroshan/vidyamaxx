@@ -751,9 +751,20 @@ export function FamilyDashboard() {
           <div className="space-y-2">
             {activeView === 'exams' ? (
               (() => {
+                // Ensure a parent viewing "All Children" never mixes marks of 2 kids into one marksheet
+                const studentForSheet = isAllMode
+                  ? allChildren.find((c) => (c.exam_marks ?? []).length > 0) ?? allChildren[0]
+                  : focusedChild ?? allChildren[0];
+                const sheetMarksPool = studentForSheet
+                  ? (studentForSheet.exam_marks ?? []).map((m) => ({
+                      ...m,
+                      childName: studentForSheet.full_name,
+                      classSection: studentForSheet.class_section,
+                    }))
+                  : flatMarks;
                 const examOptions = Array.from(
                   new Set(
-                    flatMarks
+                    sheetMarksPool
                       .map((m) => (m.examination_name || m.examination_code || '').trim())
                       .filter(Boolean),
                   ),
@@ -763,8 +774,8 @@ export function FamilyDashboard() {
                     ? selectedExamKey
                     : examOptions[0] || '';
                 const marksForExam = activeExam
-                  ? flatMarks.filter((m) => (m.examination_name || m.examination_code || '').trim() === activeExam)
-                  : flatMarks;
+                  ? sheetMarksPool.filter((m) => (m.examination_name || m.examination_code || '').trim() === activeExam)
+                  : sheetMarksPool;
                 const totalMax = marksForExam.reduce((sum, m) => sum + (Number(m.max_marks) || 0), 0);
                 const totalObt = marksForExam.reduce((sum, m) => sum + (Number(m.obtained_marks) || 0), 0);
                 const overallPct = totalMax > 0 ? ((totalObt / totalMax) * 100) : 0;
@@ -779,7 +790,6 @@ export function FamilyDashboard() {
                   return overallPct >= min && overallPct <= max;
                 });
                 const overallGrade = resolvedBand?.grade || (isPass ? 'P' : 'F');
-                const studentForSheet = focusedChild ?? allChildren[0];
                 const schoolTitle = data.school_name || 'AdarshFlow Institution';
 
                 const handleExportEResult = () => {
@@ -850,18 +860,26 @@ export function FamilyDashboard() {
                   <>
                     {/* Compact Header: Exam Dropdown + Export E-Result */}
                     <div className="rounded-[4px] border border-border bg-white p-2 flex flex-wrap items-center justify-between gap-2">
-                      <div className="w-64 sm:w-72 shrink-0">
-                        <VFSelect
-                          size="sm"
-                          value={activeExam}
-                          onChange={(e) => setSelectedExamKey(String(e.target.value))}
-                          options={
-                            examOptions.length > 0
-                              ? examOptions.map((name) => ({ value: name, label: name }))
-                              : [{ value: '', label: tr('No exams published yet', 'कोई परीक्षा प्रकाशित नहीं') }]
-                          }
-                          placeholder={tr('Select Examination', 'परीक्षा चुनें')}
-                        />
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {isAllMode && studentForSheet && (
+                          <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-orange-200 bg-orange-50 px-2.5 h-8 text-xs font-bold text-orange-900">
+                            <GraduationCap className="h-3.5 w-3.5 text-primary" />
+                            {studentForSheet.full_name}
+                          </span>
+                        )}
+                        <div className="w-64 sm:w-72 shrink-0">
+                          <VFSelect
+                            size="sm"
+                            value={activeExam}
+                            onChange={(e) => setSelectedExamKey(String(e.target.value))}
+                            options={
+                              examOptions.length > 0
+                                ? examOptions.map((name) => ({ value: name, label: name }))
+                                : [{ value: '', label: tr('No exams published yet', 'कोई परीक्षा प्रकाशित नहीं') }]
+                            }
+                            placeholder={tr('Select Examination', 'परीक्षा चुनें')}
+                          />
+                        </div>
                       </div>
                       <VFButton
                         size="sm"
@@ -2366,7 +2384,13 @@ export function FamilyDashboard() {
                     <VFCard bodyClassName="p-0 overflow-hidden border-amber-200/80">
                       <SectionHeader
                         icon={<BookOpen className="h-3.5 w-3.5 text-amber-800" />}
-                        title={isAllMode ? tr('Borrowed Books (All Children)', 'उधार ली गई पुस्तकें') : tr('My Borrowed Books', 'उधार ली गई पुस्तकें')}
+                        title={
+                          isAllMode
+                            ? tr('Borrowed Books (All Children)', 'उधार ली गई पुस्तकें')
+                            : isParent
+                              ? tr("Child's Borrowed Books", 'बच्चे की उधार पुस्तकें')
+                              : tr('My Borrowed Books', 'उधार ली गई पुस्तकें')
+                        }
                         right={<VFBadge variant="warning" className="font-mono text-[10.5px]">{flatLoans.length}</VFBadge>}
                       />
                       <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
@@ -2977,17 +3001,52 @@ export function FamilyDashboard() {
                   <VFCard key={c.id} bodyClassName="p-0 overflow-hidden">
                     <SectionHeader
                       icon={<GraduationCap className="h-3.5 w-3.5 text-primary" />}
-                      title={c.full_name}
+                      title={c.class_section || tr('Student', 'विद्यार्थी')}
                       right={latestAtt ? <VFBadge variant={attendanceTone(latestAtt.status)} className="text-[10px]">{latestAtt.status} · {formatDate(latestAtt.date)}</VFBadge> : undefined}
                     />
                     <div className="p-2.5 space-y-2">
                       <div className="flex items-center gap-3">
-                        <VFAvatar src={c.avatar_url || undefined} alt={c.full_name} fallback={c.full_name} size="md" />
-                        <div className="text-xs text-muted-foreground">
-                          <div className="font-bold text-foreground">{c.class_section}</div>
-                          <div>{[c.roll_number ? `Roll ${c.roll_number}` : '', c.house_name || ''].filter(Boolean).join(' · ') || c.admission_number}</div>
+                        <VFAvatar src={c.avatar_url || undefined} alt={c.full_name} fallback={c.full_name} size="lg" />
+                        <div className="min-w-0">
+                          <h3 className="text-base font-black text-foreground leading-tight truncate">{c.full_name}</h3>
+                          <div className="text-xs text-muted-foreground font-mono">
+                            {[c.roll_number ? `Roll ${c.roll_number}` : '', c.house_name || ''].filter(Boolean).join(' · ') || c.admission_number}
+                          </div>
                         </div>
                       </div>
+                      {(c.transport || c.hostel) && (
+                        <div className="space-y-1.5">
+                          {c.transport && (
+                            <button
+                              type="button"
+                              onClick={() => { setSelectedChildId(c.id); go('/', { view: 'transport' }); }}
+                              className="w-full text-left rounded-[4px] border border-amber-300 bg-amber-50/70 hover:bg-amber-50 px-2.5 py-2 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="h-7 w-7 rounded-[4px] bg-amber-600 text-white flex items-center justify-center shrink-0">
+                                  <Bus className="h-3.5 w-3.5" />
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="text-[10px] font-bold uppercase tracking-wide text-amber-800">{tr('School Bus / Transport', 'स्कूल बस / परिवहन')}</div>
+                                  <div className="text-xs font-black text-slate-950 truncate">{c.transport.route} · {c.transport.stop}</div>
+                                </div>
+                              </div>
+                              <ArrowRight className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                            </button>
+                          )}
+                          {c.hostel && (
+                            <div className="w-full rounded-[4px] border border-blue-200 bg-blue-50/60 px-2.5 py-2 flex items-center gap-2">
+                              <span className="h-7 w-7 rounded-[4px] bg-blue-600 text-white flex items-center justify-center shrink-0">
+                                <Home className="h-3.5 w-3.5" />
+                              </span>
+                              <div className="min-w-0">
+                                <div className="text-[10px] font-bold uppercase tracking-wide text-blue-800">{tr('Hostel', 'छात्रावास')}</div>
+                                <div className="text-xs font-black text-slate-950 truncate">{c.hostel.block} · {c.hostel.room}</div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                       <div className="space-y-1">
                         <div className="flex items-center justify-between text-xs">
                           <span className="text-muted-foreground font-medium">{tr('Attendance', 'उपस्थिति')}</span>

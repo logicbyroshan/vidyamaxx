@@ -277,6 +277,10 @@ function AttendancePage() {
     effectiveRoles.length > 0
       ? effectiveRoles.includes(ROLES.TEACHER) && !isAdminOrExec
       : (activeMembership?.user_type || currentUser?.user_type) === ROLES.TEACHER;
+  const isParentRole =
+    effectiveRoles.length > 0
+      ? effectiveRoles.includes(ROLES.PARENT) && !effectiveRoles.includes(ROLES.STUDENT)
+      : (activeMembership?.user_type || currentUser?.user_type) === ROLES.PARENT;
   const isStudentOrParent =
     effectiveRoles.length > 0
       ? (effectiveRoles.includes(ROLES.STUDENT) || effectiveRoles.includes(ROLES.PARENT)) &&
@@ -814,6 +818,7 @@ function AttendancePage() {
               studentClass={activeFamilyChild?.class_section_label || ''}
               admissionNumber={activeFamilyChild?.admission_number || ''}
               isHindi={isHindi}
+              isParent={isParentRole}
               onSubmitted={() => void familyRecords.refetch()}
             />
           )}

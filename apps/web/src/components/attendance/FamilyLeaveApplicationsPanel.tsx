@@ -35,6 +35,7 @@ interface Props {
   studentClass: string;
   admissionNumber: string;
   isHindi: boolean;
+  isParent?: boolean;
   onSubmitted: () => void;
 }
 
@@ -52,6 +53,7 @@ export function FamilyLeaveApplicationsPanel({
   studentClass,
   admissionNumber,
   isHindi,
+  isParent = false,
   onSubmitted,
 }: Props) {
   const tr = (en: string, hi: string) => (isHindi ? hi : en);
@@ -70,12 +72,18 @@ export function FamilyLeaveApplicationsPanel({
     const dateRange = fromDate === toDate ? fromDate : `${fromDate} to ${toDate}`;
     const bodyReason = reasonNote.trim() || tr('[Write your reason above]', '[ऊपर अपना कारण लिखें]');
     const displayName = studentName || tr('Student', 'विद्यार्थी');
-    const displayClass = studentClass || tr('my class', 'मेरी कक्षा');
+    const displayClass = studentClass || tr('Class', 'कक्षा');
+    if (isParent) {
+      if (isHindi) {
+        return `दिनांक: ${today}\n\nसेवा में,\nप्रधानाचार्य / कक्षा शिक्षक,\n\nविषय: मेरे बच्चे ${displayName} हेतु ${leaveType} आवेदन (${dateRange})\n\nमहोदय / महोदया,\n\nसविनय निवेदन है कि मेरा बच्चा / मेरी बच्ची ${displayName}, कक्षा ${displayClass} का/की विद्यार्थी है। निम्नलिखित कारण से वह दिनांक ${dateRange} को विद्यालय में उपस्थित होने में असमर्थ रहेगा/रहेगी:\n\n${bodyReason}\n\nअतः आपसे विनम्र निवेदन है कि मेरे बच्चे को उक्त तिथि/तिथियों का अवकाश प्रदान करने की कृपा करें। वापस आने पर वह छूटा हुआ समस्त कार्य पूर्ण कर लेगा/लेगी।\n\nधन्यवाद!\n\nभवदीय,\nअभिभावक (${displayName})${studentClass ? `\nकक्षा: ${studentClass}` : ''}${admissionNumber ? `\nप्रवेश क्र.: ${admissionNumber}` : ''}`;
+      }
+      return `Date: ${today}\n\nTo,\nThe Principal / Class Teacher,\n\nSubject: Leave Application for my ward ${displayName} – ${leaveType} (${dateRange})\n\nRespected Sir / Madam,\n\nI am writing to respectfully request leave for my ward, ${displayName}, a student of ${displayClass}, for ${dateRange} due to the following reason:\n\n${bodyReason}\n\nI kindly request you to grant leave for the mentioned date(s). We will ensure that all missed classwork and assignments are completed promptly upon return.\n\nThank you for your understanding.\n\nYours sincerely,\nParent / Guardian of ${displayName}${studentClass ? `\nClass: ${studentClass}` : ''}${admissionNumber ? `\nAdmission No.: ${admissionNumber}` : ''}`;
+    }
     if (isHindi) {
       return `दिनांक: ${today}\n\nसेवा में,\nप्रधानाचार्य / कक्षा शिक्षक,\n\nविषय: ${leaveType} हेतु अवकाश आवेदन (${dateRange})\n\nमहोदय / महोदया,\n\nसविनय निवेदन है कि मैं, ${displayName}, कक्षा ${displayClass} का/की विद्यार्थी हूँ। निम्नलिखित कारण से मैं दिनांक ${dateRange} को विद्यालय में उपस्थित होने में असमर्थ रहूँगा/रहूँगी:\n\n${bodyReason}\n\nअतः आपसे विनम्र निवेदन है कि मुझे उक्त तिथि/तिथियों का अवकाश प्रदान करने की कृपा करें। वापस आने पर मैं छूटा हुआ समस्त कक्षा कार्य पूर्ण कर लूँगा/लूँगी।\n\nधन्यवाद!\n\nआपका/आपकी आज्ञाकारी शिष्य/शिष्या,\n${displayName}${studentClass ? `\nकक्षा: ${studentClass}` : ''}${admissionNumber ? `\nप्रवेश क्र.: ${admissionNumber}` : ''}`;
     }
     return `Date: ${today}\n\nTo,\nThe Principal / Class Teacher,\n\nSubject: Application for ${leaveType} (${dateRange})\n\nRespected Sir / Madam,\n\nI, ${displayName}, a student of ${displayClass}, respectfully request leave for ${dateRange} due to the following reason:\n\n${bodyReason}\n\nI kindly request you to grant me leave for the mentioned date(s). I will make sure to catch up on all missed classwork and assignments upon my return.\n\nThank you for your understanding.\n\nYours obediently,\n${displayName}${studentClass ? `\nClass: ${studentClass}` : ''}${admissionNumber ? `\nAdmission No.: ${admissionNumber}` : ''}`;
-  }, [leaveType, fromDate, toDate, reasonNote, studentName, studentClass, admissionNumber, isHindi, today]);
+  }, [leaveType, fromDate, toDate, reasonNote, studentName, studentClass, admissionNumber, isHindi, isParent, today]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,8 +140,12 @@ export function FamilyLeaveApplicationsPanel({
       <VFCard
         className="rounded-[4px]"
         bodyClassName="p-2.5"
-        title={tr('Leave Applications', 'अवकाश आवेदन')}
-        description={tr('Submit a formatted leave request or upload an application, and track approval status.', 'अवकाश आवेदन लिखें या अपलोड करें और स्थिति ट्रैक करें।')}
+        title={isParent && studentName ? tr(`Leave Applications · ${studentName}`, `अवकाश आवेदन · ${studentName}`) : tr('Leave Applications', 'अवकाश आवेदन')}
+        description={
+          isParent
+            ? tr('Submit a formatted leave application on behalf of your child or upload one, and track approval status.', 'अपने बच्चे की ओर से अवकाश आवेदन लिखें या अपलोड करें और स्थिति ट्रैक करें।')
+            : tr('Submit a formatted leave request or upload an application, and track approval status.', 'अवकाश आवेदन लिखें या अपलोड करें और स्थिति ट्रैक करें।')
+        }
         actions={
           <VFButton
             size="sm"
@@ -193,7 +205,7 @@ export function FamilyLeaveApplicationsPanel({
       <VFDrawer
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
-        title={tr('Send Leave Application', 'अवकाश आवेदन भेजें')}
+        title={isParent && studentName ? tr(`Apply Leave for ${studentName}`, `${studentName} हेतु अवकाश आवेदन`) : tr('Send Leave Application', 'अवकाश आवेदन भेजें')}
         className="max-w-lg"
         bodyClassName="p-2.5 space-y-2"
         footerActions={

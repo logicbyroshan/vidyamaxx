@@ -65,39 +65,11 @@ class ClassTeacherNoteView(APIView):
 
 
 class StudentSyllabusView(APIView):
-    """Read-only syllabus strictly scoped to the signed-in student's own class."""
+    """Read-only syllabus strictly scoped to the signed-in student's or parent's linked child(ren)."""
 
     permission_classes = [IsAuthenticatedTenantMember]
 
-    def get(self, request):
-        roles = effective_roles(request)
-        is_student = UserType.STUDENT in roles
-        is_parent = UserType.PARENT in roles
-        if not (is_student or is_parent):
-            raise PermissionDenied("Only students or parents can access personal syllabus.")
-
-        branch_id = getattr(request.branch, "id", None)
-        stu_qs = Student.objects.for_school(request.school.id).for_branch(branch_id)
-        if is_student and not is_parent:
-            student = stu_qs.select_related("current_grade_class").filter(user=request.user).first()
-        else:
-            student = (
-                stu_qs.select_related("current_grade_class")
-                .filter(
-                    Q(user=request.user)
-                    | Q(
-                        guardian_links__school=request.school,
-                        guardian_links__guardian__school=request.school,
-                        guardian_links__guardian__user=request.user,
-                    )
-                )
-                .distinct()
-                .first()
-            )
-
-        if not student:
-            return Response({"subjects": []})
-
+    def _build_subjects(self, request, student, branch_id):
         grade_class = student.current_grade_class
         if not grade_class and student.class_section_label:
             label = student.class_section_label.strip()
@@ -108,9 +80,8 @@ class StudentSyllabusView(APIView):
                 .filter(Q(name__iexact=label) | Q(name__iexact=grade_prefix) | Q(name__iexact=f"Class {grade_prefix}"))
                 .first()
             )
-
         if not grade_class:
-            return Response({"subjects": []})
+            return []
 
         mappings = list(
             ClassSubjectMapping.objects.for_school(request.school.id)
@@ -176,5 +147,46 @@ class StudentSyllabusView(APIView):
                     "chapters": chapters,
                 }
             )
+        return subjects
 
-        return Response({"subjects": subjects})
+    def get(self, request):
+        roles = effective_roles(request)
+        is_student = UserType.STUDENT in roles
+        is_parent = UserType.PARENT in roles
+        if not (is_student or is_parent):
+            raise PermissionDenied("Only students or parents can access personal syllabus.")
+
+        branch_id = getattr(request.branch, "id", None)
+        stu_qs = Student.objects.for_school(request.school.id).for_branch(branch_id).select_related("current_grade_class")
+        if is_student and not is_parent:
+            students_list = list(stu_qs.filter(user=request.user)[:5])
+        else:
+            students_list = list(
+                stu_qs.filter(
+                    Q(user=request.user)
+                    | Q(
+                        guardian_links__school=request.school,
+                        guardian_links__guardian__school=request.school,
+                        guardian_links__guardian__user=request.user,
+                    )
+                )
+                .distinct()[:20]
+            )
+
+        if not students_list:
+            return Response({"subjects": [], "children": []})
+
+        children_payload = [
+            {
+                "id": str(stu.id),
+                "full_name": stu.full_name,
+                "admission_number": stu.admission_number or "",
+                "class_section": stu.class_section_label or "",
+                "subjects": self._build_subjects(request, stu, branch_id),
+            }
+            for stu in students_list
+        ]
+        return Response({
+            "subjects": children_payload[0]["subjects"],
+            "children": children_payload,
+        })
