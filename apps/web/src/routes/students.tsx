@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import { StudentsOverviewView } from '../components/students/StudentsOverviewView';
+import { StudentHousesView } from '../components/students/StudentHousesView';
 import {
   StudentClassSectionView,
   StudentPromotionView,
@@ -10,7 +11,6 @@ import {
 import {
   StudentBulkUpdateView,
   StudentGatePassView,
-  StudentMastersView,
   StudentRollNumberView,
 } from '../components/students/StudentParityViews';
 import { AccessDelegationDrawer } from '../components/permissions/AccessDelegationDrawer';
@@ -663,6 +663,13 @@ function StudentsPage() {
     },
   ];
 
+  // Redirect legacy /students?view=masters to /reports?view=masters
+  React.useEffect(() => {
+    if (activeStudentView === 'masters') {
+      void navigate({ to: '/reports', search: { view: 'masters' } as never, replace: true });
+    }
+  }, [activeStudentView, navigate]);
+
   return (
     <VFPageContainer className="overflow-hidden">
       {activeStudentView === 'overview' ? (
@@ -673,6 +680,8 @@ function StudentsPage() {
         />
       ) : activeStudentView === 'classes' && hasAdminOrExec ? (
         <StudentClassSectionView students={currentEnrolledList} onUpdated={() => void loadStudents()} />
+      ) : activeStudentView === 'houses' && hasAdminOrExec ? (
+        <StudentHousesView onUpdated={() => void loadStudents()} />
       ) : activeStudentView === 'promotion' && hasAdminOrExec ? (
         <StudentPromotionView students={currentEnrolledList} onPromoted={() => void loadStudents()} />
       ) : activeStudentView === 'transfer' && hasAdminOrExec ? (
@@ -683,8 +692,6 @@ function StudentsPage() {
         <StudentRollNumberView onUpdated={() => void loadStudents()} />
       ) : activeStudentView === 'gate-pass' && hasAdminOrExec ? (
         <StudentGatePassView students={currentEnrolledList} />
-      ) : activeStudentView === 'masters' && hasAdminOrExec ? (
-        <StudentMastersView onOpenDossierConfig={() => setIsFieldConfigOpen(true)} />
       ) : activeStudentView === 'reports' && hasAdminOrExec ? (
         <StudentReportsView students={currentEnrolledList} />
       ) : (

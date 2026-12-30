@@ -78,6 +78,28 @@ def _teacher_name_map(school_id):
     }
 
 
+def _student_count_context(school_id, branch_id):
+    from django.db.models import Count
+    from modules.students.models import Student
+
+    qs = Student.objects.for_school(school_id).for_branch(branch_id).filter(status="active")
+    cls_counts = {
+        str(row["current_grade_class_id"]): row["cnt"]
+        for row in qs.values("current_grade_class_id").annotate(cnt=Count("id"))
+        if row["current_grade_class_id"]
+    }
+    sec_counts = {
+        str(row["current_section_id"]): row["cnt"]
+        for row in qs.values("current_section_id").annotate(cnt=Count("id"))
+        if row["current_section_id"]
+    }
+    return {
+        "teacher_names": _teacher_name_map(school_id),
+        "class_student_counts": cls_counts,
+        "section_student_counts": sec_counts,
+    }
+
+
 class GradeClassListCreateView(APIView):
     work_division = WorkDivision.ACADEMICS
     serializer_class = GradeClassSerializer
@@ -90,7 +112,7 @@ class GradeClassListCreateView(APIView):
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         qs = _grade_class_qs(request.school.id, branch_id)
         payload = GradeClassSerializer(
-            qs, many=True, context={"teacher_names": _teacher_name_map(request.school.id)}
+            qs, many=True, context=_student_count_context(request.school.id, branch_id)
         ).data
         return Response({"success": True, "data": payload, "results": payload})
 
@@ -194,7 +216,7 @@ class SectionListCreateView(APIView):
         if grade_class_id:
             section_qs = section_qs.filter(grade_class_id=grade_class_id)
         payload = SectionSerializer(
-            section_qs, many=True, context={"teacher_names": _teacher_name_map(request.school.id)}
+            section_qs, many=True, context=_student_count_context(request.school.id, branch_id)
         ).data
         return Response({"success": True, "data": payload, "results": payload})
 
