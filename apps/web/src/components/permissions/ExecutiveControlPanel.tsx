@@ -36,10 +36,8 @@ interface ExecutiveRow {
 const MODULE_META: Array<{ id: string; en: string; hi: string; group: string }> = [
   { id: 'admissions', en: 'Admissions', hi: 'प्रवेश', group: 'School' },
   { id: 'students', en: 'Students', hi: 'छात्र', group: 'School' },
-  { id: 'attendance', en: 'Attendance', hi: 'उपस्थिति', group: 'School' },
   { id: 'academics', en: 'Academics', hi: 'अकादमिक', group: 'Academic' },
   { id: 'timetable', en: 'Timetable', hi: 'समय-सारणी', group: 'Academic' },
-  { id: 'examinations', en: 'Examinations', hi: 'परीक्षाएँ', group: 'Academic' },
   { id: 'teachers', en: 'Staff Directory', hi: 'स्टाफ सूची', group: 'Staff & HR' },
   { id: 'hr', en: 'HR & Attendance', hi: 'HR व उपस्थिति', group: 'Staff & HR' },
   { id: 'payroll', en: 'Payroll', hi: 'पेरोल', group: 'Staff & HR' },
@@ -169,7 +167,7 @@ export function ExecutiveControlPanel() {
       setActs([...ALL_ACTION_IDS]);
     } else if (preset === 'academic') {
       setUnrestricted(false);
-      setMods(['admissions', 'students', 'attendance', 'academics', 'timetable', 'examinations', 'reports', 'tasks']);
+      setMods(['admissions', 'students', 'academics', 'timetable', 'reports', 'tasks']);
       setActs(['view', 'create', 'edit', 'approve']);
     } else if (preset === 'finance') {
       setUnrestricted(false);
@@ -272,36 +270,23 @@ export function ExecutiveControlPanel() {
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div className="flex items-center justify-end gap-2 shrink-0">
+        <VFBadge variant="secondary" className="font-mono text-[10px]">
+          {rows.length} {tr('executives', 'एग्ज़ीक्यूटिव')}
+        </VFBadge>
+        <VFButton
+          size="sm"
+          className="h-8 px-3 text-xs font-bold rounded-[4px]"
+          leftIcon={<Plus className="h-3.5 w-3.5" />}
+          onClick={() => setIsCreateOpen(true)}
+        >
+          {tr('Add Executive', 'एग्ज़ीक्यूटिव जोड़ें')}
+        </VFButton>
+      </div>
       <VFCard
         className="flex-1 min-h-0 flex flex-col overflow-hidden"
-        title={
-          <div className="flex items-center gap-2 min-w-0">
-            <Shield className="h-4 w-4 text-primary shrink-0" />
-            <span className="truncate">{tr('School Executive Control', 'स्कूल एग्ज़ीक्यूटिव नियंत्रण')}</span>
-            <VFBadge variant="secondary" className="font-mono text-[10px] shrink-0">
-              {rows.length}
-            </VFBadge>
-          </div>
-        }
-        actions={
-          <VFButton
-            size="sm"
-            className="h-7 px-2.5 text-xs font-bold rounded-[4px]"
-            leftIcon={<Plus className="h-3.5 w-3.5" />}
-            onClick={() => setIsCreateOpen(true)}
-          >
-            {tr('Add Executive', 'एग्ज़ीक्यूटिव जोड़ें')}
-          </VFButton>
-        }
         bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
       >
-        <div className="px-3 py-2 border-b border-border bg-cyan-50/60 text-xs text-cyan-950 shrink-0">
-          {tr(
-            'Both School Admin and Principal can create, enable/disable, and toggle exact modules & actions for School Executives. Unrestricted executives have the same full school access as the Principal.',
-            'स्कूल एडमिन और प्रिंसिपल दोनों स्कूल एग्ज़ीक्यूटिव बना सकते हैं, सक्रिय/निष्क्रिय कर सकते हैं, और उनके मॉड्यूल व कार्य नियंत्रित कर सकते हैं।',
-          )}
-        </div>
-
         <div className="flex-1 min-h-0 overflow-y-auto">
           {execQuery.isPending ? (
             <div className="p-3"><VFLoadingTable rows={4} cols={5} /></div>
