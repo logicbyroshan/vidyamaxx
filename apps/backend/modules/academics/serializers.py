@@ -19,10 +19,27 @@ class AcademicSessionSerializer(serializers.ModelSerializer):
 
 
 class SectionSerializer(serializers.ModelSerializer):
+    class_teacher_name = serializers.SerializerMethodField()
+
+    def get_class_teacher_name(self, obj):
+        if not obj.class_teacher_id:
+            return ""
+        teacher_names = self.context.get("teacher_names") or {}
+        return teacher_names.get(str(obj.class_teacher_id), "")
+
     class Meta:
         model = Section
-        fields = ["id", "grade_class", "name", "code", "capacity", "room_number", "class_teacher_id"]
-        read_only_fields = ["id"]
+        fields = [
+            "id",
+            "grade_class",
+            "name",
+            "code",
+            "capacity",
+            "room_number",
+            "class_teacher_id",
+            "class_teacher_name",
+        ]
+        read_only_fields = ["id", "class_teacher_name"]
 
 
 class ClassSubjectMappingSerializer(serializers.ModelSerializer):
