@@ -533,9 +533,17 @@ interface NotifyParentsSummary {
   sent: number;
   in_app_sent: number;
   whatsapp_sent: number;
-  sms_sent: number;
   blocked: number;
   failed: number;
+}
+
+type ParentAlertChannel = 'in_app' | 'whatsapp' | 'both';
+
+function formatParentChannelLabel(ch: string, hi: boolean): string {
+  const k = String(ch || '').toLowerCase();
+  if (k === 'both') return hi ? 'दोनों (In-App + WhatsApp)' : 'Both (In-App + WhatsApp)';
+  if (k === 'whatsapp') return 'WhatsApp';
+  return 'In-App';
 }
 
 export function ParentNotificationsView({
@@ -549,7 +557,7 @@ export function ParentNotificationsView({
 }) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
-  const [channel, setChannel] = React.useState<'in_app' | 'sms' | 'whatsapp'>('in_app');
+  const [channel, setChannel] = React.useState<ParentAlertChannel>('both');
   const [message, setMessage] = React.useState(
     hi
       ? `प्रिय अभिभावक, आपका बच्चा आज (${selectedDate}) स्कूल से अनुपस्थित है। कृपया आवश्यकतानुसार कक्षा शिक्षक को सूचित करें।`
@@ -627,17 +635,18 @@ export function ParentNotificationsView({
       return;
     }
 
+    const chLabel = formatParentChannelLabel(channel, hi);
     const ok = await confirmAction({
       title: hi ? 'अभिभावक सूचना भेजें?' : 'Send Parent Absence Alerts?',
       description: hi
-        ? `${selectedIds.length} अभिभावकों को ${channel.toUpperCase()} द्वारा अनुपस्थिति सूचना भेजी जाएगी।`
-        : `Dispatch absence notifications to ${selectedIds.length} linked guardian(s) via ${channel.toUpperCase()}.`,
+        ? `${selectedIds.length} अभिभावकों को ${chLabel} द्वारा अनुपस्थिति सूचना भेजी जाएगी।`
+        : `Dispatch absence notifications to ${selectedIds.length} linked guardian(s) via ${chLabel}.`,
       confirmLabel: hi ? 'सूचना भेजें' : 'Send Alerts',
       cancelLabel: hi ? 'रद्द करें' : 'Cancel',
       variant: 'primary',
       details: [
         { label: hi ? 'तिथि' : 'Date', value: selectedDate, mono: true },
-        { label: hi ? 'माध्यम' : 'Channel', value: channel.toUpperCase(), mono: true },
+        { label: hi ? 'माध्यम' : 'Channel', value: chLabel, mono: false },
         { label: hi ? 'चयनित छात्र' : 'Recipients', value: String(selectedIds.length), mono: true },
       ],
     });
@@ -652,7 +661,7 @@ export function ParentNotificationsView({
       const payload: {
         attendance_date: string;
         class_section_label?: string;
-        channel: 'in_app' | 'sms' | 'whatsapp';
+        channel: ParentAlertChannel;
         admission_numbers?: string[];
         student_ids?: string[];
         title: string;
@@ -705,20 +714,21 @@ export function ParentNotificationsView({
         blockedCount > 0
           ? hi
             ? `${sentCount} अभिभावक को सूचना भेजी गई। ${blockedCount} अभिभावक की चैनल सहमति (opt-in) सक्रिय न होने के कारण सूचना रोकी गई।`
-            : `Sent to ${sentCount} guardian(s). ${blockedCount} attempt(s) were blocked because the guardian has not opted in for ${channel.toUpperCase()}.`
+            : `Sent to ${sentCount} guardian(s). ${blockedCount} attempt(s) were blocked because the guardian has not opted in for ${chLabel}.`
           : targetedCount === 0
           ? hi
             ? 'चयनित छात्रों से कोई लिंक अभिभावक खाता नहीं मिला।'
             : 'No linked guardian accounts were found for the selected student(s).'
           : hi
-          ? `चयनित अभिभावकों को ${channel.toUpperCase()} द्वारा अनुपस्थिति सूचना सफलतापूर्वक भेज दी गई।`
-          : `Absence alerts were dispatched to ${sentCount} linked guardian(s) via ${channel.toUpperCase()}.`;
+          ? `चयनित अभिभावकों को ${chLabel} द्वारा अनुपस्थिति सूचना सफलतापूर्वक भेज दी गई।`
+          : `Absence alerts were dispatched to ${sentCount} linked guardian(s) via ${chLabel}.`;
 
       const details = [
-        { label: hi ? 'माध्यम' : 'Channel', value: (summary?.channel || channel).toUpperCase(), mono: true },
+        { label: hi ? 'माध्यम' : 'Channel', value: formatParentChannelLabel(summary?.channel || channel, hi), mono: false },
         { label: hi ? 'चयनित छात्र' : 'Students', value: String(summary?.students_targeted ?? selectedIds.length), mono: true },
         { label: hi ? 'लक्षित अभिभावक' : 'Recipients', value: String(targetedCount), mono: true },
-        { label: hi ? 'भेजी गई' : 'Sent', value: String(sentCount), mono: true },
+        { label: 'In-App', value: String(summary?.in_app_sent ?? 0), mono: true },
+        { label: 'WhatsApp', value: String(summary?.whatsapp_sent ?? 0), mono: true },
         { label: hi ? 'अवरुद्ध (सहमति नहीं)' : 'Blocked (No Opt-In)', value: String(blockedCount), mono: true },
         ...(failedCount > 0 ? [{ label: hi ? 'विफल' : 'Failed', value: String(failedCount), mono: true }] : []),
       ];
@@ -832,8 +842,8 @@ export function ParentNotificationsView({
           <div className="grid grid-cols-3 gap-1.5">
             {([
               { id: 'in_app', label: 'In-App', Icon: Bell },
-              { id: 'sms', label: 'SMS', Icon: MessageSquare },
-              { id: 'whatsapp', label: 'WhatsApp', Icon: Send },
+              { id: 'whatsapp', label: 'WhatsApp', Icon: MessageSquare },
+              { id: 'both', label: hi ? 'दोनों' : 'Both', Icon: Send },
             ] as const).map(({ id, label, Icon }) => (
               <button
                 key={id}
@@ -891,7 +901,6 @@ export function ParentNotificationsView({
                 options={[
                   { value: '', label: hi ? 'सभी माध्यम' : 'All Channels' },
                   { value: 'in_app', label: 'In-App' },
-                  { value: 'sms', label: 'SMS' },
                   { value: 'whatsapp', label: 'WhatsApp' },
                 ]}
               />

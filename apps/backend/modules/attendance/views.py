@@ -122,7 +122,7 @@ class AttendanceSubmitSerializer(serializers.Serializer):
         max_length=255, required=False, allow_blank=True, default="Register submitted"
     )
     notify_channels = serializers.ListField(
-        child=serializers.ChoiceField(choices=["in_app", "whatsapp", "sms", "email", "push"]),
+        child=serializers.ChoiceField(choices=["in_app", "whatsapp"]),
         required=False,
         allow_null=True,
     )
@@ -137,7 +137,7 @@ class AttendanceSubmitSerializer(serializers.Serializer):
 class AttendanceNotifyParentsSerializer(serializers.Serializer):
     attendance_date = serializers.DateField(required=False, allow_null=True)
     class_section_label = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
-    channel = serializers.ChoiceField(choices=["in_app", "whatsapp", "sms"])
+    channel = serializers.ChoiceField(choices=["in_app", "whatsapp", "both"])
     student_ids = serializers.ListField(
         child=serializers.UUIDField(),
         required=False,

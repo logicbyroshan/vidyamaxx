@@ -130,6 +130,7 @@ export const API_ENDPOINTS = {
     LESSON_PLANS: `${V1}/teaching/lesson-plans/`,
     LESSON_PLAN_DETAIL: (id: string) => `${V1}/teaching/lesson-plans/${id}/`,
     DIARY: `${V1}/teaching/diary/`,
+    DIARY_DETAIL: (id: string) => `${V1}/teaching/diary/${id}/`,
     RESOURCES: `${V1}/teaching/resources/`,
     RESOURCE_DETAIL: (id: string) => `${V1}/teaching/resources/${id}/`,
     ONLINE_CLASSES: `${V1}/teaching/online-classes/`,

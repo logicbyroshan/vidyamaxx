@@ -1,4 +1,4 @@
-﻿"""
+"""
 VidyaFloww Teaching Workspace, Lesson Plans, Learning Resources & Online Classes Models
 """
 
@@ -24,7 +24,7 @@ class DiscussionEntry(TenantScopedModel):
         ordering = ["-created_at"]
 
 
-class LessonPlan(TenantScopedModel):
+class LessonPlan(SoftDeleteMixin, TenantScopedModel):
     """Structured lesson plan & syllabus unit tracker (backs /teaching)."""
 
     class Status(models.TextChoices):
@@ -47,13 +47,14 @@ class LessonPlan(TenantScopedModel):
     status = models.CharField(max_length=25, choices=Status.choices, default=Status.IN_PROGRESS)
     hod_remarks = models.CharField(max_length=255, blank=True, default="")
     custom_fields_json = models.JSONField(default=dict, blank=True)
+    objects = ActiveTenantManager()
 
     class Meta:
         db_table = "teaching_lesson_plan"
         ordering = ["-scheduled_date", "-created_at"]
 
 
-class TeachingDiaryEntry(TenantScopedModel):
+class TeachingDiaryEntry(SoftDeleteMixin, TenantScopedModel):
     """Daily classroom teaching log."""
 
     entry_date = models.DateField(default=timezone.localdate, db_index=True)
@@ -64,6 +65,7 @@ class TeachingDiaryEntry(TenantScopedModel):
     topic_covered = models.CharField(max_length=250)
     homework_assigned = models.CharField(max_length=250, blank=True, default="")
     notes = models.TextField(blank=True, default="")
+    objects = ActiveTenantManager()
 
     class Meta:
         db_table = "teaching_diary_entry"
@@ -90,7 +92,7 @@ class LearningResource(SoftDeleteMixin, TenantScopedModel):
         ordering = ["-created_at"]
 
 
-class OnlineClassSession(TenantScopedModel):
+class OnlineClassSession(SoftDeleteMixin, TenantScopedModel):
     """Live virtual classroom session & E-Class bridge (Work Division #10 Online Classes)."""
 
     session_code = models.CharField(max_length=50)
@@ -102,6 +104,7 @@ class OnlineClassSession(TenantScopedModel):
     duration_minutes = models.PositiveSmallIntegerField(default=45)
     meeting_url = models.URLField(blank=True, default="https://eclass.vidyafloww.edu.in/live")
     status = models.CharField(max_length=25, default="Scheduled")
+    objects = ActiveTenantManager()
 
     class Meta:
         db_table = "lms_online_class_session"

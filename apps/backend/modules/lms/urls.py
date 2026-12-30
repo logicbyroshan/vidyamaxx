@@ -14,6 +14,7 @@ from .views import (
     LessonPlanListCreateView,
     OnlineClassSessionDetailView,
     OnlineClassSessionListCreateView,
+    TeachingDiaryDetailView,
     TeachingDiaryListCreateView,
 )
 
@@ -28,6 +29,7 @@ urlpatterns = [
     path("class-work/export/", DailyClassWorkExportView.as_view(), name="teaching-daily-classwork-export"),
     path("class-work/<uuid:pk>/", DailyClassWorkDetailView.as_view(), name="teaching-daily-classwork-detail"),
     path("diary/", TeachingDiaryListCreateView.as_view(), name="teaching-diary"),
+    path("diary/<uuid:pk>/", TeachingDiaryDetailView.as_view(), name="teaching-diary-detail"),
     path("resources/", LearningResourceListCreateView.as_view(), name="lms-resources"),
     path("resources/<uuid:pk>/", LearningResourceDetailView.as_view(), name="lms-resource-detail"),
     path("online-classes/", OnlineClassSessionListCreateView.as_view(), name="lms-online-classes"),

@@ -23,6 +23,7 @@ import {
 import {
   BookOpenCheck,
   Clock,
+  Pencil,
   Plus,
   Trash2,
   Calendar,
@@ -173,12 +174,16 @@ function TeachingPage() {
   const [classFilter, setClassFilter] = React.useState<string>('ALL');
   const [activePlanId, setActivePlanId] = React.useState<string | null>(null);
   const [isNewPlanOpen, setIsNewPlanOpen] = React.useState(false);
+  const [editingPlan, setEditingPlan] = React.useState<LessonPlanItem | null>(null);
   const [isNewDiaryOpen, setIsNewDiaryOpen] = React.useState(false);
+  const [editingDiary, setEditingDiary] = React.useState<DiaryEntryItem | null>(null);
   const [isNewLiveOpen, setIsNewLiveOpen] = React.useState(false);
   const [deleteTarget, setDeleteTarget] = React.useState<LessonPlanItem | null>(null);
+  const [deleteDiaryTarget, setDeleteDiaryTarget] = React.useState<DiaryEntryItem | null>(null);
   const [deleteLiveTarget, setDeleteLiveTarget] = React.useState<LiveClassSessionItem | null>(null);
   const [activeMeetingSession, setActiveMeetingSession] = React.useState<LiveClassSessionItem | null>(null);
   const [isDeleting, setIsDeleting] = React.useState(false);
+  const [isDeletingDiary, setIsDeletingDiary] = React.useState(false);
   const [isDeletingLive, setIsDeletingLive] = React.useState(false);
 
   // New Lesson Plan Form State
@@ -373,6 +378,7 @@ function TeachingPage() {
     filteredPlans.find((p) => p.id === activePlanId) ?? filteredPlans[0] ?? null;
 
   const openNewPlan = () => {
+    setEditingPlan(null);
     setNewClass(classFilter !== 'ALL' ? classFilter : classOptions[0]?.value || 'Class 10-A');
     setNewSubject(subjectOptions[0]?.value || 'Mathematics');
     setNewTitle('');
@@ -382,13 +388,36 @@ function TeachingPage() {
     setIsNewPlanOpen(true);
   };
 
+  const openEditPlan = (plan: LessonPlanItem) => {
+    setEditingPlan(plan);
+    setNewClass(plan.classLabel);
+    setNewSubject(plan.subject);
+    setNewTitle(plan.title);
+    setNewObjective(plan.objectives.join('\n'));
+    setNewDate(plan.scheduledDate || new Date().toISOString().slice(0, 10));
+    setNewDuration(String(plan.durationMinutes || 45));
+    setIsNewPlanOpen(true);
+  };
+
   const openNewDiary = () => {
+    setEditingDiary(null);
     setDiaryDate(new Date().toISOString().slice(0, 10));
     setDiaryClass(classFilter !== 'ALL' ? classFilter : classOptions[0]?.value || 'Class 10-A');
     setDiarySubject(subjectOptions[0]?.value || 'Mathematics');
     setDiaryTopic('');
     setDiaryHomework('');
     setDiaryNotes('');
+    setIsNewDiaryOpen(true);
+  };
+
+  const openEditDiary = (entry: DiaryEntryItem) => {
+    setEditingDiary(entry);
+    setDiaryDate(entry.entryDate || new Date().toISOString().slice(0, 10));
+    setDiaryClass(entry.classLabel);
+    setDiarySubject(entry.subject);
+    setDiaryTopic(entry.topicCovered);
+    setDiaryHomework(entry.homeworkAssigned);
+    setDiaryNotes(entry.notes);
     setIsNewDiaryOpen(true);
   };
 
@@ -530,10 +559,8 @@ function TeachingPage() {
     if (!newTitle.trim() || isSavingPlan) return;
     setIsSavingPlan(true);
 
-    const code = `LP-${Date.now().toString().slice(-4)}`;
     try {
-      await apiClient.post(API_ENDPOINTS.TEACHING.LESSON_PLANS, {
-        plan_code: code,
+      const payload = {
         class_section_label: normalizeClassLabel(newClass) || newClass,
         subject_name: newSubject,
         teacher_name: currentUser?.full_name || 'Faculty',
@@ -542,15 +569,26 @@ function TeachingPage() {
         scheduled_date: newDate || undefined,
         duration_minutes: Math.max(10, parseInt(newDuration, 10) || 45),
         learning_objectives: newObjective.trim(),
-        status: 'Upcoming',
-      });
+      };
+      if (editingPlan) {
+        await apiClient.patch(API_ENDPOINTS.TEACHING.LESSON_PLAN_DETAIL(editingPlan.id), payload);
+      } else {
+        await apiClient.post(API_ENDPOINTS.TEACHING.LESSON_PLANS, {
+          plan_code: `LP-${Date.now().toString().slice(-4)}`,
+          ...payload,
+          status: 'Upcoming',
+        });
+      }
       await loadPlans();
       const savedTitle = newTitle.trim();
       setIsNewPlanOpen(false);
+      setEditingPlan(null);
       setActiveTab('planner');
       addNotification({
-        title: isHindi ? 'लेसन प्लान सेव हुआ' : 'Lesson Plan Saved',
-        description: isHindi ? `"${savedTitle}" सेव हो गया।` : `"${savedTitle}" added to your lesson plans.`,
+        title: editingPlan
+          ? (isHindi ? 'लेसन प्लान अपडेट हुआ' : 'Lesson Plan Updated')
+          : (isHindi ? 'लेसन प्लान सेव हुआ' : 'Lesson Plan Saved'),
+        description: isHindi ? `"${savedTitle}" सेव हो गया।` : `"${savedTitle}" saved.`,
         type: 'success',
       });
     } catch (err) {
@@ -569,7 +607,7 @@ function TeachingPage() {
     if (!diaryTopic.trim() || isSavingDiary) return;
     setIsSavingDiary(true);
     try {
-      await apiClient.post(API_ENDPOINTS.TEACHING.DIARY, {
+      const payload = {
         entry_date: diaryDate,
         class_section_label: normalizeClassLabel(diaryClass) || diaryClass,
         subject_name: diarySubject,
@@ -577,13 +615,21 @@ function TeachingPage() {
         topic_covered: diaryTopic.trim(),
         homework_assigned: diaryHomework.trim(),
         notes: diaryNotes.trim(),
-      });
+      };
+      if (editingDiary) {
+        await apiClient.patch(API_ENDPOINTS.TEACHING.DIARY_DETAIL(editingDiary.id), payload);
+      } else {
+        await apiClient.post(API_ENDPOINTS.TEACHING.DIARY, payload);
+      }
       await loadDiary();
       setIsNewDiaryOpen(false);
+      setEditingDiary(null);
       setActiveTab('diary');
       addNotification({
-        title: isHindi ? 'टीचिंग डायरी सेव हुई' : 'Diary Entry Saved',
-        description: isHindi ? 'आज का लेसन लॉग सेव हो गया।' : 'Class teaching log recorded.',
+        title: editingDiary
+          ? (isHindi ? 'डायरी लॉग अपडेट हुआ' : 'Diary Entry Updated')
+          : (isHindi ? 'टीचिंग डायरी सेव हुई' : 'Diary Entry Saved'),
+        description: isHindi ? 'लेसन लॉग सहेजा गया।' : 'Class teaching log recorded.',
         type: 'success',
       });
     } catch (err) {
@@ -594,6 +640,29 @@ function TeachingPage() {
       });
     } finally {
       setIsSavingDiary(false);
+    }
+  };
+
+  const handleConfirmDeleteDiary = async () => {
+    if (!deleteDiaryTarget || isDeletingDiary) return;
+    setIsDeletingDiary(true);
+    try {
+      await apiClient.delete(API_ENDPOINTS.TEACHING.DIARY_DETAIL(deleteDiaryTarget.id));
+      addNotification({
+        title: isHindi ? 'डायरी लॉग हटाया गया' : 'Diary Entry Removed',
+        description: deleteDiaryTarget.topicCovered,
+        type: 'success',
+      });
+      setDeleteDiaryTarget(null);
+      await loadDiary();
+    } catch (err) {
+      addNotification({
+        title: isHindi ? 'हटाने में विफल' : 'Delete Failed',
+        description: err instanceof Error ? err.message : 'Unable to delete diary entry.',
+        type: 'error',
+      });
+    } finally {
+      setIsDeletingDiary(false);
     }
   };
 
@@ -818,15 +887,26 @@ function TeachingPage() {
                           }))}
                         />
 
-                        <VFButton
-                          size="sm"
-                          variant="danger"
-                          className="rounded-[4px]"
-                          leftIcon={<Trash2 className="h-3.5 w-3.5" />}
-                          onClick={() => setDeleteTarget(activePlan)}
-                        >
-                          {isHindi ? 'हटाएं' : 'Remove'}
-                        </VFButton>
+                        <div className="flex items-center gap-2">
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            className="rounded-[4px]"
+                            leftIcon={<Pencil className="h-3.5 w-3.5" />}
+                            onClick={() => openEditPlan(activePlan)}
+                          >
+                            {isHindi ? 'एडिट' : 'Edit'}
+                          </VFButton>
+                          <VFButton
+                            size="sm"
+                            variant="danger"
+                            className="rounded-[4px]"
+                            leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+                            onClick={() => setDeleteTarget(activePlan)}
+                          >
+                            {isHindi ? 'हटाएं' : 'Remove'}
+                          </VFButton>
+                        </div>
                       </div>
                     </div>
                   </VFCard>
@@ -891,6 +971,27 @@ function TeachingPage() {
                   {entry.notes && (
                     <p className="text-xs text-muted-foreground leading-relaxed">{entry.notes}</p>
                   )}
+
+                  <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-border/60">
+                    <VFButton
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2.5 text-xs rounded-[4px]"
+                      leftIcon={<Pencil className="h-3 w-3" />}
+                      onClick={() => openEditDiary(entry)}
+                    >
+                      {isHindi ? 'एडिट' : 'Edit'}
+                    </VFButton>
+                    <VFButton
+                      size="sm"
+                      variant="danger"
+                      className="h-7 px-2.5 text-xs rounded-[4px]"
+                      leftIcon={<Trash2 className="h-3 w-3" />}
+                      onClick={() => setDeleteDiaryTarget(entry)}
+                    >
+                      {isHindi ? 'हटाएं' : 'Remove'}
+                    </VFButton>
+                  </div>
                 </div>
               ))}
             </div>
@@ -1126,10 +1227,10 @@ function TeachingPage() {
       )}
 
       {activeTab === 'classwork' && (
-        <ClassWorkAndFieldsPanel mode="classwork" classOptions={classOptions} />
+        <ClassWorkAndFieldsPanel mode="classwork" classOptions={classOptions} subjectOptions={subjectOptions} />
       )}
       {activeTab === 'lp-fields' && (
-        <ClassWorkAndFieldsPanel mode="lp-fields" classOptions={classOptions} />
+        <ClassWorkAndFieldsPanel mode="lp-fields" classOptions={classOptions} subjectOptions={subjectOptions} />
       )}
       {activeTab === 'homework' && <HomeworkPage embedded />}
 
@@ -1257,11 +1358,18 @@ function TeachingPage() {
         </form>
       </VFDrawer>
 
-      {/* ── Create Lesson Plan Drawer ── */}
+      {/* ── Create / Edit Lesson Plan Drawer ── */}
       <VFDrawer
         isOpen={isNewPlanOpen}
-        onClose={() => setIsNewPlanOpen(false)}
-        title={isHindi ? 'न्यू लेसन प्लान बनाएं' : 'New Lesson Plan'}
+        onClose={() => {
+          setIsNewPlanOpen(false);
+          setEditingPlan(null);
+        }}
+        title={
+          editingPlan
+            ? (isHindi ? 'लेसन प्लान एडिट करें' : 'Edit Lesson Plan')
+            : (isHindi ? 'न्यू लेसन प्लान बनाएं' : 'New Lesson Plan')
+        }
         description={isHindi ? 'टॉपिक, तारीख और लर्निंग ऑब्जेक्टिव्स जोड़ें' : 'Add the topic, scheduled date, and learning objectives'}
         className="max-w-md"
         bodyClassName="p-2.5 sm:p-3"
@@ -1270,7 +1378,10 @@ function TeachingPage() {
             <VFButton
               variant="outline"
               size="sm"
-              onClick={() => setIsNewPlanOpen(false)}
+              onClick={() => {
+                setIsNewPlanOpen(false);
+                setEditingPlan(null);
+              }}
               className="rounded-[4px]"
             >
               {t('action.cancel')}
@@ -1284,7 +1395,9 @@ function TeachingPage() {
             >
               {isSavingPlan
                 ? (isHindi ? 'सेव हो रहा है...' : 'Saving...')
-                : (isHindi ? 'प्लान सेव करें' : 'Save Plan')}
+                : editingPlan
+                  ? (isHindi ? 'अपडेट करें' : 'Update Plan')
+                  : (isHindi ? 'प्लान सेव करें' : 'Save Plan')}
             </VFButton>
           </div>
         }
@@ -1347,11 +1460,18 @@ function TeachingPage() {
         </form>
       </VFDrawer>
 
-      {/* ── Log Teaching Diary Drawer ── */}
+      {/* ── Log / Edit Teaching Diary Drawer ── */}
       <VFDrawer
         isOpen={isNewDiaryOpen}
-        onClose={() => setIsNewDiaryOpen(false)}
-        title={isHindi ? 'टीचिंग डायरी लॉग जोड़ें' : 'Log Today’s Class'}
+        onClose={() => {
+          setIsNewDiaryOpen(false);
+          setEditingDiary(null);
+        }}
+        title={
+          editingDiary
+            ? (isHindi ? 'टीचिंग डायरी एडिट करें' : 'Edit Diary Entry')
+            : (isHindi ? 'टीचिंग डायरी लॉग जोड़ें' : 'Log Today’s Class')
+        }
         description={isHindi ? 'कक्षा में जो पढ़ाया और होमवर्क दिया उसका रिकॉर्ड रखें' : 'Record the topic covered, homework assigned, and follow-up notes'}
         className="max-w-md"
         bodyClassName="p-2.5 sm:p-3"
@@ -1360,7 +1480,10 @@ function TeachingPage() {
             <VFButton
               variant="outline"
               size="sm"
-              onClick={() => setIsNewDiaryOpen(false)}
+              onClick={() => {
+                setIsNewDiaryOpen(false);
+                setEditingDiary(null);
+              }}
               className="rounded-[4px]"
             >
               {t('action.cancel')}
@@ -1374,7 +1497,9 @@ function TeachingPage() {
             >
               {isSavingDiary
                 ? (isHindi ? 'सेव हो रहा है...' : 'Saving...')
-                : (isHindi ? 'लॉग सेव करें' : 'Save Log')}
+                : editingDiary
+                  ? (isHindi ? 'अपडेट करें' : 'Update Log')
+                  : (isHindi ? 'लॉग सेव करें' : 'Save Log')}
             </VFButton>
           </div>
         }
@@ -1440,6 +1565,22 @@ function TeachingPage() {
         confirmLabel={isHindi ? 'हटाएं' : 'Remove'}
         variant="danger"
         isLoading={isDeleting}
+      />
+
+      {/* ── Delete Diary Confirm Modal ── */}
+      <VFConfirmDialog
+        isOpen={Boolean(deleteDiaryTarget)}
+        onClose={() => setDeleteDiaryTarget(null)}
+        onConfirm={handleConfirmDeleteDiary}
+        title={isHindi ? 'डायरी लॉग हटाएं?' : 'Remove Diary Entry?'}
+        description={
+          deleteDiaryTarget
+            ? `"${deleteDiaryTarget.topicCovered}" will be removed from your class diary.`
+            : ''
+        }
+        confirmLabel={isHindi ? 'हटाएं' : 'Remove'}
+        variant="danger"
+        isLoading={isDeletingDiary}
       />
 
       {/* ── Delete Live Class Confirm Modal ── */}

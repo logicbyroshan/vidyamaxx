@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_ATTENDANCE_NOTIFY_CHANNELS = ("in_app", "whatsapp")
 DEFAULT_ATTENDANCE_NOTIFY_STATUSES = ("absent",)
-ALLOWED_ATTENDANCE_NOTIFY_CHANNELS = ("in_app", "whatsapp", "sms", "email", "push")
+ALLOWED_ATTENDANCE_NOTIFY_CHANNELS = ("in_app", "whatsapp")
 
 _STATUS_BILINGUAL_LABELS = {
     StudentAttendanceRecord.Status.PRESENT: ("Present", "Present / उपस्थित"),
@@ -459,10 +459,15 @@ def notify_parents_for_attendance(
 ) -> dict:
     """
     Sends consent-gated attendance alerts for an explicit list of students over `channel`
-    (`in_app`, `whatsapp`, or `sms`).
+    (`in_app`, `whatsapp`, or `both` for In-App + WhatsApp combined).
     """
     target_date = attendance_date or timezone.localdate()
     norm_channel = str(channel or "").strip().lower()
+    channels_to_send = (
+        ("in_app", "whatsapp")
+        if norm_channel == "both"
+        else ((norm_channel,) if norm_channel in ALLOWED_ATTENDANCE_NOTIFY_CHANNELS else ())
+    )
     in_app_sent = 0
     whatsapp_sent = 0
     sms_sent = 0
@@ -488,29 +493,28 @@ def notify_parents_for_attendance(
             + f" dated {target_date.isoformat()}. कृपया आवश्यकता होने पर विद्यालय से संपर्क करें।"
         )
 
-        attempts = dispatch_student_alert_to_guardians(
-            school=school,
-            branch=branch,
-            student_id=student.id,
-            channel=norm_channel,
-            category=NotificationDeliveryAttempt.Category.ATTENDANCE_ALERT,
-            subject=subject[:200],
-            message_body=body[:2000],
-            actor_user_id=actor_membership.user_id,
-        )
-        for attempt in attempts:
-            if attempt.status == NotificationDeliveryAttempt.Status.DELIVERED:
-                delivered += 1
-                if norm_channel == NotificationDeliveryAttempt.Channel.IN_APP:
-                    in_app_sent += 1
-                elif norm_channel == NotificationDeliveryAttempt.Channel.WHATSAPP:
-                    whatsapp_sent += 1
-                elif norm_channel == NotificationDeliveryAttempt.Channel.SMS:
-                    sms_sent += 1
-            elif attempt.status == NotificationDeliveryAttempt.Status.BLOCKED_NO_CONSENT:
-                blocked += 1
-            elif attempt.status == NotificationDeliveryAttempt.Status.FAILED:
-                failed += 1
+        for ch in channels_to_send:
+            attempts = dispatch_student_alert_to_guardians(
+                school=school,
+                branch=branch,
+                student_id=student.id,
+                channel=ch,
+                category=NotificationDeliveryAttempt.Category.ATTENDANCE_ALERT,
+                subject=subject[:200],
+                message_body=body[:2000],
+                actor_user_id=actor_membership.user_id,
+            )
+            for attempt in attempts:
+                if attempt.status == NotificationDeliveryAttempt.Status.DELIVERED:
+                    delivered += 1
+                    if ch == NotificationDeliveryAttempt.Channel.IN_APP:
+                        in_app_sent += 1
+                    elif ch == NotificationDeliveryAttempt.Channel.WHATSAPP:
+                        whatsapp_sent += 1
+                elif attempt.status == NotificationDeliveryAttempt.Status.BLOCKED_NO_CONSENT:
+                    blocked += 1
+                elif attempt.status == NotificationDeliveryAttempt.Status.FAILED:
+                    failed += 1
 
     summary = {
         "channel": norm_channel,
