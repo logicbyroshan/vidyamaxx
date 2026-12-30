@@ -313,7 +313,7 @@ class StaffExitView(APIView):
 
 def _assert_staff_read_access(request, membership, staff: StaffProfile) -> bool:
     roles = effective_roles(request)
-    if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}:
+    if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL, UserType.SCHOOL_EXECUTIVE}:
         return True
     if evaluate_staff_responsibility(
         membership, work_division=WorkDivision.STAFF_HR, action="view", effective_user_types=roles
@@ -588,7 +588,7 @@ class IsSchoolAdminOnly(BasePermission):
         membership = resolve_user_tenant_context(request, require_school=True)
         return bool(
             membership
-            and request_has_role(request, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE)
+            and request_has_role(request, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL, UserType.SCHOOL_EXECUTIVE)
         )
 
 

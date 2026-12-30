@@ -44,7 +44,7 @@ class IsSchoolSetupAdmin(BasePermission):
             return False
         return request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,
         )

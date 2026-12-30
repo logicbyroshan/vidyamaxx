@@ -129,11 +129,14 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
   const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
   const isTeacher =
     effectiveRoles.length > 0
-      ? effectiveRoles.includes(ROLES.TEACHER) && !effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
+      ? effectiveRoles.includes(ROLES.TEACHER) &&
+        !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+        !effectiveRoles.includes(ROLES.PRINCIPAL)
       : (activeMembership?.user_type || currentUser?.user_type) === ROLES.TEACHER;
   const isFamilyRole =
     effectiveRoles.length > 0
       ? !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+        !effectiveRoles.includes(ROLES.PRINCIPAL) &&
         !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
         !effectiveRoles.includes(ROLES.TEACHER) &&
         (effectiveRoles.includes(ROLES.STUDENT) || effectiveRoles.includes(ROLES.PARENT))

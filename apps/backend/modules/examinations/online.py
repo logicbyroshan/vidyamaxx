@@ -44,7 +44,7 @@ class Submission(serializers.Serializer):
 AUTHOR_ROLES = (
     UserType.PLATFORM_ADMIN,
     UserType.PLATFORM_EXECUTIVE,
-    UserType.SCHOOL_ADMIN,
+    UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
     UserType.SCHOOL_EXECUTIVE,
     UserType.TEACHER,
 )

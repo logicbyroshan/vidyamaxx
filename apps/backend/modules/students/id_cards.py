@@ -20,7 +20,7 @@ class SchoolAdminOrExecutive(BasePermission):
         membership = resolve_user_tenant_context(request, require_school=True)
         return bool(
             membership
-            and request_has_role(request, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE)
+            and request_has_role(request, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL, UserType.SCHOOL_EXECUTIVE)
         )
 
 

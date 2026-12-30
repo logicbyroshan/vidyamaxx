@@ -23,7 +23,7 @@ def attendance_students(request, action):
     students = Student.objects.for_school(request.school.id).for_branch(getattr(request.branch, "id", None))
     if request_has_role(
         request,
-        UserType.SCHOOL_ADMIN,
+        UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
         UserType.PLATFORM_ADMIN,
         UserType.PLATFORM_EXECUTIVE,
     ):

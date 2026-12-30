@@ -300,7 +300,7 @@ class AttendanceRosterView(APIView):
         )
         if not request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.SCHOOL_EXECUTIVE,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,
@@ -393,7 +393,7 @@ class AttendanceDossierView(APIView):
             UserType.TEACHER in effective_roles(request)
             and not request_has_role(
                 request,
-                UserType.SCHOOL_ADMIN,
+                UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
                 UserType.SCHOOL_EXECUTIVE,
                 UserType.PLATFORM_ADMIN,
                 UserType.PLATFORM_EXECUTIVE,
@@ -427,7 +427,7 @@ class AttendanceRecordListView(APIView):
             request,
             UserType.TEACHER,
             UserType.SCHOOL_EXECUTIVE,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,
         )
@@ -487,7 +487,7 @@ class AttendanceRecordListView(APIView):
                     )
         elif not request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,
         ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE):
@@ -508,7 +508,7 @@ class AttendanceRecordListView(APIView):
             request,
             UserType.TEACHER,
             UserType.SCHOOL_EXECUTIVE,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,
         ):
@@ -541,7 +541,7 @@ class AttendanceCorrectionListView(APIView):
         )
         if not request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,
         ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE):
@@ -641,7 +641,7 @@ class StaffAbsenceReportView(APIView):
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         is_broad_viewer = request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.SCHOOL_EXECUTIVE,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,
@@ -720,7 +720,7 @@ class StaffAbsenceReportView(APIView):
 def _enforce_attendance_write_scope(request, class_section_label: str, entries: list[dict]) -> None:
     scoped = not request_has_role(
         request,
-        UserType.SCHOOL_ADMIN,
+        UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
         UserType.PLATFORM_ADMIN,
         UserType.PLATFORM_EXECUTIVE,
     ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE)
@@ -753,7 +753,7 @@ class AttendanceBulkMarkView(APIView):
         membership = resolve_user_tenant_context(request, require_school=True)
         scoped = not request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,
         ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE)
@@ -824,7 +824,7 @@ class AttendanceNotifyParentsView(APIView):
         membership = resolve_user_tenant_context(request, require_school=True)
         scoped = not request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,
         ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE)
@@ -891,7 +891,7 @@ class LeaveApplicationListCreateView(APIView):
         qs = LeaveApplication.objects.for_school(request.school.id).for_branch(getattr(request.branch, "id", None))
         if not request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,
         ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE):
@@ -908,7 +908,7 @@ class LeaveApplicationListCreateView(APIView):
         serializer.is_valid(raise_exception=True)
         if not request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,
         ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE):
@@ -942,7 +942,7 @@ class LeaveApplicationDecideView(APIView):
         leaves = LeaveApplication.objects.for_school(request.school.id).for_branch(getattr(request.branch, "id", None))
         if not request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,
         ) and request_has_role(request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE):

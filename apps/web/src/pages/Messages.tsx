@@ -28,7 +28,7 @@ type Thread = { id: string; subject: string; family_name: string; updated_at: st
 type Message = { id: string; from_family: boolean; body: string; created_at: string };
 
 const BASE_PATH = '/api/v1/messages/';
-const INBOX_ALLOWED_ROLES = new Set<string>([ROLES.PARENT, ROLES.STUDENT, ROLES.SCHOOL_ADMIN]);
+const INBOX_ALLOWED_ROLES = new Set<string>([ROLES.PARENT, ROLES.STUDENT, ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL]);
 
 export default function Messages({ embedded = false }: { embedded?: boolean } = {}) {
   const member = useGlobalStore((s) => s.activeMembership);
@@ -65,7 +65,11 @@ function MessagesWorkspace({
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const canUseInbox =
     effectiveRoles.some((r) => INBOX_ALLOWED_ROLES.has(r)) || INBOX_ALLOWED_ROLES.has(userType);
-  const isAdmin = effectiveRoles.includes(ROLES.SCHOOL_ADMIN) || userType === ROLES.SCHOOL_ADMIN;
+  const isAdmin =
+    effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effectiveRoles.includes(ROLES.PRINCIPAL) ||
+    userType === ROLES.SCHOOL_ADMIN ||
+    userType === ROLES.PRINCIPAL;
   const [activeTab, setActiveTab] = useState<'inbox' | 'preferences'>(
     canUseInbox ? 'inbox' : 'preferences',
   );

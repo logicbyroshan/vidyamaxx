@@ -81,6 +81,7 @@ function SurveysManagementPage() {
   const isStaffOrAdmin = effectiveRoles.some(
     (r) =>
       r === ROLES.SCHOOL_ADMIN ||
+      r === ROLES.PRINCIPAL ||
       r === ROLES.SCHOOL_EXECUTIVE ||
       r === ROLES.PLATFORM_ADMIN ||
       r === ROLES.PLATFORM_EXECUTIVE ||

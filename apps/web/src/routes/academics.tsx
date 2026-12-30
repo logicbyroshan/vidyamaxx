@@ -149,6 +149,7 @@ export default function AcademicsPage() {
   const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
   const hasStaffOrAdminRole =
     effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effectiveRoles.includes(ROLES.PRINCIPAL) ||
     effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) ||
     effectiveRoles.includes(ROLES.PLATFORM_ADMIN) ||
     effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE) ||
@@ -169,6 +170,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
   const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
   const hasAdminOrExecRole =
     effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effectiveRoles.includes(ROLES.PRINCIPAL) ||
     effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) ||
     effectiveRoles.includes(ROLES.PLATFORM_ADMIN) ||
     effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE);

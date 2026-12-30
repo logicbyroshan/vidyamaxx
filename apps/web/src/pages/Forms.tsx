@@ -49,6 +49,7 @@ const blank = (): DraftQuestion => ({ label: '', required: true, type: 'text', c
 
 const ADMIN_ROLES: readonly string[] = [
   ROLES.SCHOOL_ADMIN,
+  ROLES.PRINCIPAL,
   ROLES.SCHOOL_EXECUTIVE,
   ROLES.PLATFORM_ADMIN,
   ROLES.PLATFORM_EXECUTIVE,

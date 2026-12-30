@@ -119,9 +119,11 @@ function ProfilePage() {
     effectiveRoles.length > 0
       ? effectiveRoles.includes(ROLES.TEACHER) ||
         effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+        effectiveRoles.includes(ROLES.PRINCIPAL) ||
         effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE)
       : userType === ROLES.TEACHER ||
         userType === ROLES.SCHOOL_ADMIN ||
+        userType === ROLES.PRINCIPAL ||
         userType === ROLES.SCHOOL_EXECUTIVE;
 
   React.useEffect(() => {

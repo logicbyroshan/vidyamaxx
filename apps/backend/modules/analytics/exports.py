@@ -44,7 +44,7 @@ def _scope_export_queryset(qs, request, domain: str, branch_id):
         return qs
     if request_has_role(
         request,
-        UserType.SCHOOL_ADMIN,
+        UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
         UserType.PLATFORM_ADMIN,
         UserType.PLATFORM_EXECUTIVE,
     ):
@@ -119,7 +119,7 @@ class SchoolReportExport(APIView):
     def get(self, request):
         if not request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.SCHOOL_EXECUTIVE,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,

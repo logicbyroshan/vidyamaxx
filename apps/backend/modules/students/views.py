@@ -73,7 +73,7 @@ def _scope_students_for_membership(qs, request, membership):
     """
     if request_has_role(
         request,
-        UserType.SCHOOL_ADMIN,
+        UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
         UserType.PLATFORM_ADMIN,
         UserType.PLATFORM_EXECUTIVE,
     ):
@@ -606,7 +606,7 @@ def _resolve_student_for_actor(request, pk, membership, *, require_write: bool =
     base_qs = Student.objects.for_school(request.school.id).for_branch(branch_id)
     roles = effective_roles(request)
 
-    if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}:
+    if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL, UserType.SCHOOL_EXECUTIVE}:
         return get_object_or_404(_scope_students_for_membership(base_qs, request, membership), id=pk)
 
     if UserType.TEACHER in roles:
@@ -726,7 +726,7 @@ class StudentDocumentListCreateView(APIView):
         )
         roles = effective_roles(request)
         is_admin_or_exec = bool(
-            roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}
+            roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL, UserType.SCHOOL_EXECUTIVE}
         )
         if not is_admin_or_exec:
             can_view_confidential = UserType.TEACHER in roles and (
@@ -820,7 +820,7 @@ def _teacher_has_student_action(membership, roles, action: str, student: Student
 
 def _guardian_access_profile(request, membership):
     roles = effective_roles(request)
-    if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN}:
+    if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL}:
         return {"role_kind": "admin", "can_create": True, "can_edit": True}
     if UserType.SCHOOL_EXECUTIVE in roles:
         return {"role_kind": "executive", "can_create": True, "can_edit": True}

@@ -420,7 +420,7 @@ class ApplicantDocumentListCreateView(APIView):
 
         roles = effective_roles(request)
         is_admin_or_exec = bool(
-            roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}
+            roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL, UserType.SCHOOL_EXECUTIVE}
         )
         if not is_admin_or_exec:
             can_conf = evaluate_staff_responsibility(

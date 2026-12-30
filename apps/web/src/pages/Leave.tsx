@@ -165,6 +165,7 @@ export default function Leave() {
       scope={scope}
       principal={
         effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+        effectiveRoles.includes(ROLES.PRINCIPAL) ||
         effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE)
       }
       canApply={

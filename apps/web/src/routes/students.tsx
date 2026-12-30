@@ -104,8 +104,10 @@ function StudentsPage() {
   const activeRole = activeMembership?.user_type || currentUser?.user_type || ROLES.TEACHER;
   const hasAdminOrExec =
     effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effectiveRoles.includes(ROLES.PRINCIPAL) ||
     effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) ||
     activeRole === ROLES.SCHOOL_ADMIN ||
+    activeRole === ROLES.PRINCIPAL ||
     activeRole === ROLES.SCHOOL_EXECUTIVE;
   const isTeacher =
     !hasAdminOrExec &&
@@ -750,7 +752,9 @@ function StudentsPage() {
           isOpen={isDelegationOpen}
           onClose={() => setIsDelegationOpen(false)}
           defaultFilter={
-            effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) && !effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
+            effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
+            !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+            !effectiveRoles.includes(ROLES.PRINCIPAL)
               ? ROLES.TEACHER
               : 'all'
           }

@@ -162,7 +162,7 @@ class HomeworkAssignmentListCreateView(APIView):
                 qs = qs.filter(_class_section_q(labels)).exclude(status=HomeworkAssignment.Status.DRAFT)
 
         elif UserType.TEACHER in effective_roles(request) and not request_has_role(
-            request, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE
+            request, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL, UserType.SCHOOL_EXECUTIVE
         ):
             teacher_name = (getattr(request.user, "full_name", "") or "").strip()
             staff_q = Q(created_by_id=membership.user_id)

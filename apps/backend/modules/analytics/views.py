@@ -153,7 +153,7 @@ class DashboardCommandSummaryView(APIView):
         resolve_user_tenant_context(request, require_school=True)
         if UserType.TEACHER in effective_roles(request) and not request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.SCHOOL_EXECUTIVE,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,
@@ -837,7 +837,7 @@ class CrossPlatformAIAssistView(APIView):
         resolve_user_tenant_context(request, require_school=True)
         if UserType.TEACHER in effective_roles(request) and not request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.SCHOOL_EXECUTIVE,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,
@@ -1036,7 +1036,7 @@ class PortalOverviewView(APIView):
             students_qs = students_qs.filter(user=user)
         elif UserType.TEACHER in effective_roles(request) and not request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.SCHOOL_EXECUTIVE,
             UserType.PLATFORM_ADMIN,
             UserType.PLATFORM_EXECUTIVE,

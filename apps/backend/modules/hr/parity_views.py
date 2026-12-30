@@ -79,7 +79,7 @@ from .views import IsSchoolAdminOnly
 
 def _has_hr_role(request, membership, action: str = "view") -> bool:
     roles = effective_roles(request)
-    if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}:
+    if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL, UserType.SCHOOL_EXECUTIVE}:
         return True
     return evaluate_staff_responsibility(
         membership, work_division=WorkDivision.STAFF_HR, action=action, effective_user_types=roles

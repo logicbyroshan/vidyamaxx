@@ -16,7 +16,7 @@ def inbox(request, *, with_related: bool = True):
     )
     if with_related:
         threads = threads.select_related("family__user")
-    if request_has_role(request, UserType.SCHOOL_ADMIN):
+    if request_has_role(request, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL):
         return threads
     return threads.filter(family=membership)
 

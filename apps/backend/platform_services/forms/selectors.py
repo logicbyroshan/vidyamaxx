@@ -7,7 +7,7 @@ from .models import FamilyForm, Submission
 ADMIN_ROLES = (
     UserType.PLATFORM_ADMIN,
     UserType.PLATFORM_EXECUTIVE,
-    UserType.SCHOOL_ADMIN,
+    UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
     UserType.SCHOOL_EXECUTIVE,
 )
 

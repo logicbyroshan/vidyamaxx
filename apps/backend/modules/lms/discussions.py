@@ -16,7 +16,7 @@ class BoardAccess(IsAuthenticatedTenantMember):
     def has_permission(self, request, view):
         return super().has_permission(request, view) and request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.TEACHER,
             UserType.PARENT,
             UserType.STUDENT,
@@ -60,7 +60,7 @@ def scoped(request):
 
 def visible_threads(request):
     rows = scoped(request).select_related("author")
-    if not request_has_role(request, UserType.SCHOOL_ADMIN):
+    if not request_has_role(request, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL):
         rows = rows.filter(Q(state=Entry.State.PUBLISHED) | Q(author=request.membership))
     return rows.filter(thread=None).prefetch_related(
         Prefetch("comments", queryset=rows.order_by("created_at"))
@@ -74,7 +74,7 @@ def write_message(request, body, title="", thread=None):
         thread = get_object_or_404(
             scoped(request).select_for_update(), pk=thread, thread=None, state=Entry.State.PUBLISHED,
         )
-    elif not request_has_role(request, UserType.SCHOOL_ADMIN, UserType.TEACHER):
+    elif not request_has_role(request, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL, UserType.TEACHER):
         raise PermissionDenied()
     return Entry.objects.create(
         school=request.school, branch=request.branch, author=author, created_by_id=request.user.pk,
@@ -102,7 +102,7 @@ class Review(APIView):
 
     @transaction.atomic
     def patch(self, request, pk):
-        if not request_has_role(request, UserType.SCHOOL_ADMIN):
+        if not request_has_role(request, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL):
             raise PermissionDenied()
         data = Decision(data=request.data)
         data.is_valid(raise_exception=True)

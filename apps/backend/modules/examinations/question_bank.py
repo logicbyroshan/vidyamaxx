@@ -18,7 +18,7 @@ from .models import QuestionBankItem
 
 
 ALLOWED_BANK_ROLES = {
-    UserType.SCHOOL_ADMIN,
+    UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
     UserType.SCHOOL_EXECUTIVE,
     UserType.TEACHER,
     UserType.PLATFORM_ADMIN,

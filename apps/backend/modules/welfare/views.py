@@ -16,7 +16,7 @@ class LeaveRequests(APIView):
         if not request_has_role(
             request,
             UserType.TEACHER,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.SCHOOL_EXECUTIVE,
         ):
             raise PermissionDenied()
@@ -33,7 +33,7 @@ class LeaveRequests(APIView):
         )
 
     def post(self, request):
-        if request_has_role(request, UserType.SCHOOL_ADMIN) and not request_has_role(
+        if request_has_role(request, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL) and not request_has_role(
             request, UserType.TEACHER, UserType.SCHOOL_EXECUTIVE
         ):
             raise PermissionDenied()
@@ -52,7 +52,7 @@ class PrincipalDecision(APIView):
     def post(self, request, pk):
         if not request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.SCHOOL_EXECUTIVE,
         ):
             raise PermissionDenied()
@@ -69,7 +69,7 @@ class AffectedClassesView(APIView):
         if not request_has_role(
             request,
             UserType.TEACHER,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.SCHOOL_EXECUTIVE,
         ):
             raise PermissionDenied()
@@ -83,7 +83,7 @@ class AssignClassCoverView(APIView):
     def post(self, request, pk):
         if not request_has_role(
             request,
-            UserType.SCHOOL_ADMIN,
+            UserType.SCHOOL_ADMIN, UserType.PRINCIPAL,
             UserType.SCHOOL_EXECUTIVE,
         ):
             raise PermissionDenied()
