@@ -647,6 +647,19 @@ export function StudentBulkUpdateView({
       });
       return;
     }
+    if (!dryRun) {
+      const ok = await confirmAction({
+        title: t('Apply Bulk Update?', 'बल्क अपडेट लागू करें?'),
+        description: t(
+          `Update ${Object.keys(updates).length} field(s) across ${selectedIds.length} selected student(s).`,
+          `${selectedIds.length} चयनित छात्रों में ${Object.keys(updates).length} फ़ील्ड अपडेट किए जाएँगे।`
+        ),
+        confirmLabel: t('Apply Update', 'अपडेट लागू करें'),
+        cancelLabel: t('Cancel', 'रद्द करें'),
+        variant: 'warning',
+      });
+      if (!ok) return;
+    }
     setLoading(true);
     try {
       const res = await apiClient.post(BULK_UPDATE_URL, {
@@ -991,6 +1004,19 @@ export function StudentRollNumberView({ onUpdated }: { onUpdated?: () => void })
       });
       return;
     }
+    if (!dryRun) {
+      const ok = await confirmAction({
+        title: t('Assign Roll Numbers?', 'रोल नंबर सहेजें?'),
+        description: t(
+          `Apply generated roll numbers starting at ${Math.max(1, Number(startNum) || 1)} to this class${sectionId ? ' section' : ''}.`,
+          `चुनी हुई कक्षा में ${Math.max(1, Number(startNum) || 1)} से नए रोल नंबर सहेजे जाएँगे।`
+        ),
+        confirmLabel: t('Save Roll Numbers', 'रोल नंबर सहेजें'),
+        cancelLabel: t('Cancel', 'रद्द करें'),
+        variant: 'warning',
+      });
+      if (!ok) return;
+    }
     setLoading(true);
     try {
       const res = await apiClient.post(ROLL_GEN_URL, {
@@ -1285,6 +1311,19 @@ export function StudentGatePassView({ students }: { students: BasicStudentRow[] 
   };
 
   const handleTransition = async (gp: GatePassRow, action: 'exit' | 'return' | 'cancel') => {
+    const labelMap = {
+      exit: t('Mark Gate Exit?', 'गेट निकासी दर्ज करें?'),
+      return: t('Mark Student Returned?', 'वापसी दर्ज करें?'),
+      cancel: t('Cancel Gate Pass?', 'गेट पास रद्द करें?'),
+    };
+    const ok = await confirmAction({
+      title: labelMap[action],
+      description: `${gp.pass_number} · ${gp.student_name} (${gp.class_section_label})`,
+      confirmLabel: action === 'cancel' ? t('Cancel Pass', 'पास रद्द करें') : t('Confirm', 'पुष्टि करें'),
+      cancelLabel: t('Close', 'बंद करें'),
+      variant: action === 'cancel' ? 'danger' : 'warning',
+    });
+    if (!ok) return;
     try {
       await apiClient.post(`${GATE_PASS_URL}${gp.id}/`, { action });
       await queryClient.invalidateQueries({ queryKey: ['student-gate-passes'] });

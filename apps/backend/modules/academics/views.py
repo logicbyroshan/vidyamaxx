@@ -69,6 +69,15 @@ class AcademicSessionListCreateView(APIView):
         )
 
 
+def _teacher_name_map(school_id):
+    from modules.hr.models import StaffProfile
+
+    return {
+        str(row["id"]): row["full_name"]
+        for row in StaffProfile.objects.for_school(school_id).values("id", "full_name")
+    }
+
+
 class GradeClassListCreateView(APIView):
     work_division = WorkDivision.ACADEMICS
     serializer_class = GradeClassSerializer
@@ -80,7 +89,9 @@ class GradeClassListCreateView(APIView):
         resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         qs = _grade_class_qs(request.school.id, branch_id)
-        payload = GradeClassSerializer(qs, many=True).data
+        payload = GradeClassSerializer(
+            qs, many=True, context={"teacher_names": _teacher_name_map(request.school.id)}
+        ).data
         return Response({"success": True, "data": payload, "results": payload})
 
     def post(self, request):
@@ -176,11 +187,13 @@ class SectionListCreateView(APIView):
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
-        qs = Section.objects.for_school(request.school.id).for_branch(branch_id).select_related("grade_class")
+        section_qs = Section.objects.for_school(request.school.id).for_branch(branch_id).select_related("grade_class")
         grade_class_id = request.query_params.get("grade_class")
         if grade_class_id:
-            qs = qs.filter(grade_class_id=grade_class_id)
-        payload = SectionSerializer(qs, many=True).data
+            section_qs = section_qs.filter(grade_class_id=grade_class_id)
+        payload = SectionSerializer(
+            section_qs, many=True, context={"teacher_names": _teacher_name_map(request.school.id)}
+        ).data
         return Response({"success": True, "data": payload, "results": payload})
 
     def post(self, request):
