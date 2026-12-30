@@ -410,7 +410,7 @@ export function FamilyAttendanceCalendar({
           <div
             key={w}
             className={cn(
-              'py-2 px-2 text-center text-[11px] font-black uppercase tracking-wider border-r last:border-r-0 border-slate-200',
+              'py-2 px-2 text-center text-xs font-black uppercase tracking-wider border-r last:border-r-0 border-slate-200',
               idx === 6 ? 'text-rose-700 bg-rose-50/70' : 'text-slate-700',
             )}
           >
@@ -464,44 +464,44 @@ export function FamilyAttendanceCalendar({
               className={cn(
                 'rounded-[4px] border p-2 flex flex-col justify-between min-h-0 overflow-hidden transition-colors',
                 cellClass,
-                isToday && 'ring-2 ring-primary ring-offset-1',
+                isToday && 'bg-orange-50/50 border-orange-300',
               )}
             >
               <div className="flex items-start justify-between gap-1">
                 <span
                   className={cn(
-                    'text-sm font-mono font-black leading-none',
+                    'font-mono font-black leading-none',
                     isToday
-                      ? 'px-1.5 py-0.5 rounded-[3px] bg-primary text-white text-xs'
+                      ? 'px-2 py-1 rounded-[3px] bg-primary text-white text-sm'
                       : st
-                        ? st.dayText
+                        ? cn('text-base', st.dayText)
                         : holiday || isSunday
-                          ? 'text-rose-800'
-                          : 'text-slate-900',
+                          ? 'text-base text-rose-800'
+                          : 'text-base text-slate-900',
                   )}
                 >
                   {day}
                 </span>
                 {isToday && (
-                  <span className="text-[9.5px] font-black uppercase tracking-wider text-primary hidden sm:inline">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wide text-primary hidden sm:inline">
                     {tr('Today', 'आज')}
                   </span>
                 )}
               </div>
 
-              <div className="space-y-0.5 min-w-0">
+              <div className="space-y-1 min-w-0">
                 {log && st && (
-                  <span className={cn('inline-block px-1.5 py-0.5 rounded-[3px] text-[10px] font-bold leading-none', st.labelClass)}>
+                  <span className={cn('inline-block px-2 py-1 rounded-[3px] text-xs font-bold leading-none', st.labelClass)}>
                     {statusLabel(log.status)}
                   </span>
                 )}
                 {holiday && (
-                  <div className="text-[10.5px] font-bold leading-tight text-rose-900 line-clamp-2">
+                  <div className="text-xs font-bold leading-snug text-rose-900 line-clamp-2">
                     {holiday.title}
                   </div>
                 )}
                 {!log && !holiday && isSunday && (
-                  <span className="text-[10px] font-bold uppercase tracking-wide text-rose-600/90">
+                  <span className="text-xs font-bold text-rose-700">
                     {tr('Sunday', 'रविवार')}
                   </span>
                 )}

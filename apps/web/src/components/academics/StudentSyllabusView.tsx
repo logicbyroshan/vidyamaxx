@@ -7,15 +7,14 @@ import {
   VFDrawer,
   VFEmptyState,
   VFPageContainer,
-  VFStatCard,
   cn,
 } from '@vidyafloww/ui';
 import {
+  ArrowRight,
   BookOpen,
   CheckCircle2,
   Circle,
   Clock,
-  GraduationCap,
   Layers,
   UserCheck,
 } from 'lucide-react';
@@ -43,6 +42,15 @@ interface StudentSubjectSyllabus {
   chapters: SyllabusChapter[];
 }
 
+const SUBJECT_ACCENTS = [
+  { header: 'bg-blue-50 border-blue-200', icon: 'bg-blue-600 text-white', bar: 'bg-blue-600', pct: 'text-blue-700' },
+  { header: 'bg-emerald-50 border-emerald-200', icon: 'bg-emerald-600 text-white', bar: 'bg-emerald-600', pct: 'text-emerald-700' },
+  { header: 'bg-indigo-50 border-indigo-200', icon: 'bg-indigo-600 text-white', bar: 'bg-indigo-600', pct: 'text-indigo-700' },
+  { header: 'bg-amber-50 border-amber-200', icon: 'bg-amber-600 text-white', bar: 'bg-amber-600', pct: 'text-amber-700' },
+  { header: 'bg-rose-50 border-rose-200', icon: 'bg-rose-600 text-white', bar: 'bg-rose-600', pct: 'text-rose-700' },
+  { header: 'bg-teal-50 border-teal-200', icon: 'bg-teal-600 text-white', bar: 'bg-teal-600', pct: 'text-teal-700' },
+];
+
 export function StudentSyllabusView({ scope }: { scope: string }) {
   const { lang } = useTranslation();
   const isHindi = lang === 'hi';
@@ -65,50 +73,14 @@ export function StudentSyllabusView({ scope }: { scope: string }) {
   });
 
   const subjects = query.data ?? [];
-  const totalChapters = subjects.reduce((sum, s) => sum + s.total_chapters, 0);
-  const completedChapters = subjects.reduce((sum, s) => sum + s.completed_chapters, 0);
-  const overallPct = totalChapters > 0 ? Math.round((completedChapters / totalChapters) * 100) : 0;
-  const totalPeriods = subjects.reduce((sum, s) => sum + (Number(s.weekly_periods) || 0), 0);
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2 pb-2">
-        {/* Compact Summary Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-          <VFStatCard
-            title={tr('Subjects', 'विषय')}
-            value={subjects.length}
-            icon={<BookOpen className="h-4 w-4" />}
-            accentColor="blue"
-            isLoading={query.isPending}
-          />
-          <VFStatCard
-            title={tr('Completed Chapters', 'पूर्ण अध्याय')}
-            value={`${completedChapters} / ${totalChapters}`}
-            icon={<CheckCircle2 className="h-4 w-4" />}
-            accentColor="emerald"
-            isLoading={query.isPending}
-          />
-          <VFStatCard
-            title={tr('Syllabus Covered', 'कुल पाठ्यक्रम')}
-            value={`${overallPct}%`}
-            icon={<GraduationCap className="h-4 w-4" />}
-            accentColor="primary"
-            isLoading={query.isPending}
-          />
-          <VFStatCard
-            title={tr('Weekly Periods', 'साप्ताहिक पीरियड')}
-            value={totalPeriods}
-            icon={<Clock className="h-4 w-4" />}
-            accentColor="indigo"
-            isLoading={query.isPending}
-          />
-        </div>
-
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
         {query.isPending ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
             {[0, 1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="h-36 rounded-[4px] border border-border bg-white animate-pulse" />
+              <div key={i} className="h-52 rounded-[4px] border border-border bg-white animate-pulse" />
             ))}
           </div>
         ) : query.isError ? (
@@ -133,62 +105,95 @@ export function StudentSyllabusView({ scope }: { scope: string }) {
             />
           </VFCard>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {subjects.map((sub) => {
-              const barColor =
-                sub.progress_pct >= 75
-                  ? 'bg-emerald-600'
-                  : sub.progress_pct >= 40
-                    ? 'bg-amber-500'
-                    : 'bg-primary';
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+            {subjects.map((sub, idx) => {
+              const accent = SUBJECT_ACCENTS[idx % SUBJECT_ACCENTS.length];
+              const remaining = Math.max(0, sub.total_chapters - sub.completed_chapters);
               return (
                 <VFCard
                   key={sub.id}
                   onClick={() => setSelectedSubject(sub)}
-                  className="cursor-pointer hover:border-primary/50 transition-colors overflow-hidden"
-                  bodyClassName="p-3 flex flex-col gap-2.5"
+                  className="cursor-pointer hover:border-slate-400 transition-colors overflow-hidden"
+                  bodyClassName="p-0 flex flex-col h-full"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-black text-foreground truncate">{sub.name}</h3>
-                      <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-muted-foreground">
-                        <UserCheck className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                        <span className="truncate font-semibold">
-                          {sub.teacher_in_charge || tr('Teacher not assigned', 'शिक्षक नियुक्त नहीं')}
-                        </span>
+                  {/* Color-coded Subject Header Band */}
+                  <div className={cn('px-3 py-2.5 border-b flex items-center justify-between gap-2.5', accent.header)}>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className={cn('h-10 w-10 rounded-[4px] flex items-center justify-center shrink-0 shadow-xs', accent.icon)}>
+                        <BookOpen className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="text-base font-black text-slate-950 truncate leading-tight">
+                          {sub.name}
+                        </h3>
+                        <div className="text-[11px] font-bold text-slate-600 uppercase tracking-wide">
+                          {sub.type || tr('Core Subject', 'मुख्य विषय')}
+                        </div>
                       </div>
                     </div>
-                    <VFBadge variant="outline" className="font-mono text-[10px] shrink-0">
+                    <span className="font-mono text-[11px] font-bold bg-white border border-slate-300 text-slate-800 rounded-[3px] px-2 py-0.5 shrink-0">
                       {sub.code}
-                    </VFBadge>
+                    </span>
                   </div>
 
-                  {sub.book_title && (
-                    <div className="text-[11px] text-slate-600 flex items-center gap-1.5 truncate">
-                      <BookOpen className="h-3 w-3 text-slate-400 shrink-0" />
-                      <span className="truncate">{sub.book_title}</span>
-                    </div>
-                  )}
+                  {/* Details Body */}
+                  <div className="p-3 space-y-2.5 flex-1 flex flex-col justify-between bg-white">
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-xs text-slate-800">
+                        <UserCheck className="h-4 w-4 text-slate-500 shrink-0" />
+                        <span className="text-muted-foreground font-medium">{tr('Teacher', 'शिक्षक')}:</span>
+                        <span className="font-bold text-slate-950 truncate">
+                          {sub.teacher_in_charge || tr('Not assigned', 'नियुक्त नहीं')}
+                        </span>
+                      </div>
 
-                  <div className="space-y-1 pt-1 border-t border-slate-100">
-                    <div className="flex items-center justify-between text-[11px] font-bold">
-                      <span className="text-muted-foreground">
-                        {sub.completed_chapters} / {sub.total_chapters} {tr('chapters', 'अध्याय')}
-                      </span>
-                      <span className="font-mono text-foreground">{sub.progress_pct}%</span>
+                      {sub.book_title && (
+                        <div className="flex items-center gap-2 text-xs text-slate-700">
+                          <Layers className="h-4 w-4 text-slate-500 shrink-0" />
+                          <span className="truncate font-medium">{sub.book_title}</span>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-3 gap-2 pt-1">
+                        <div className="rounded-[4px] border border-border bg-slate-50 px-2 py-1.5 text-center">
+                          <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Chapters', 'अध्याय')}</div>
+                          <div className="text-sm font-black font-mono text-slate-950">{sub.total_chapters}</div>
+                        </div>
+                        <div className="rounded-[4px] border border-emerald-200 bg-emerald-50/60 px-2 py-1.5 text-center">
+                          <div className="text-[10px] font-bold uppercase text-emerald-700">{tr('Covered', 'पूर्ण')}</div>
+                          <div className="text-sm font-black font-mono text-emerald-800">{sub.completed_chapters}</div>
+                        </div>
+                        <div className="rounded-[4px] border border-amber-200 bg-amber-50/60 px-2 py-1.5 text-center">
+                          <div className="text-[10px] font-bold uppercase text-amber-700">{tr('Left', 'शेष')}</div>
+                          <div className="text-sm font-black font-mono text-amber-900">{remaining}</div>
+                        </div>
+                      </div>
                     </div>
-                    <div className="w-full h-2 rounded-[2px] bg-slate-100 overflow-hidden">
-                      <div
-                        className={cn('h-full transition-all', barColor)}
-                        style={{ width: `${Math.min(100, Math.max(0, sub.progress_pct))}%` }}
-                      />
+
+                    {/* Progress Section */}
+                    <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span className="text-slate-700">{tr('Syllabus Coverage', 'पाठ्यक्रम प्रगति')}</span>
+                        <span className={cn('font-mono text-sm font-black', accent.pct)}>{sub.progress_pct}%</span>
+                      </div>
+                      <div className="w-full h-2.5 rounded-[3px] bg-slate-200/80 overflow-hidden">
+                        <div
+                          className={cn('h-full transition-all', accent.bar)}
+                          style={{ width: `${Math.min(100, Math.max(0, sub.progress_pct))}%` }}
+                        />
+                      </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span>{sub.weekly_periods} {tr('periods / week', 'पीरियड / सप्ताह')}</span>
-                    <span className="font-bold text-primary">
-                      {tr('View chapters →', 'अध्याय देखें →')}
+                  {/* Card Footer */}
+                  <div className="px-3 py-2 bg-slate-50 border-t border-border flex items-center justify-between text-xs">
+                    <span className="inline-flex items-center gap-1.5 text-slate-600 font-semibold">
+                      <Clock className="h-3.5 w-3.5 text-slate-500" />
+                      {sub.weekly_periods} {tr('periods / week', 'पीरियड / सप्ताह')}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-bold text-primary">
+                      {tr('Open chapters', 'अध्याय देखें')}
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </span>
                   </div>
                 </VFCard>
