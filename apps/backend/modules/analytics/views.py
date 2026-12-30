@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 from django.db.models import Avg, Count, Q, Sum
 from django.db.models.functions import TruncMonth
+from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -20,7 +21,8 @@ from core.users.models import UserType
 from modules.academics.models import AcademicSession, GradeClass, Section
 from modules.analytics.models import SubsystemIntegrationStatus
 from modules.admissions.models import AdmissionApplication
-from modules.attendance.models import StudentAttendanceRecord
+from modules.accounting.models import ChartOfAccount, JournalEntry, JournalLine
+from modules.attendance.models import LeaveApplication, StudentAttendanceRecord
 from modules.communication.models import CircularBroadcast
 from modules.discipline.models import GrievanceTicket
 from modules.events.models import SchoolCalendarEvent
@@ -28,7 +30,7 @@ from modules.examinations.models import ExaminationCycle, StudentExamMark
 from modules.finance.models import FeeReceipt, StudentFeeInvoice
 from rest_framework.exceptions import PermissionDenied
 from modules.homework.models import HomeworkAssignment
-from modules.hr.models import StaffProfile
+from modules.hr.models import StaffAttendanceRegister, StaffProfile
 from modules.lms.models import LessonPlan
 from modules.students.models import Student
 from modules.timetable.models import TimetableEntry
@@ -109,8 +111,8 @@ class AIAssistRequestSerializer(serializers.Serializer):
     prompt = serializers.CharField()
 
 
-def _compute_daily_attendance_pct(school_id, branch_id=None):
-    """Compute real attendance percentage from latest recorded attendance date or student averages."""
+def _compute_daily_attendance_stats(school_id, branch_id=None):
+    """Compute real attendance counts and percentage from latest recorded attendance date."""
     latest_rec = (
         StudentAttendanceRecord.objects.for_school(school_id).for_branch(branch_id)
         .order_by("-attendance_date")
@@ -125,14 +127,20 @@ def _compute_daily_attendance_pct(school_id, branch_id=None):
             status__in=[
                 StudentAttendanceRecord.Status.PRESENT,
                 StudentAttendanceRecord.Status.LATE,
+                StudentAttendanceRecord.Status.HALF_DAY,
             ]
         ).count()
         if total > 0:
-            return round((present / total) * 100.0, 1), latest_rec.attendance_date
+            return round((present / total) * 100.0, 1), latest_rec.attendance_date, present, total
     avg_att = Student.objects.for_school(school_id).for_branch(branch_id).aggregate(avg=Avg("attendance_pct"))["avg"]
     if avg_att is not None:
-        return round(float(avg_att), 1), None
-    return 0.0, None
+        return round(float(avg_att), 1), None, 0, 0
+    return 0.0, None, 0, 0
+
+
+def _compute_daily_attendance_pct(school_id, branch_id=None):
+    pct, latest_dt, _, _ = _compute_daily_attendance_stats(school_id, branch_id)
+    return pct, latest_dt
 
 
 class DashboardCommandSummaryView(APIView):
@@ -156,6 +164,7 @@ class DashboardCommandSummaryView(APIView):
         students_qs = Student.objects.for_school(school.id).for_branch(branch_id)
         staff_qs = StaffProfile.objects.for_school(school.id).for_branch(branch_id)
         classes_count = GradeClass.objects.for_school(school.id).for_branch(branch_id).count()
+        sections_count = Section.objects.for_school(school.id).for_branch(branch_id).count()
 
         students_count = students_qs.count()
         active_students = students_qs.filter(status=Student.Status.ACTIVE).count()
@@ -166,7 +175,50 @@ class DashboardCommandSummaryView(APIView):
             stage__in=["pending", "review", "under_review", "interview", "interview_scheduled", "approved"]
         ).count()
 
-        att_pct, latest_att_date = _compute_daily_attendance_pct(school.id, branch_id)
+        att_pct, latest_att_date, student_present_count, student_total_count = _compute_daily_attendance_stats(school.id, branch_id)
+
+        # Staff daily attendance & leave summary
+        today = timezone.localdate()
+        latest_staff_att_date = (
+            StaffAttendanceRegister.objects.for_school(school.id)
+            .for_branch(branch_id)
+            .order_by("-attendance_date")
+            .values_list("attendance_date", flat=True)
+            .first()
+        )
+        staff_present_count = 0
+        staff_total_att_count = 0
+        staff_on_leave_today = 0
+        if latest_staff_att_date:
+            s_day_qs = StaffAttendanceRegister.objects.for_school(school.id).for_branch(branch_id).filter(
+                attendance_date=latest_staff_att_date
+            )
+            staff_total_att_count = s_day_qs.count()
+            staff_present_count = s_day_qs.filter(
+                status__in=[
+                    StaffAttendanceRegister.Status.PRESENT,
+                    StaffAttendanceRegister.Status.LATE,
+                    StaffAttendanceRegister.Status.HALF_DAY,
+                ]
+            ).count()
+            staff_on_leave_today = s_day_qs.filter(status=StaffAttendanceRegister.Status.LEAVE).count()
+
+        leave_qs = LeaveApplication.objects.for_school(school.id).for_branch(branch_id)
+        approved_staff_leaves_today = leave_qs.filter(
+            applicant_type=LeaveApplication.ApplicantType.STAFF,
+            status=LeaveApplication.Status.APPROVED,
+            from_date__lte=today,
+            to_date__gte=today,
+        ).count()
+        teachers_on_leave_count = max(staff_on_leave_today, approved_staff_leaves_today)
+        pending_staff_leaves_count = leave_qs.filter(
+            applicant_type=LeaveApplication.ApplicantType.STAFF,
+            status=LeaveApplication.Status.PENDING,
+        ).count()
+        pending_student_leaves_count = leave_qs.filter(
+            applicant_type=LeaveApplication.ApplicantType.STUDENT,
+            status=LeaveApplication.Status.PENDING,
+        ).count()
 
         # Fee realization summary
         fee_agg = StudentFeeInvoice.objects.for_school(school.id).for_branch(branch_id).aggregate(
@@ -179,6 +231,31 @@ class DashboardCommandSummaryView(APIView):
         total_due = fee_agg["total_due"] or Decimal("0.00")
         fee_pct = round(float(total_paid / total_net) * 100.0, 1) if total_net > 0 else None
         fee_status = None if fee_pct is None else ("On Track" if fee_pct >= 80 else "Attention Needed")
+
+        # Recent expenses from posted double-entry journal lines against EXPENSE accounts
+        exp_lines_qs = (
+            JournalLine.objects.for_school(school.id)
+            .for_branch(branch_id)
+            .filter(
+                entry__status=JournalEntry.Status.POSTED,
+                account__account_type=ChartOfAccount.AccountType.EXPENSE,
+                debit_inr__gt=Decimal("0.00"),
+            )
+            .select_related("entry", "account")
+            .order_by("-entry__entry_date", "-created_at")
+        )
+        total_expenses_inr = exp_lines_qs.aggregate(total=Sum("debit_inr"))["total"] or Decimal("0.00")
+        recent_expenses = [
+            {
+                "id": str(line.id),
+                "entry_number": line.entry.entry_number,
+                "entry_date": line.entry.entry_date.isoformat(),
+                "account_name": line.account.account_name,
+                "description": line.description or line.entry.description,
+                "amount_inr": str(line.debit_inr),
+            }
+            for line in exp_lines_qs[:6]
+        ]
 
         # Real attendance exceptions from StudentAttendanceRecord (Absent / Late / Half Day / Medical Leave)
         exc_qs = StudentAttendanceRecord.objects.for_school(school.id).for_branch(branch_id).filter(
@@ -214,26 +291,47 @@ class DashboardCommandSummaryView(APIView):
             "total_staff": staff_count,
             "active_staff": active_staff,
             "total_classes": classes_count,
+            "total_sections": sections_count,
             "open_grievances": open_grievances,
             "pending_admissions": pending_admissions,
             "daily_attendance_pct": f"{att_pct:.1f}%",
             "attendance_date": latest_att_date.isoformat() if latest_att_date else None,
+            "student_present_count": student_present_count,
+            "student_total_count": student_total_count,
+            "staff_present_count": staff_present_count,
+            "staff_total_count": staff_total_att_count,
+            "staff_attendance_date": latest_staff_att_date.isoformat() if latest_staff_att_date else None,
+            "teachers_on_leave_count": teachers_on_leave_count,
+            "pending_staff_leaves_count": pending_staff_leaves_count,
+            "pending_student_leaves_count": pending_student_leaves_count,
             "fee_collection_status": fee_status,
             "fee_collection_pct": fee_pct,
+            "fee_total_assessed_inr": str(total_net),
             "fee_total_paid_inr": str(total_paid),
             "fee_total_due_inr": str(total_due),
+            "total_expenses_inr": str(total_expenses_inr),
+            "recent_expenses": recent_expenses,
             "attendance_exceptions": exceptions,
             "work_divisions_count": len(WorkDivision.values),
         }
         payload = licensed_metrics(payload, school, {
             "total_students": ("students",), "active_students": ("students",),
             "total_staff": ("teachers",), "active_staff": ("teachers",),
-            "total_classes": ("academics",),
+            "total_classes": ("academics",), "total_sections": ("academics",),
             "open_grievances": ("complaints",), "pending_admissions": ("admissions",),
             "daily_attendance_pct": ("attendance",), "attendance_date": ("attendance",),
+            "student_present_count": ("attendance",), "student_total_count": ("attendance",),
+            "staff_present_count": ("teachers",), "staff_total_count": ("teachers",),
+            "staff_attendance_date": ("teachers",),
+            "teachers_on_leave_count": ("teachers",),
+            "pending_staff_leaves_count": ("teachers",),
+            "pending_student_leaves_count": ("attendance",),
             "attendance_exceptions": ("attendance",),
             "fee_collection_status": ("finance",), "fee_collection_pct": ("finance",),
+            "fee_total_assessed_inr": ("finance",),
             "fee_total_paid_inr": ("finance",), "fee_total_due_inr": ("finance",),
+            "total_expenses_inr": ("accounting",),
+            "recent_expenses": ("accounting",),
         })
         return Response({"success": True, "data": payload, **payload})
 
