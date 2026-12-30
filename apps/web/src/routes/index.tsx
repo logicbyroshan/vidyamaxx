@@ -452,7 +452,7 @@ function useTeacherClassroomWorkspace(
   const [loading, setLoading] = React.useState(enabled);
   const [timetable, setTimetable] = React.useState<TeacherTimetableRow[]>([]);
   const [tasks, setTasks] = React.useState<TeacherTaskRow[]>([]);
-  const [leaves, setLeaves] = React.useState<TeacherLeaveRow[]>([]);
+  const [leaves] = React.useState<TeacherLeaveRow[]>([]);
   const [summaryStats, setSummaryStats] = React.useState<{
     class_teacher_of: string[];
     class_total_students: number;
@@ -520,10 +520,9 @@ function useTeacherClassroomWorkspace(
       loadSummary(),
       showTimetable && load('timetable', API_ENDPOINTS.TIMETABLE.ENTRIES, setTimetable),
       showTasks && load('tasks', '/api/v1/operations/tasks/', setTasks),
-      showLeave && load('leave', '/api/v1/operations/leave/', setLeaves),
     ]).then(() => { if (!signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [enabled, activeSession, showTimetable, showTasks, showLeave]);
+  }, [enabled, activeSession, showTimetable, showTasks]);
 
   const handleToggleTask = async (task: TeacherTaskRow) => {
     setTogglingTaskId(task.id);
@@ -858,13 +857,18 @@ function useTeacherClassroomWorkspace(
     }
   }
 
-  // Keep top 4 cards: Total Students, Students on Leave, Pending Tasks, My Class & Periods (Chapters moved to card!)
-  const visibleCards = cards.slice(0, 4);
+  // Keep ONLY the 2 full-width stacked classroom cards (My Class Attendance + My Subjects & Syllabus)
+  // and put My Tasks cleanly in the right column (no Staff Leave card on Teacher Dashboard!)
+  const attendanceCard = cards.find((c) => (c as React.ReactElement)?.key === 'teacher-class-attendance');
+  const syllabusCard = cards.find((c) => (c as React.ReactElement)?.key === 'teacher-syllabus-progress');
+  const tasksCard = cards.find((c) => (c as React.ReactElement)?.key === 'daily-tasks');
+  const visibleCards = [attendanceCard, syllabusCard].filter(Boolean);
 
   return {
     loading,
     unavailable,
     cards: visibleCards,
+    tasksCard,
     metrics: [
       {
         id: 'total-students',
@@ -965,12 +969,7 @@ function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
       {/* ── MAIN CONTENT: WORKSPACE (70%) + NOTIFICATIONS (30%) ── */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 items-stretch overflow-hidden">
         {isTeacher ? (
-          <div
-            className={cn(
-              'w-full lg:w-[70%] flex-[2.4] min-w-0 min-h-0 grid gap-2.5 auto-rows-fr overflow-y-auto lg:overflow-hidden no-scrollbar',
-              'grid-cols-1 md:grid-cols-2 md:grid-rows-2',
-            )}
-          >
+          <div className="w-full lg:w-[70%] flex-[2.4] min-w-0 min-h-0 flex flex-col gap-2.5 overflow-y-auto no-scrollbar">
             {teacherWorkspace.cards}
           </div>
         ) : (
@@ -1014,7 +1013,16 @@ function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
           </div>
         )}
 
-        <NotificationsPanel isHindi={isHindi} onViewAll={() => setIsAllNotifsOpen(true)} className="lg:w-[30%] flex-[1]" />
+        {isTeacher ? (
+          <div className="w-full lg:w-[30%] flex-[1] min-w-0 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+            {teacherWorkspace.tasksCard && (
+              <div className="shrink-0 max-h-[45%] flex flex-col min-h-0">{teacherWorkspace.tasksCard}</div>
+            )}
+            <NotificationsPanel isHindi={isHindi} onViewAll={() => setIsAllNotifsOpen(true)} className="flex-1 min-h-0" />
+          </div>
+        ) : (
+          <NotificationsPanel isHindi={isHindi} onViewAll={() => setIsAllNotifsOpen(true)} className="lg:w-[30%] flex-[1]" />
+        )}
       </div>
 
       <AllNotificationsDialog

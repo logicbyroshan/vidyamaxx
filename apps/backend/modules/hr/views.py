@@ -989,3 +989,62 @@ class PayslipLineItemDeleteView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class MyStaffAttendanceView(APIView):
+    """Returns the logged-in staff/teacher member's own attendance register history & summary."""
+
+    permission_classes = [IsAuthenticatedTenantMember]
+
+    def get(self, request):
+        from django.db.models import Q
+        from .models import StaffAttendanceRegister
+
+        membership = resolve_user_tenant_context(request, require_school=True)
+        staff = (
+            StaffProfile.objects.for_school(request.school.id)
+            .filter(Q(user_id=membership.user_id) | Q(membership_id=membership.id))
+            .first()
+        )
+        if not staff:
+            return Response(
+                {
+                    "success": True,
+                    "staff_linked": False,
+                    "summary": {"total": 0, "present": 0, "late": 0, "half_day": 0, "leave": 0, "absent": 0},
+                    "records": [],
+                }
+            )
+
+        qs = StaffAttendanceRegister.objects.for_school(request.school.id).filter(staff=staff).order_by("-attendance_date")
+        rows = list(qs[:60])
+        counts = {"PRESENT": 0, "LATE": 0, "HALF_DAY": 0, "LEAVE": 0, "ABSENT": 0}
+        for r in qs:
+            if r.status in counts:
+                counts[r.status] += 1
+        total = sum(counts.values())
+        return Response(
+            {
+                "success": True,
+                "staff_linked": True,
+                "summary": {
+                    "total": total,
+                    "present": counts["PRESENT"],
+                    "late": counts["LATE"],
+                    "half_day": counts["HALF_DAY"],
+                    "leave": counts["LEAVE"],
+                    "absent": counts["ABSENT"],
+                },
+                "records": [
+                    {
+                        "id": str(r.id),
+                        "attendance_date": r.attendance_date.isoformat(),
+                        "status": r.status,
+                        "check_in_time": r.check_in_time,
+                        "check_out_time": r.check_out_time,
+                        "remarks": r.remarks,
+                    }
+                    for r in rows
+                ],
+            }
+        )
