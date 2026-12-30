@@ -83,22 +83,26 @@ def get_teacher_subject_scope(school, branch_id, membership, user) -> dict:
         ):
             register(cls_lbl, subj_name, subj_code)
 
-        csm_qs = (
-            ClassSubjectMapping.objects.for_school(school.id)
-            .filter(teacher=profile)
-            .select_related("grade_class", "section", "subject")
-        )
-        for row in csm_qs:
-            if row.grade_class is None or row.subject is None:
-                continue
-            cls_name = f"{row.grade_class.name}-{row.section.name}" if row.section_id and row.section else row.grade_class.name
-            register(cls_name, row.subject.name, getattr(row.subject, "code", "") or "")
+        if (profile.full_name or "").strip():
+            csm_qs = (
+                ClassSubjectMapping.objects.for_school(school.id)
+                .filter(teacher_in_charge__iexact=profile.full_name.strip())
+                .select_related("grade_class", "subject")
+            )
+            for row in csm_qs:
+                if row.grade_class is None or row.subject is None:
+                    continue
+                register(
+                    row.grade_class.name,
+                    row.subject.name,
+                    getattr(row.subject, "code", "") or "",
+                )
 
         from modules.academics.models import Section
 
         for sec in (
             Section.objects.for_school(school.id)
-            .filter(class_teacher=profile)
+            .filter(class_teacher_id=profile.id)
             .select_related("grade_class")
         ):
             if sec.grade_class_id and sec.grade_class:
