@@ -126,7 +126,7 @@ class LessonPlanListCreateView(APIView):
     serializer_class = LessonPlanSerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [IsInstitutionalStaffOrAdmin()]
 
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
@@ -161,7 +161,7 @@ class LessonPlanListCreateView(APIView):
 class LessonPlanDetailView(APIView):
     work_division = WorkDivision.TEACHING
     serializer_class = LessonPlanSerializer
-    permission_classes = [HasWorkDivisionAccess]
+    permission_classes = [IsInstitutionalStaffOrAdmin]
 
     def _get_plan(self, request, pk, membership):
         qs = LessonPlan.objects.filter(school=request.school)
@@ -196,7 +196,7 @@ class TeachingDiaryListCreateView(APIView):
     serializer_class = TeachingDiaryEntrySerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [IsInstitutionalStaffOrAdmin()]
 
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
@@ -228,7 +228,7 @@ class TeachingDiaryListCreateView(APIView):
 class TeachingDiaryDetailView(APIView):
     work_division = WorkDivision.TEACHING
     serializer_class = TeachingDiaryEntrySerializer
-    permission_classes = [HasWorkDivisionAccess]
+    permission_classes = [IsInstitutionalStaffOrAdmin]
 
     def _get_entry(self, request, pk, membership):
         qs = TeachingDiaryEntry.objects.for_school(request.school.id)

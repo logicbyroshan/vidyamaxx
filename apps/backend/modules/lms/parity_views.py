@@ -110,7 +110,7 @@ class DailyClassWorkListCreateView(APIView):
     work_division = WorkDivision.TEACHING
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [IsInstitutionalStaffOrAdmin()]
 
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
@@ -140,7 +140,7 @@ class DailyClassWorkListCreateView(APIView):
 
 class DailyClassWorkDetailView(APIView):
     work_division = WorkDivision.TEACHING
-    permission_classes = [HasWorkDivisionAccess]
+    permission_classes = [IsInstitutionalStaffOrAdmin]
 
     def patch(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
@@ -173,7 +173,7 @@ class DailyClassWorkDetailView(APIView):
 
 class DailyClassWorkExportView(APIView):
     work_division = WorkDivision.TEACHING
-    permission_classes = [HasWorkDivisionAccess]
+    permission_classes = [IsInstitutionalStaffOrAdmin]
 
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)

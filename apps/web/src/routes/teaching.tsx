@@ -9,10 +9,12 @@ import {
   VFPageToolbar,
   VFButton,
   VFCard,
+  VFCheckbox,
   VFBadge,
   VFDrawer,
   VFSelect,
   VFInput,
+  VFSearchBar,
   VFTextarea,
   VFDatePicker,
   VFEmptyState,
@@ -52,12 +54,25 @@ interface LessonPlanItem {
   durationMinutes: number;
   scheduledDate: string;
   objectives: string[];
+  completionPct: number;
   status: 'Upcoming' | 'In Progress' | 'Completed' | 'Pending Review';
+  customFields: Record<string, any>;
+}
+
+interface CustomLpFieldDef {
+  id: string;
+  code: string;
+  label: string;
+  field_type: 'text' | 'textarea' | 'number' | 'date' | 'select' | 'checkbox';
+  options_json: string[];
+  is_required: boolean;
+  is_active: boolean;
 }
 
 interface DiaryEntryItem {
   id: string;
   entryDate: string;
+  periodLabel: string;
   classLabel: string;
   subject: string;
   topicCovered: string;
@@ -172,6 +187,12 @@ function TeachingPage() {
   const [assignedSubjectOptions, setAssignedSubjectOptions] = React.useState<Array<{ label: string; value: string }>>([]);
 
   const [classFilter, setClassFilter] = React.useState<string>('ALL');
+  const [searchText, setSearchText] = React.useState('');
+  const [planStatusFilter, setPlanStatusFilter] = React.useState<string>('ALL');
+  const [diaryDateFilter, setDiaryDateFilter] = React.useState<string>('');
+  const [customFieldDefs, setCustomFieldDefs] = React.useState<CustomLpFieldDef[]>([]);
+  const [newCustomFields, setNewCustomFields] = React.useState<Record<string, any>>({});
+  const [newCompletionPct, setNewCompletionPct] = React.useState('0');
   const [activePlanId, setActivePlanId] = React.useState<string | null>(null);
   const [isNewPlanOpen, setIsNewPlanOpen] = React.useState(false);
   const [editingPlan, setEditingPlan] = React.useState<LessonPlanItem | null>(null);
@@ -197,6 +218,7 @@ function TeachingPage() {
 
   // New Teaching Diary Entry Form State
   const [diaryDate, setDiaryDate] = React.useState(() => new Date().toISOString().slice(0, 10));
+  const [diaryPeriod, setDiaryPeriod] = React.useState('Period 1');
   const [diaryClass, setDiaryClass] = React.useState('');
   const [diarySubject, setDiarySubject] = React.useState('');
   const [diaryTopic, setDiaryTopic] = React.useState('');
@@ -227,6 +249,8 @@ function TeachingPage() {
         duration_minutes?: number;
         scheduled_date?: string;
         learning_objectives?: string;
+        completion_pct?: number;
+        custom_fields_json?: Record<string, any>;
         status?: string;
       }>(res);
       setPlans(
@@ -238,6 +262,8 @@ function TeachingPage() {
           classLabel: formatClassDisplay(r.class_section_label),
           durationMinutes: r.duration_minutes || 45,
           scheduledDate: r.scheduled_date || '',
+          completionPct: Math.min(100, Math.max(0, Number(r.completion_pct ?? 0))),
+          customFields: r.custom_fields_json && typeof r.custom_fields_json === 'object' ? r.custom_fields_json : {},
           objectives: r.learning_objectives
             ? r.learning_objectives.split('\n').map((s) => s.trim()).filter(Boolean)
             : [],
@@ -252,12 +278,22 @@ function TeachingPage() {
     }
   }, []);
 
+  const loadCustomFields = React.useCallback(async () => {
+    try {
+      const res = await apiClient.get('/api/v1/teaching/lesson-plan-fields/?active_only=true');
+      setCustomFieldDefs(extractApiList<CustomLpFieldDef>(res));
+    } catch {
+      setCustomFieldDefs([]);
+    }
+  }, []);
+
   const loadDiary = React.useCallback(async () => {
     try {
       const res = await apiClient.get(API_ENDPOINTS.TEACHING.DIARY);
       const rows = extractApiList<{
         id: string;
         entry_date: string;
+        period_label?: string;
         class_section_label: string;
         subject_name: string;
         topic_covered: string;
@@ -268,6 +304,7 @@ function TeachingPage() {
         rows.map((r) => ({
           id: r.id,
           entryDate: r.entry_date,
+          periodLabel: r.period_label || 'Period 1',
           classLabel: formatClassDisplay(r.class_section_label),
           subject: r.subject_name,
           topicCovered: r.topic_covered,
@@ -322,6 +359,7 @@ function TeachingPage() {
     loadPlans();
     loadDiary();
     loadLiveSessions();
+    loadCustomFields();
     // Fetch only unique class & subject names for dropdowns (no duplicate timetable view)
     apiClient
       .get(API_ENDPOINTS.TIMETABLE.ENTRIES)
@@ -341,7 +379,11 @@ function TeachingPage() {
     return () => {
       active = false;
     };
-  }, [loadPlans, loadDiary, loadLiveSessions]);
+  }, [loadPlans, loadDiary, loadLiveSessions, loadCustomFields]);
+
+  React.useEffect(() => {
+    if (activeTab === 'planner') void loadCustomFields();
+  }, [activeTab, loadCustomFields]);
 
   const classOptions = React.useMemo(() => {
     if (assignedClassOptions.length > 0) return assignedClassOptions;
@@ -359,15 +401,25 @@ function TeachingPage() {
     }));
   }, [assignedSubjectOptions]);
 
-  const filteredPlans = React.useMemo(
-    () => (classFilter === 'ALL' ? plans : plans.filter((p) => p.classLabel === classFilter)),
-    [plans, classFilter]
-  );
+  const filteredPlans = React.useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    return plans.filter((p) => {
+      if (classFilter !== 'ALL' && p.classLabel !== classFilter) return false;
+      if (planStatusFilter !== 'ALL' && p.status !== planStatusFilter) return false;
+      if (q && ![p.title, p.subject, p.classLabel, p.code].join(' ').toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [plans, classFilter, planStatusFilter, searchText]);
 
-  const filteredDiary = React.useMemo(
-    () => (classFilter === 'ALL' ? diaryEntries : diaryEntries.filter((d) => d.classLabel === classFilter)),
-    [diaryEntries, classFilter]
-  );
+  const filteredDiary = React.useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    return diaryEntries.filter((d) => {
+      if (classFilter !== 'ALL' && d.classLabel !== classFilter) return false;
+      if (diaryDateFilter && d.entryDate !== diaryDateFilter) return false;
+      if (q && ![d.topicCovered, d.subject, d.classLabel, d.homeworkAssigned, d.notes].join(' ').toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [diaryEntries, classFilter, diaryDateFilter, searchText]);
 
   const filteredLiveSessions = React.useMemo(
     () => (classFilter === 'ALL' ? liveSessions : liveSessions.filter((s) => s.classLabel === classFilter)),
@@ -385,6 +437,8 @@ function TeachingPage() {
     setNewObjective('');
     setNewDate(new Date().toISOString().slice(0, 10));
     setNewDuration('45');
+    setNewCompletionPct('0');
+    setNewCustomFields({});
     setIsNewPlanOpen(true);
   };
 
@@ -396,12 +450,15 @@ function TeachingPage() {
     setNewObjective(plan.objectives.join('\n'));
     setNewDate(plan.scheduledDate || new Date().toISOString().slice(0, 10));
     setNewDuration(String(plan.durationMinutes || 45));
+    setNewCompletionPct(String(plan.completionPct ?? 0));
+    setNewCustomFields(plan.customFields ? { ...plan.customFields } : {});
     setIsNewPlanOpen(true);
   };
 
   const openNewDiary = () => {
     setEditingDiary(null);
     setDiaryDate(new Date().toISOString().slice(0, 10));
+    setDiaryPeriod('Period 1');
     setDiaryClass(classFilter !== 'ALL' ? classFilter : classOptions[0]?.value || 'Class 10-A');
     setDiarySubject(subjectOptions[0]?.value || 'Mathematics');
     setDiaryTopic('');
@@ -413,6 +470,7 @@ function TeachingPage() {
   const openEditDiary = (entry: DiaryEntryItem) => {
     setEditingDiary(entry);
     setDiaryDate(entry.entryDate || new Date().toISOString().slice(0, 10));
+    setDiaryPeriod(entry.periodLabel || 'Period 1');
     setDiaryClass(entry.classLabel);
     setDiarySubject(entry.subject);
     setDiaryTopic(entry.topicCovered);
@@ -568,7 +626,9 @@ function TeachingPage() {
         topic_title: newTitle.trim(),
         scheduled_date: newDate || undefined,
         duration_minutes: Math.max(10, parseInt(newDuration, 10) || 45),
+        completion_pct: Math.min(100, Math.max(0, parseInt(newCompletionPct, 10) || 0)),
         learning_objectives: newObjective.trim(),
+        custom_fields_json: newCustomFields,
       };
       if (editingPlan) {
         await apiClient.patch(API_ENDPOINTS.TEACHING.LESSON_PLAN_DETAIL(editingPlan.id), payload);
@@ -609,6 +669,7 @@ function TeachingPage() {
     try {
       const payload = {
         entry_date: diaryDate,
+        period_label: diaryPeriod || 'Period 1',
         class_section_label: normalizeClassLabel(diaryClass) || diaryClass,
         subject_name: diarySubject,
         teacher_name: currentUser?.full_name || 'Faculty',
@@ -720,9 +781,10 @@ function TeachingPage() {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {/* ── Unified Toolbar ── */}
+      {/* ── Unified Toolbar (hidden for sub-views that have their own compact toolbar) ── */}
+      {activeTab !== 'homework' && activeTab !== 'classwork' && activeTab !== 'lp-fields' && (
       <VFPageToolbar>
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap flex-1 min-w-0">
           <VFSelect
             size="sm"
             aria-label={isHindi ? 'क्लास फ़िल्टर' : 'Filter by class'}
@@ -734,6 +796,44 @@ function TeachingPage() {
             ]}
             wrapperClassName="w-36"
           />
+          {activeTab === 'planner' && (
+            <VFSelect
+              size="sm"
+              aria-label={isHindi ? 'स्थिति फ़िल्टर' : 'Filter by status'}
+              value={planStatusFilter}
+              onChange={(e) => setPlanStatusFilter(String(e.target.value))}
+              options={[
+                { label: isHindi ? 'सभी स्थिति' : 'All Status', value: 'ALL' },
+                { label: 'Upcoming', value: 'Upcoming' },
+                { label: 'In Progress', value: 'In Progress' },
+                { label: 'Completed', value: 'Completed' },
+              ]}
+              wrapperClassName="w-32"
+            />
+          )}
+          {activeTab === 'diary' && (
+            <div className="w-36">
+              <VFDatePicker
+                size="sm"
+                value={diaryDateFilter}
+                onChange={(e) => setDiaryDateFilter(e.target.value)}
+              />
+            </div>
+          )}
+          {(activeTab === 'planner' || activeTab === 'diary') && (
+            <div className="w-48">
+              <VFSearchBar
+                size="sm"
+                showShortcut={false}
+                placeholder={isHindi ? 'खोजें…' : 'Search…'}
+                value={searchText}
+                onChange={setSearchText}
+                onSearch={setSearchText}
+              />
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           {activeTab === 'planner' ? (
             <VFButton
               size="sm"
@@ -773,6 +873,7 @@ function TeachingPage() {
           ) : null}
         </div>
       </VFPageToolbar>
+      )}
 
       {/* ──────────────────────────────────────────────────────────────────────────
           TAB 1: LESSON PLANS
@@ -857,6 +958,21 @@ function TeachingPage() {
                       </div>
 
                       <div className="space-y-2">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-muted-foreground uppercase tracking-wider">
+                            {isHindi ? 'पूर्णता प्रगति' : 'Completion'}
+                          </span>
+                          <span className="font-mono font-bold text-foreground">{activePlan.completionPct}%</span>
+                        </div>
+                        <div className="h-2 w-full rounded-[3px] bg-slate-100 border border-border overflow-hidden">
+                          <div
+                            className={cn('h-full transition-all', activePlan.completionPct >= 100 ? 'bg-emerald-600' : 'bg-primary')}
+                            style={{ width: `${activePlan.completionPct}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
                         <h4 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
                           <ListChecks className="h-4 w-4 text-emerald-700" />
                           {isHindi ? 'लर्निंग ऑब्जेक्टिव्स' : 'Learning Objectives'}
@@ -873,6 +989,24 @@ function TeachingPage() {
                           </p>
                         )}
                       </div>
+
+                      {customFieldDefs.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-border/70">
+                          {customFieldDefs.map((f) => {
+                            const raw = activePlan.customFields?.[f.code];
+                            const val =
+                              f.field_type === 'checkbox'
+                                ? raw ? (isHindi ? 'हाँ' : 'Yes') : (isHindi ? 'नहीं' : 'No')
+                                : String(raw ?? '').trim() || '—';
+                            return (
+                              <div key={f.id} className="rounded-[4px] border border-border/70 bg-slate-50 px-2.5 py-2">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">{f.label}</span>
+                                <span className="text-xs font-semibold text-foreground">{val}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
 
                       <div className="flex items-center justify-between gap-2 flex-wrap pt-3 border-t border-border/80">
                         <VFTabs
@@ -948,6 +1082,9 @@ function TeachingPage() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <VFBadge variant="outline" className="text-xs font-bold px-2 py-0.5 rounded-[4px]">
                         {entry.classLabel}
+                      </VFBadge>
+                      <VFBadge variant="secondary" className="text-[11px] font-mono px-2 py-0.5 rounded-[4px]">
+                        {entry.periodLabel}
                       </VFBadge>
                       <span className="text-xs font-semibold text-foreground">{entry.subject}</span>
                     </div>
@@ -1429,20 +1566,28 @@ function TeachingPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-2.5">
             <VFDatePicker
-              label={isHindi ? 'तारीख' : 'Scheduled Date'}
+              label={isHindi ? 'तारीख' : 'Date'}
               placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
               value={newDate}
               onChange={(e) => setNewDate(e.target.value)}
             />
             <VFInput
-              label={isHindi ? 'अवधि (मिनट)' : 'Duration (mins)'}
+              label={isHindi ? 'अवधि (मिनट)' : 'Duration (m)'}
               type="number"
               min="10"
               max="180"
               value={newDuration}
               onChange={(e) => setNewDuration(e.target.value)}
+            />
+            <VFInput
+              label={isHindi ? 'पूर्णता %' : 'Done %'}
+              type="number"
+              min="0"
+              max="100"
+              value={newCompletionPct}
+              onChange={(e) => setNewCompletionPct(e.target.value)}
             />
           </div>
 
@@ -1457,6 +1602,73 @@ function TeachingPage() {
                 : 'Enter one objective per line...'
             }
           />
+
+          {customFieldDefs.length > 0 && (
+            <div className="space-y-2.5 pt-2 border-t border-border/70">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                {isHindi ? 'अतिरिक्त फ़ील्ड्स (Custom Fields)' : 'Custom Lesson Plan Fields'}
+              </p>
+              {customFieldDefs.map((f) => {
+                const val = newCustomFields[f.code];
+                const setVal = (next: any) =>
+                  setNewCustomFields((prev) => ({ ...prev, [f.code]: next }));
+                if (f.field_type === 'textarea') {
+                  return (
+                    <VFTextarea
+                      key={f.id}
+                      label={`${f.label}${f.is_required ? ' *' : ''}`}
+                      rows={2}
+                      value={String(val ?? '')}
+                      onChange={(e) => setVal(e.target.value)}
+                    />
+                  );
+                }
+                if (f.field_type === 'select') {
+                  return (
+                    <VFSelect
+                      key={f.id}
+                      label={`${f.label}${f.is_required ? ' *' : ''}`}
+                      value={String(val ?? '')}
+                      onChange={(e) => setVal(String(e.target.value))}
+                      options={[
+                        { label: isHindi ? 'चुनें' : 'Select…', value: '' },
+                        ...(f.options_json || []).map((opt) => ({ label: opt, value: opt })),
+                      ]}
+                    />
+                  );
+                }
+                if (f.field_type === 'checkbox') {
+                  return (
+                    <VFCheckbox
+                      key={f.id}
+                      label={`${f.label}${f.is_required ? ' *' : ''}`}
+                      checked={Boolean(val)}
+                      onChange={(e) => setVal(e.target.checked)}
+                    />
+                  );
+                }
+                if (f.field_type === 'date') {
+                  return (
+                    <VFDatePicker
+                      key={f.id}
+                      label={`${f.label}${f.is_required ? ' *' : ''}`}
+                      value={String(val ?? '')}
+                      onChange={(e) => setVal(e.target.value)}
+                    />
+                  );
+                }
+                return (
+                  <VFInput
+                    key={f.id}
+                    label={`${f.label}${f.is_required ? ' *' : ''}`}
+                    type={f.field_type === 'number' ? 'number' : 'text'}
+                    value={String(val ?? '')}
+                    onChange={(e) => setVal(e.target.value)}
+                  />
+                );
+              })}
+            </div>
+          )}
         </form>
       </VFDrawer>
 
@@ -1505,12 +1717,23 @@ function TeachingPage() {
         }
       >
         <form onSubmit={handleCreateDiary} className="space-y-3.5">
-          <VFDatePicker
-            label={isHindi ? 'तारीख' : 'Date'}
-            placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
-            value={diaryDate}
-            onChange={(e) => setDiaryDate(e.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-3">
+            <VFDatePicker
+              label={isHindi ? 'तारीख' : 'Date'}
+              placeholder={isHindi ? 'तारीख चुनें' : 'Select date'}
+              value={diaryDate}
+              onChange={(e) => setDiaryDate(e.target.value)}
+            />
+            <VFSelect
+              label={isHindi ? 'पीरियड' : 'Period'}
+              value={diaryPeriod}
+              onChange={(e) => setDiaryPeriod(String(e.target.value))}
+              options={Array.from({ length: 8 }, (_, idx) => ({
+                label: `Period ${idx + 1}`,
+                value: `Period ${idx + 1}`,
+              }))}
+            />
+          </div>
 
           <div className="grid grid-cols-2 gap-3">
             <VFSelect
