@@ -51,6 +51,7 @@ import { FamilyDashboard } from '../pages/FamilyDashboard';
 import { useSchoolModuleSettings } from '../lib/schoolModules';
 import {
   ARCHIVED_SHORTCUTS,
+  TEACHER_QUICK_ACTIONS,
   QuickActionsCard,
   isDashboardRouteAccessible,
   type DashboardAccessOptions,
@@ -969,8 +970,11 @@ function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
       {/* ── MAIN CONTENT: WORKSPACE (70%) + NOTIFICATIONS (30%) ── */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 items-stretch overflow-hidden">
         {isTeacher ? (
-          <div className="w-full lg:w-[70%] flex-[2.4] min-w-0 min-h-0 flex flex-col gap-2.5 overflow-y-auto no-scrollbar">
+          <div className="w-full lg:w-[70%] flex-[2.4] min-w-0 min-h-0 flex flex-col gap-2.5 overflow-y-auto no-scrollbar pb-1">
             {teacherWorkspace.cards}
+            {teacherWorkspace.tasksCard && (
+              <div className="shrink-0">{teacherWorkspace.tasksCard}</div>
+            )}
           </div>
         ) : (
           <div className="w-full lg:w-[70%] flex-[2.4] min-w-0 min-h-0 flex flex-col gap-2.5 overflow-y-auto no-scrollbar">
@@ -1015,10 +1019,19 @@ function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
 
         {isTeacher ? (
           <div className="w-full lg:w-[30%] flex-[1] min-w-0 min-h-0 flex flex-col gap-2.5 overflow-hidden">
-            {teacherWorkspace.tasksCard && (
-              <div className="shrink-0 max-h-[45%] flex flex-col min-h-0">{teacherWorkspace.tasksCard}</div>
-            )}
-            <NotificationsPanel isHindi={isHindi} onViewAll={() => setIsAllNotifsOpen(true)} className="flex-1 min-h-0" />
+            <QuickActionsCard
+              title={isHindi ? 'त्वरित कार्य' : 'Quick Actions'}
+              shortcuts={TEACHER_QUICK_ACTIONS}
+              compact
+              showEditButton={false}
+              className="shrink-0"
+              {...access}
+            />
+            <NotificationsPanel
+              isHindi={isHindi}
+              onViewAll={() => setIsAllNotifsOpen(true)}
+              className="flex-1 min-h-0 lg:min-h-[50%]"
+            />
           </div>
         ) : (
           <NotificationsPanel isHindi={isHindi} onViewAll={() => setIsAllNotifsOpen(true)} className="lg:w-[30%] flex-[1]" />
