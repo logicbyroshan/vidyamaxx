@@ -108,9 +108,57 @@ class GradeClassListCreateView(APIView):
         return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
+        from django.db.models import Q
+        from common.permissions import effective_roles
+        from core.users.models import UserType
+
+        membership = resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         qs = _grade_class_qs(request.school.id, branch_id)
+        roles = effective_roles(request)
+        is_privileged = bool(
+            roles
+            & {
+                UserType.PLATFORM_ADMIN,
+                UserType.PLATFORM_EXECUTIVE,
+                UserType.SCHOOL_ADMIN,
+                UserType.SCHOOL_EXECUTIVE,
+                UserType.PRINCIPAL,
+                UserType.DEMO,
+            }
+        )
+        if not is_privileged and UserType.TEACHER in roles:
+            from modules.hr.models import StaffProfile
+            from modules.timetable.models import TimetableEntry
+
+            profiles = list(
+                StaffProfile.objects.for_school(request.school.id).filter(
+                    Q(user_id=membership.user_id) | Q(membership_id=membership.id)
+                )
+            )
+            profile_ids = [p.id for p in profiles]
+            profile_names = [p.full_name for p in profiles if p.full_name]
+            allowed_gids = set()
+            allowed_gids.update(
+                Section.objects.for_school(request.school.id)
+                .filter(class_teacher_id__in=profile_ids + [membership.user_id])
+                .values_list("grade_class_id", flat=True)
+            )
+            allowed_gids.update(
+                TimetableEntry.objects.for_school(request.school.id)
+                .filter(staff_id__in=profile_ids)
+                .values_list("grade_class_id", flat=True)
+            )
+            if profile_names:
+                name_q = Q()
+                for nm in profile_names:
+                    name_q |= Q(teacher_in_charge__iexact=nm)
+                allowed_gids.update(
+                    ClassSubjectMapping.objects.for_school(request.school.id)
+                    .filter(name_q)
+                    .values_list("grade_class_id", flat=True)
+                )
+            qs = qs.filter(id__in=allowed_gids)
         payload = GradeClassSerializer(
             qs, many=True, context=_student_count_context(request.school.id, branch_id)
         ).data

@@ -34,32 +34,62 @@ class CurriculumSelector:
             Q(branch=branch) | Q(branch__isnull=True), grade_class__in=self.classes
         )
         self.allowed_subjects = set()
+        self.timetable_subjects = set()
+        self.mapping_subject_ids = set()
         self.class_teacher_grades = set()
         if UserType.TEACHER in roles:
-            profiles = StaffProfile.objects.filter(
-                Q(branch=branch) | Q(branch__isnull=True),
-                Q(membership=membership) | Q(user_id=membership.user_id, membership__user_type=UserType.TEACHER),
-                school=school,
-            ).exclude(employment_status=StaffProfile.EmploymentStatus.RESIGNED)
+            profiles = list(
+                StaffProfile.objects.filter(
+                    Q(branch=branch) | Q(branch__isnull=True),
+                    Q(membership=membership) | Q(user_id=membership.user_id),
+                    school=school,
+                ).exclude(employment_status=StaffProfile.EmploymentStatus.RESIGNED)
+            )
+            profile_ids = [p.id for p in profiles]
+            profile_names = [p.full_name for p in profiles if p.full_name]
+
             assignment_scope = StaffAcademicAssignment.objects.filter(
                 Q(branch=branch) | Q(branch__isnull=True),
                 Q(academic_session__is_current=True) | Q(academic_session__isnull=True),
-                school=school, staff__in=profiles, grade_class__in=self.classes,
+                school=school, staff_id__in=profile_ids, grade_class__in=self.classes,
             )
             self.allowed_subjects = set(assignment_scope.values_list("grade_class_id", "subject_id"))
             pairs = TimetableEntry.objects.filter(
                 Q(branch=branch) | Q(branch__isnull=True),
                 Q(academic_session__is_current=True) | Q(academic_session__isnull=True),
-                school=school, staff__in=profiles, grade_class__in=self.classes,
+                school=school, staff_id__in=profile_ids, grade_class__in=self.classes,
             ).values_list("grade_class_id", "subject_code")
             self.timetable_subjects = {(grade_id, code.casefold()) for grade_id, code in pairs if code}
+
+            if profile_names:
+                name_q = Q()
+                for nm in profile_names:
+                    name_q |= Q(teacher_in_charge__iexact=nm)
+                mapped_rows = self.mappings.filter(name_q)
+                self.mapping_subject_ids = set(mapped_rows.values_list("id", flat=True))
+                mapping_grade_ids = set(mapped_rows.values_list("grade_class_id", flat=True))
+            else:
+                mapping_grade_ids = set()
+
             self.class_teacher_grades = set(assignment_scope.filter(is_class_mentor=True).values_list("grade_class_id", flat=True))
+            ct_ids = list(profile_ids) + [membership.user_id]
             self.class_teacher_grades.update(
                 Section.objects.filter(
                     Q(branch=branch) | Q(branch__isnull=True),
-                    school=school, grade_class__in=self.classes, class_teacher_id=membership.user_id,
+                    school=school, grade_class__in=self.classes, class_teacher_id__in=ct_ids,
                 ).values_list("grade_class_id", flat=True)
             )
+
+            # Restrict teacher's Classes & Syllabus strictly to their assigned classes & subjects
+            if self.is_teacher:
+                teacher_grade_ids = (
+                    set(self.class_teacher_grades)
+                    | {gid for gid, _ in self.allowed_subjects}
+                    | {gid for gid, _ in self.timetable_subjects}
+                    | mapping_grade_ids
+                )
+                self.classes = self.classes.filter(id__in=teacher_grade_ids)
+                self.mappings = self.mappings.filter(grade_class_id__in=teacher_grade_ids)
 
     def can_edit_syllabus(self, mapping):
         if evaluate_staff_responsibility(
@@ -75,7 +105,8 @@ class CurriculumSelector:
         if not self.is_teacher:
             return False
         return (
-            (mapping.grade_class_id, mapping.subject_id) in self.allowed_subjects
+            mapping.id in self.mapping_subject_ids
+            or (mapping.grade_class_id, mapping.subject_id) in self.allowed_subjects
             or (mapping.grade_class_id, mapping.subject.code.casefold()) in self.timetable_subjects
         )
 

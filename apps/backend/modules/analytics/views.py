@@ -358,8 +358,18 @@ class TeacherDashboardSummaryView(APIView):
 
         # Class-teacher sections assigned to this teacher
         class_labels: list[str] = []
+        class_total_students = 0
+        class_attendance = {
+            "date": None,
+            "total": 0,
+            "present": 0,
+            "absent": 0,
+            "late": 0,
+            "leave": 0,
+            "half_day": 0,
+        }
         if staff:
-            ct_sections = (
+            ct_sections = list(
                 Section.objects.for_school(school.id)
                 .filter(class_teacher_id=staff.id)
                 .select_related("grade_class")
@@ -368,6 +378,44 @@ class TeacherDashboardSummaryView(APIView):
                 class_labels.append(f"{sec.grade_class.name}-{sec.name}")
             if not class_labels and staff.class_mentor_label:
                 class_labels.append(staff.class_mentor_label)
+
+            if ct_sections:
+                class_total_students = Student.objects.for_school(school.id).filter(
+                    current_section_id__in=[s.id for s in ct_sections],
+                    status=Student.Status.ACTIVE,
+                ).count()
+            elif class_labels:
+                class_total_students = Student.objects.for_school(school.id).filter(
+                    class_section_label__in=class_labels,
+                    status=Student.Status.ACTIVE,
+                ).count()
+
+            if class_labels:
+                latest_cls_date = (
+                    StudentAttendanceRecord.objects.for_school(school.id)
+                    .filter(class_section_label__in=class_labels)
+                    .order_by("-attendance_date")
+                    .values_list("attendance_date", flat=True)
+                    .first()
+                )
+                if latest_cls_date:
+                    c_qs = StudentAttendanceRecord.objects.for_school(school.id).filter(
+                        class_section_label__in=class_labels,
+                        attendance_date=latest_cls_date,
+                    )
+                    counts = {
+                        row["status"]: row["cnt"]
+                        for row in c_qs.values("status").annotate(cnt=Count("id"))
+                    }
+                    class_attendance = {
+                        "date": latest_cls_date.isoformat(),
+                        "total": sum(counts.values()),
+                        "present": counts.get("present", 0) + counts.get("late", 0) + counts.get("half_day", 0),
+                        "absent": counts.get("absent", 0),
+                        "late": counts.get("late", 0),
+                        "leave": counts.get("medical_leave", 0),
+                        "half_day": counts.get("half_day", 0),
+                    }
 
         # Students of my class on leave today (from LeaveApplication + StudentAttendanceRecord medical_leave)
         students_on_leave_count = 0
@@ -452,6 +500,8 @@ class TeacherDashboardSummaryView(APIView):
 
         payload = {
             "class_teacher_of": class_labels,
+            "class_total_students": class_total_students,
+            "class_attendance": class_attendance,
             "assigned_classes": assigned_classes,
             "assigned_subjects": assigned_subjects,
             "students_on_leave_count": students_on_leave_count,

@@ -470,6 +470,16 @@ function useTeacherClassroomWorkspace(
   const [leaves, setLeaves] = React.useState<TeacherLeaveRow[]>([]);
   const [summaryStats, setSummaryStats] = React.useState<{
     class_teacher_of: string[];
+    class_total_students: number;
+    class_attendance: {
+      date: string | null;
+      total: number;
+      present: number;
+      absent: number;
+      late: number;
+      leave: number;
+      half_day: number;
+    };
     assigned_classes: string[];
     assigned_subjects: Array<{
       id: string;
@@ -481,6 +491,13 @@ function useTeacherClassroomWorkspace(
       weekly_periods: number;
     }>;
     students_on_leave_count: number;
+    students_on_leave: Array<{
+      id: string;
+      name: string;
+      class_section: string;
+      status: string;
+      leave_type: string;
+    }>;
     chapters_completed: number;
     chapters_total: number;
     pending_tasks_count: number;
@@ -620,6 +637,141 @@ function useTeacherClassroomWorkspace(
 
   const cards: React.ReactNode[] = [];
   if (enabled) {
+    // 1. My Class Attendance (Teacher's own class-teacher section ONLY)
+    const clsAtt = summaryStats?.class_attendance;
+    const clsLabel = summaryStats?.class_teacher_of?.[0] || '';
+    const leaveRows = summaryStats?.students_on_leave ?? [];
+    cards.push(
+      <VFCard
+        key="teacher-class-attendance"
+        title={
+          <div className="flex items-center gap-2 min-w-0">
+            <CalendarCheck className="h-4 w-4 text-emerald-700 shrink-0" />
+            <span className="truncate">{isHindi ? 'मेरी कक्षा की उपस्थिति' : 'My Class Attendance'}</span>
+            {clsLabel && (
+              <VFBadge variant="secondary" className="rounded-[3px] text-[10px] shrink-0">
+                {clsLabel}
+              </VFBadge>
+            )}
+          </div>
+        }
+        headerClassName="py-2 px-3 shrink-0"
+        className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[170px] lg:min-h-0 h-full"
+        bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2"
+        actions={
+          <Link to="/attendance" search={{ view: 'students' } as never} className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+            {isHindi ? 'रजिस्टर खोलें' : 'Mark Register'}
+            <ArrowRight className="h-3 w-3" />
+          </Link>
+        }
+      >
+        {loading ? (
+          <VFLoadingList rows={3} showIcon={false} showBadge />
+        ) : (
+          <>
+            <div className="grid grid-cols-3 gap-1.5">
+              <div className="rounded-[4px] border border-emerald-200 bg-emerald-50/60 px-2.5 py-2">
+                <p className="text-[10px] font-bold uppercase text-emerald-800">{isHindi ? 'उपस्थित' : 'Present'}</p>
+                <p className="text-lg font-black font-mono text-emerald-900 leading-tight">
+                  {clsAtt && clsAtt.total > 0 ? `${clsAtt.present}/${clsAtt.total}` : '0'}
+                </p>
+              </div>
+              <div className="rounded-[4px] border border-rose-200 bg-rose-50/60 px-2.5 py-2">
+                <p className="text-[10px] font-bold uppercase text-rose-800">{isHindi ? 'अनुपस्थित' : 'Absent'}</p>
+                <p className="text-lg font-black font-mono text-rose-900 leading-tight">{clsAtt?.absent ?? 0}</p>
+              </div>
+              <div className="rounded-[4px] border border-amber-200 bg-amber-50/60 px-2.5 py-2">
+                <p className="text-[10px] font-bold uppercase text-amber-800">{isHindi ? 'अवकाश' : 'On Leave'}</p>
+                <p className="text-lg font-black font-mono text-amber-900 leading-tight">{summaryStats?.students_on_leave_count ?? 0}</p>
+              </div>
+            </div>
+            {leaveRows.length > 0 ? (
+              <div className="space-y-1">
+                {leaveRows.slice(0, 4).map((lv) => (
+                  <div key={lv.id} className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[4px] border border-border bg-white text-xs">
+                    <div className="min-w-0">
+                      <p className="font-bold text-foreground truncate">{lv.name}</p>
+                      <p className="text-[10px] text-muted-foreground truncate">{lv.leave_type}</p>
+                    </div>
+                    <VFBadge variant={lv.status === 'Approved' ? 'success' : 'warning'} className="rounded-[3px] text-[10px] shrink-0">
+                      {lv.status}
+                    </VFBadge>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground px-1">
+                {clsLabel
+                  ? (isHindi ? 'आज कोई छात्र अवकाश पर नहीं है।' : 'No students on leave today.')
+                  : (isHindi ? 'कोई कक्षा-शिक्षक अनुभाग आवंटित नहीं है।' : 'No class-teacher section assigned yet.')}
+              </p>
+            )}
+          </>
+        )}
+      </VFCard>,
+    );
+
+    // 2. My Subjects & Syllabus Progress (moved out of stat cards!)
+    const assignedSubjects = summaryStats?.assigned_subjects ?? [];
+    cards.push(
+      <VFCard
+        key="teacher-syllabus-progress"
+        title={
+          <div className="flex items-center gap-2 min-w-0">
+            <BookMarked className="h-4 w-4 text-primary shrink-0" />
+            <span className="truncate">{isHindi ? 'मेरे विषय व पाठ्यक्रम' : 'My Subjects & Syllabus'}</span>
+            {summaryStats && summaryStats.chapters_total > 0 && (
+              <VFBadge variant="secondary" className="rounded-[3px] font-mono text-[10px] shrink-0">
+                {summaryStats.chapters_completed}/{summaryStats.chapters_total} ch
+              </VFBadge>
+            )}
+          </div>
+        }
+        headerClassName="py-2 px-3 shrink-0"
+        className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[170px] lg:min-h-0 h-full"
+        bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
+        actions={
+          <Link to="/academics" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
+            {isHindi ? 'खोलें' : 'Open'}
+            <ArrowRight className="h-3 w-3" />
+          </Link>
+        }
+      >
+        {loading ? (
+          <VFLoadingList rows={3} showIcon={false} showBadge />
+        ) : assignedSubjects.length === 0 ? (
+          <VFEmptyState
+            compact
+            className="h-full border-0 bg-transparent"
+            icon={<BookMarked className="h-4 w-4 text-primary" />}
+            title={isHindi ? 'कोई विषय आवंटित नहीं' : 'No Subjects Assigned'}
+            description={isHindi ? 'आपके विषय यहाँ दिखाई देंगे।' : 'Your assigned classes & syllabus will appear here.'}
+          />
+        ) : (
+          <div className="space-y-2">
+            {assignedSubjects.map((sub) => {
+              const pct = sub.total_chapters > 0 ? Math.round((sub.completed_chapters / sub.total_chapters) * 100) : 0;
+              return (
+                <div key={sub.id} className="rounded-[4px] border border-border bg-white px-2.5 py-2 space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-foreground truncate">
+                      {sub.subject_name} <span className="font-normal text-muted-foreground">· {sub.class_name}</span>
+                    </span>
+                    <span className="font-mono text-[11px] font-bold text-emerald-800 shrink-0">
+                      {sub.completed_chapters}/{sub.total_chapters} ({pct}%)
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-[3px] bg-slate-200 overflow-hidden">
+                    <div className="h-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </VFCard>,
+    );
+
     if (showTimetable) {
       cards.push(
         <VFCard
@@ -885,29 +1037,29 @@ function useTeacherClassroomWorkspace(
     }
   }
 
+  // Keep top 4 cards: Total Students, Students on Leave, Pending Tasks, My Class & Periods (Chapters moved to card!)
+  const visibleCards = cards.slice(0, 4);
+
   return {
     loading,
     unavailable,
-    cards,
+    cards: visibleCards,
     metrics: [
+      {
+        id: 'total-students',
+        visible: true,
+        title: isHindi ? 'कुल छात्र' : 'Total Students',
+        value: summaryStats?.class_total_students ?? 0,
+        icon: Users,
+        accent: 'blue',
+      },
       {
         id: 'students-on-leave',
         visible: true,
-        title: isHindi ? 'कक्षा के छात्र अवकाश पर' : 'Students on Leave',
+        title: isHindi ? 'छात्र अवकाश पर' : 'Students on Leave',
         value: summaryStats?.students_on_leave_count ?? 0,
         icon: CalendarOff,
         accent: 'amber',
-      },
-      {
-        id: 'chapters-completed',
-        visible: true,
-        title: isHindi ? 'पूर्ण अध्याय' : 'Chapters Completed',
-        value:
-          summaryStats && summaryStats.chapters_total > 0
-            ? `${summaryStats.chapters_completed} / ${summaryStats.chapters_total}`
-            : '0 / 0',
-        icon: BookMarked,
-        accent: 'emerald',
       },
       {
         id: 'tasks',
@@ -915,7 +1067,7 @@ function useTeacherClassroomWorkspace(
         title: isHindi ? 'लंबित कार्य' : 'Pending Tasks',
         value: summaryStats ? summaryStats.pending_tasks_count : pendingTasks.length,
         icon: ListChecks,
-        accent: 'blue',
+        accent: 'emerald',
       },
       {
         id: 'my-classes',

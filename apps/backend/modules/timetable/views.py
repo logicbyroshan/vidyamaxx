@@ -89,11 +89,26 @@ class TimetableEntryListCreateView(APIView):
         )
         if not is_privileged:
             if UserType.TEACHER in roles:
-                teacher_name = (getattr(request.user, "full_name", "") or "").strip()
-                if teacher_name:
-                    qs = qs.filter(teacher_name__iexact=teacher_name)
+                from modules.hr.models import StaffProfile
+
+                profiles = list(
+                    StaffProfile.objects.for_school(request.school.id).filter(
+                        Q(user_id=request.user.id) | Q(membership_id=membership.id)
+                    )
+                )
+                if profiles:
+                    profile_ids = [p.id for p in profiles]
+                    profile_names = [p.full_name for p in profiles if p.full_name]
+                    t_q = Q(staff_id__in=profile_ids)
+                    for nm in profile_names:
+                        t_q |= Q(teacher_name__iexact=nm)
+                    qs = qs.filter(t_q)
                 else:
-                    qs = qs.none()
+                    teacher_name = (getattr(request.user, "full_name", "") or "").strip()
+                    if teacher_name:
+                        qs = qs.filter(teacher_name__iexact=teacher_name)
+                    else:
+                        qs = qs.none()
             elif UserType.STUDENT in roles or UserType.PARENT in roles:
                 stu_qs = (
                     Student.objects.for_school(request.school.id)
