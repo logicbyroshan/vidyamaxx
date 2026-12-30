@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createFileRoute, Link, useLocation, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   TimetableClassSubjectsView,
   TimetableOverviewView,
@@ -38,7 +38,6 @@ import {
   Archive,
   Printer,
   Trash2,
-  CalendarRange,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -963,14 +962,6 @@ function TimetablePage() {
           <div className="flex items-center gap-2 self-end sm:self-auto flex-wrap">
             {canEditTimetable && (
               <>
-                <Link
-                  to="/timetable"
-                  search={{ view: 'auto-build' } as never}
-                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-orange-800/70 bg-primary hover:bg-orange-800 text-xs font-bold text-white transition-colors shadow-sm"
-                >
-                  <CalendarRange className="h-3.5 w-3.5 text-white" />
-                  <span>{t('nav.scheduler')}</span>
-                </Link>
                 <VFButton
                   variant="outline"
                   size="sm"
