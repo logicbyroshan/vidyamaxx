@@ -363,19 +363,6 @@ interface TeacherTimetableRow {
   room_label?: string;
 }
 
-interface TeacherHomeworkRow {
-  id: string;
-  assignment_code?: string;
-  title?: string;
-  class_section_label?: string;
-  subject_name?: string;
-  due_date?: string;
-  submitted_count?: number;
-  evaluated_count?: number;
-  total_students?: number;
-  status?: string;
-}
-
 interface TeacherTaskRow {
   id: string;
   title: string;
@@ -459,13 +446,11 @@ function useTeacherClassroomWorkspace(
   const isHindi = lang === 'hi';
   const canOpen = (route: string) => isDashboardRouteAccessible(route, access);
   const showTimetable = enabled && canOpen(TEACHER_ROUTES.timetable);
-  const showHomework = enabled && canOpen(TEACHER_ROUTES.homework);
   const showTasks = enabled && canOpen(TEACHER_ROUTES.tasks);
   const showLeave = enabled && canOpen(TEACHER_ROUTES.leave);
 
   const [loading, setLoading] = React.useState(enabled);
   const [timetable, setTimetable] = React.useState<TeacherTimetableRow[]>([]);
-  const [homework, setHomework] = React.useState<TeacherHomeworkRow[]>([]);
   const [tasks, setTasks] = React.useState<TeacherTaskRow[]>([]);
   const [leaves, setLeaves] = React.useState<TeacherLeaveRow[]>([]);
   const [summaryStats, setSummaryStats] = React.useState<{
@@ -534,12 +519,11 @@ function useTeacherClassroomWorkspace(
     void Promise.all([
       loadSummary(),
       showTimetable && load('timetable', API_ENDPOINTS.TIMETABLE.ENTRIES, setTimetable),
-      showHomework && load('homework', API_ENDPOINTS.HOMEWORK.ASSIGNMENTS, setHomework),
       showTasks && load('tasks', '/api/v1/operations/tasks/', setTasks),
       showLeave && load('leave', '/api/v1/operations/leave/', setLeaves),
     ]).then(() => { if (!signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [enabled, activeSession, showTimetable, showHomework, showTasks, showLeave]);
+  }, [enabled, activeSession, showTimetable, showTasks, showLeave]);
 
   const handleToggleTask = async (task: TeacherTaskRow) => {
     setTogglingTaskId(task.id);
@@ -587,36 +571,7 @@ function useTeacherClassroomWorkspace(
     [timetable, todayName]
   );
 
-  const schedulePreview = React.useMemo(() => {
-    if (todayPeriods.length > 0) return { rows: todayPeriods, isToday: true };
-    const sorted = [...timetable].sort((a, b) => (a.period_number ?? 99) - (b.period_number ?? 99));
-    return { rows: sorted, isToday: false };
-  }, [todayPeriods, timetable]);
-
   const pendingTasks = React.useMemo(() => tasks.filter((item) => !item.done), [tasks]);
-
-  const activeHomework = React.useMemo(
-    () =>
-      homework.filter((hw) => {
-        const s = (hw.status || '').toLowerCase();
-        return s !== 'closed' && s !== 'archived';
-      }),
-    [homework]
-  );
-
-  const attentionHomework = React.useMemo(() => {
-    const todayMs = new Date(new Date().toDateString()).getTime();
-    const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
-    return activeHomework.filter((hw) => {
-      const awaitingGrade = (hw.submitted_count ?? 0) > (hw.evaluated_count ?? 0);
-      if (awaitingGrade) return true;
-      if (hw.due_date) {
-        const dueMs = new Date(`${hw.due_date}T00:00:00`).getTime();
-        if (!Number.isNaN(dueMs) && dueMs <= todayMs + threeDaysMs) return true;
-      }
-      return false;
-    });
-  }, [activeHomework]);
 
   const pendingLeaves = React.useMemo(
     () => leaves.filter((l) => l.status === 'pending'),
@@ -772,140 +727,6 @@ function useTeacherClassroomWorkspace(
       </VFCard>,
     );
 
-    if (showTimetable) {
-      cards.push(
-        <VFCard
-          key="daily-timetable"
-          title={
-            <div className="flex items-center gap-2 min-w-0">
-              <Clock className="h-4 w-4 text-primary shrink-0" />
-              <span className="truncate">{t('nav.timetable')}</span>
-              <VFBadge variant="secondary" className="rounded-[3px] text-[10px] shrink-0">
-                {schedulePreview.isToday ? todayName : (isHindi ? 'आगामी' : 'Schedule')}
-              </VFBadge>
-            </div>
-          }
-          headerClassName="py-2 px-3 shrink-0"
-          className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[170px] lg:min-h-0 h-full"
-          bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
-          actions={
-            <Link to="/timetable" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
-              {isHindi ? 'खोलें' : 'Open'}
-              <ArrowRight className="h-3 w-3" />
-            </Link>
-          }
-        >
-          {loading ? (
-            <VFLoadingList rows={4} showIcon showBadge />
-          ) : unavailable.includes('timetable') ? loadFailed : schedulePreview.rows.length === 0 ? (
-            <VFEmptyState
-              compact
-              className="h-full border-0 bg-transparent"
-              icon={<Clock className="h-4 w-4 text-primary" />}
-              title={isHindi ? 'आज कोई पीरियड नहीं' : 'No Classes Today'}
-              description={isHindi ? 'आपका पूरा शेड्यूल टाइमटेबल में देखें।' : 'View your full weekly schedule in Timetable.'}
-            />
-          ) : (
-            <div className="space-y-1.5">
-              {schedulePreview.rows.slice(0, 6).map((row) => (
-                <div
-                  key={row.id}
-                  className="flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-[4px] border border-border bg-slate-50/70"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="h-8 w-8 rounded-[4px] bg-orange-50 border border-orange-200 text-orange-700 font-bold text-xs flex items-center justify-center shrink-0">
-                      P{row.period_number ?? '—'}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-foreground truncate">
-                        {row.subject_name || row.subject_code || 'Class Period'}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground truncate">
-                        {row.class_section_label ? `Class ${row.class_section_label}` : 'Class'}
-                        {row.room_label ? ` · ${row.room_label}` : ''}
-                      </p>
-                    </div>
-                  </div>
-                  <VFBadge variant="secondary" className="rounded-[3px] font-mono text-[10px] shrink-0">
-                    {row.time_label || '—'}
-                  </VFBadge>
-                </div>
-              ))}
-            </div>
-          )}
-        </VFCard>,
-      );
-    }
-
-    if (showHomework) {
-      const hwDisplay = attentionHomework.length > 0 ? attentionHomework : activeHomework;
-      cards.push(
-        <VFCard
-          key="daily-homework"
-          title={
-            <div className="flex items-center gap-2 min-w-0">
-              <BookMarked className="h-4 w-4 text-primary shrink-0" />
-              <span className="truncate">{t('nav.homework')}</span>
-              {hwDisplay.length > 0 && (
-                <VFBadge variant={attentionHomework.length > 0 ? 'warning' : 'secondary'} className="rounded-[3px] text-[10px] shrink-0">
-                  {hwDisplay.length}
-                </VFBadge>
-              )}
-            </div>
-          }
-          headerClassName="py-2 px-3 shrink-0"
-          className="border-border/80 bg-card shadow-xs rounded-[4px] flex flex-col min-h-[170px] lg:min-h-0 h-full"
-          bodyClassName="p-2.5 flex-1 min-h-0 overflow-y-auto no-scrollbar"
-          actions={
-            <Link to="/homework" className="text-[11px] font-bold text-primary hover:text-orange-700 inline-flex items-center gap-1 shrink-0">
-              {isHindi ? 'खोलें' : 'Open'}
-              <ArrowRight className="h-3 w-3" />
-            </Link>
-          }
-        >
-          {loading ? (
-            <VFLoadingList rows={4} showIcon={false} showBadge />
-          ) : unavailable.includes('homework') ? loadFailed : hwDisplay.length === 0 ? (
-            <VFEmptyState
-              compact
-              className="h-full border-0 bg-transparent"
-              icon={<BookMarked className="h-4 w-4 text-primary" />}
-              title={isHindi ? 'कोई सक्रिय होमवर्क नहीं' : 'All Caught Up'}
-              description={isHindi ? 'नया होमवर्क देने के लिए होमवर्क खोलें।' : 'No pending homework right now.'}
-            />
-          ) : (
-            <div className="space-y-1.5">
-              {hwDisplay.slice(0, 6).map((hw) => {
-                const awaiting = Math.max(0, (hw.submitted_count ?? 0) - (hw.evaluated_count ?? 0));
-                return (
-                  <Link
-                    key={hw.id}
-                    to="/homework"
-                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border border-border bg-white hover:bg-slate-50 transition-colors"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-foreground truncate">
-                        {hw.title || hw.assignment_code || t('nav.homework')}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground truncate">
-                        {hw.class_section_label ? `Class ${hw.class_section_label}` : ''}
-                        {hw.due_date ? ` · Due ${hw.due_date}` : ''}
-                      </p>
-                    </div>
-                    <VFBadge variant={awaiting > 0 ? 'warning' : 'secondary'} className="rounded-[3px] text-[10px] shrink-0">
-                      {awaiting > 0
-                        ? `${awaiting} ${isHindi ? 'समीक्षा' : 'to grade'}`
-                        : (isHindi ? 'सक्रिय' : 'Active')}
-                    </VFBadge>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </VFCard>,
-      );
-    }
-
     if (showTasks) {
       cards.push(
         <VFCard
@@ -1054,6 +875,17 @@ function useTeacherClassroomWorkspace(
         accent: 'blue',
       },
       {
+        id: 'present-today',
+        visible: true,
+        title: isHindi ? 'आज उपस्थित' : 'Present Today',
+        value:
+          summaryStats?.class_attendance && summaryStats.class_attendance.total > 0
+            ? `${summaryStats.class_attendance.present} / ${summaryStats.class_attendance.total}`
+            : '0 / 0',
+        icon: CalendarCheck,
+        accent: 'emerald',
+      },
+      {
         id: 'students-on-leave',
         visible: true,
         title: isHindi ? 'छात्र अवकाश पर' : 'Students on Leave',
@@ -1067,7 +899,7 @@ function useTeacherClassroomWorkspace(
         title: isHindi ? 'लंबित कार्य' : 'Pending Tasks',
         value: summaryStats ? summaryStats.pending_tasks_count : pendingTasks.length,
         icon: ListChecks,
-        accent: 'emerald',
+        accent: 'purple',
       },
       {
         id: 'my-classes',
