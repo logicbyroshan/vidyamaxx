@@ -1,36 +1,30 @@
-import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { apiClient, extractApiList } from '@vidyafloww/api';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { apiClient } from '@vidyafloww/api';
+import { ROLES } from '@vidyafloww/constants';
 import {
   VFBadge,
   VFBarChart,
   VFButton,
   VFCard,
-  VFPersonPhoto,
   VFPieChart,
   VFStatCard,
-  VFTable,
-  VFTableBody,
-  VFTableCell,
-  VFTableHead,
-  VFTableHeaderCell,
-  VFTableRow,
-  cn,
 } from '@vidyafloww/ui';
 import {
   ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
   FileSpreadsheet,
   GraduationCap,
+  Home,
+  IdCard,
   Layers,
+  ListChecks,
+  SlidersHorizontal,
   UserCheck,
+  UserX,
   Users,
 } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
-import { splitClassSection } from '@vidyafloww/utils';
+import { getEffectiveUserRoles, useGlobalStore } from '../../stores/globalStore';
 
 interface StudentSummaryItem {
   id?: string;
@@ -64,20 +58,6 @@ interface OverviewSummaryResponse {
   houses: Array<{ name: string; count: number }>;
 }
 
-interface ApiStudentRow {
-  id?: string;
-  admission_number?: string;
-  full_name?: string;
-  class_section_label?: string;
-  current_roll_number?: string;
-  primary_guardian_name?: string;
-  gender?: string;
-  status?: string;
-  avatar_url?: string;
-}
-
-const SNAPSHOT_PAGE_SIZE = 20;
-
 export function StudentsOverviewView({
   students: _fallbackStudents,
   onOpenRoster,
@@ -90,36 +70,18 @@ export function StudentsOverviewView({
   const navigate = useNavigate();
   const { lang } = useTranslation();
   const hi = lang === 'hi';
-  const [statusFilter, setStatusFilter] = React.useState<'all' | 'active' | 'graduated'>('all');
-  const [page, setPage] = React.useState<number>(1);
+  const activeMembership = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
+  const currentUser = useGlobalStore((s) => s.currentUser);
+  const effectiveRoles = getEffectiveUserRoles(activeMembership, memberships, currentUser?.user_type);
+  const canBulkUpdate =
+    effectiveRoles.includes(ROLES.PRINCIPAL) || effectiveRoles.includes(ROLES.DEMO);
 
   const summaryQuery = useQuery({
     queryKey: ['students-overview-summary'],
     queryFn: async () => {
       const res = await apiClient.get('/api/v1/students/overview-summary/');
       return (res.data?.data ?? res.data) as OverviewSummaryResponse;
-    },
-  });
-
-  const snapshotQuery = useQuery({
-    queryKey: ['students-overview-snapshot', statusFilter, page],
-    queryFn: async () => {
-      const params: Record<string, string | number> = {
-        page,
-        page_size: SNAPSHOT_PAGE_SIZE,
-      };
-      if (statusFilter !== 'all') {
-        params.status = statusFilter;
-      }
-      const res = await apiClient.get(API_ENDPOINTS.STUDENTS.LIST, { params });
-      const rows = extractApiList<ApiStudentRow>(res);
-      const payload = res.data as { count?: number; total_pages?: number };
-      const count = typeof payload?.count === 'number' ? payload.count : rows.length;
-      const totalPages =
-        typeof payload?.total_pages === 'number'
-          ? payload.total_pages
-          : Math.max(1, Math.ceil(count / SNAPSHOT_PAGE_SIZE));
-      return { rows, count, totalPages };
     },
   });
 
@@ -131,14 +93,75 @@ export function StudentsOverviewView({
   const totalClasses = summary?.total_classes ?? 0;
   const totalSections = summary?.total_sections ?? 0;
   const classBreakdown = summary?.class_breakdown ?? [];
-
-  const snapshotRows = snapshotQuery.data?.rows ?? [];
-  const snapshotTotal = snapshotQuery.data?.count ?? 0;
-  const snapshotTotalPages = snapshotQuery.data?.totalPages ?? 1;
-  const startIdx = snapshotTotal === 0 ? 0 : (page - 1) * SNAPSHOT_PAGE_SIZE + 1;
-  const endIdx = Math.min(snapshotTotal, page * SNAPSHOT_PAGE_SIZE);
+  const houses = summary?.houses ?? [];
 
   const pct = (val: number) => (total > 0 ? Math.round((val / total) * 100) : 0);
+
+  const quickActions = [
+    {
+      id: 'directory',
+      label: hi ? 'छात्र निर्देशिका' : 'Directory',
+      icon: Users,
+      primary: true,
+      onClick: onOpenRoster,
+    },
+    ...(canManageStudents
+      ? [
+          {
+            id: 'classes',
+            label: hi ? 'कक्षाएँ' : 'Classes',
+            icon: Layers,
+            onClick: () => navigate({ to: '/students', search: { view: 'classes' } as never }),
+          },
+          {
+            id: 'houses',
+            label: hi ? 'हाउस' : 'Houses',
+            icon: Home,
+            onClick: () => navigate({ to: '/students', search: { view: 'houses' } as never }),
+          },
+          {
+            id: 'promotion',
+            label: hi ? 'पदोन्नति' : 'Promotion',
+            icon: ArrowUpRight,
+            onClick: () => navigate({ to: '/students', search: { view: 'promotion' } as never }),
+          },
+          {
+            id: 'transfer',
+            label: hi ? 'स्थानांतरण / TC' : 'Transfer / TC',
+            icon: UserX,
+            onClick: () => navigate({ to: '/students', search: { view: 'transfer' } as never }),
+          },
+          {
+            id: 'roll-numbers',
+            label: hi ? 'रोल नंबर' : 'Roll Numbers',
+            icon: ListChecks,
+            onClick: () => navigate({ to: '/students', search: { view: 'roll-numbers' } as never }),
+          },
+          {
+            id: 'gate-pass',
+            label: hi ? 'गेट पास' : 'Gate Pass',
+            icon: IdCard,
+            onClick: () => navigate({ to: '/students', search: { view: 'gate-pass' } as never }),
+          },
+          ...(canBulkUpdate
+            ? [
+                {
+                  id: 'bulk-update',
+                  label: hi ? 'बल्क अपडेट' : 'Bulk Update',
+                  icon: SlidersHorizontal,
+                  onClick: () => navigate({ to: '/students', search: { view: 'bulk-update' } as never }),
+                },
+              ]
+            : []),
+          {
+            id: 'reports',
+            label: hi ? 'रिपोर्ट' : 'Reports',
+            icon: FileSpreadsheet,
+            onClick: () => navigate({ to: '/students', search: { view: 'reports' } as never }),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
@@ -174,214 +197,146 @@ export function StudentsOverviewView({
       </div>
 
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 overflow-hidden">
-        {/* Left: Server-Paginated Live Student Snapshot */}
+        {/* Left (Big Place): Class & Section Split Chart + Compact Section Breakdown */}
         <VFCard
           className="lg:col-span-8 min-h-0 h-full flex flex-col"
-          title={hi ? 'छात्र निर्देशिका झलक' : 'Enrolled Student Snapshot'}
-          actions={
-            <div className="flex items-center gap-1.5">
-              <div className="inline-flex h-7 items-stretch rounded-[4px] border border-border overflow-hidden bg-white">
-                {(['all', 'active', 'graduated'] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => {
-                      setStatusFilter(tab);
-                      setPage(1);
-                    }}
-                    className={cn(
-                      'h-full px-2.5 inline-flex items-center text-[11px] font-bold transition-colors border-r last:border-r-0 border-border whitespace-nowrap cursor-pointer',
-                      statusFilter === tab
-                        ? 'bg-primary text-white'
-                        : 'bg-white text-slate-800 hover:bg-muted'
-                    )}
-                  >
-                    {tab === 'all'
-                      ? `${hi ? 'सभी' : 'All'} (${total.toLocaleString('en-IN')})`
-                      : tab === 'active'
-                      ? `${hi ? 'सक्रिय' : 'Active'} (${activeCount.toLocaleString('en-IN')})`
-                      : `${hi ? 'उत्तीर्ण' : 'Alumni'} (${graduatedCount.toLocaleString('en-IN')})`}
-                  </button>
-                ))}
-              </div>
-              <VFButton size="sm" onClick={onOpenRoster}>
-                {hi ? 'सभी देखें' : 'View All'}
-              </VFButton>
+          title={
+            <div className="flex items-center gap-2 min-w-0">
+              <Layers className="h-4 w-4 text-primary shrink-0" />
+              <span className="truncate">{hi ? 'कक्षा एवं अनुभाग वितरण' : 'Class & Section Split'}</span>
+              <VFBadge variant="secondary" className="font-mono text-[10px] shrink-0">
+                {totalClasses} {hi ? 'कक्षाएँ' : 'classes'} · {totalSections} {hi ? 'सेक्शन' : 'sections'}
+              </VFBadge>
             </div>
           }
-          bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col"
+          actions={
+            canManageStudents ? (
+              <VFButton
+                size="sm"
+                variant="outline"
+                className="h-7 px-2.5 text-xs"
+                onClick={() => navigate({ to: '/students', search: { view: 'classes' } as never })}
+              >
+                {hi ? 'कक्षा प्रबंधन' : 'Manage Classes'}
+              </VFButton>
+            ) : undefined
+          }
+          bodyClassName="p-3 flex-1 min-h-0 flex flex-col gap-3 overflow-hidden"
         >
-          <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
-            <VFTableHead>
-              <VFTableRow>
-                <VFTableHeaderCell width="60px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky>{hi ? 'पिता / अभिभावक' : 'Father / Guardian'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky align="center">{hi ? 'रोल' : 'Roll'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
-              </VFTableRow>
-            </VFTableHead>
-            <VFTableBody>
-              {snapshotQuery.isPending ? (
-                Array.from({ length: 8 }).map((_, i) => (
-                  <VFTableRow key={`sk-${i}`}>
-                    <VFTableCell colSpan={8} className="p-2">
-                      <div className="h-6 rounded-[4px] bg-slate-100 animate-pulse" />
-                    </VFTableCell>
-                  </VFTableRow>
-                ))
-              ) : snapshotRows.length === 0 ? (
-                <VFTableRow>
-                  <VFTableCell colSpan={8} className="py-8 text-center text-xs text-muted-foreground">
-                    {hi ? 'कोई छात्र नहीं मिला।' : 'No students match this filter.'}
-                  </VFTableCell>
-                </VFTableRow>
-              ) : (
-                snapshotRows.map((s) => {
-                  const parsed = splitClassSection(s.class_section_label);
-                  const isActive = String(s.status || '').toLowerCase() === 'active';
-                  return (
-                    <VFTableRow
-                      key={s.id || s.admission_number}
-                      className="cursor-pointer"
-                      onClick={() =>
-                        s.id &&
-                        navigate({
-                          to: '/students/$studentId',
-                          params: { studentId: encodeURIComponent(s.id) },
-                        })
-                      }
-                    >
-                      <VFTableCell align="center">
-                        <VFPersonPhoto src={s.avatar_url} name={s.full_name || 'Student'} size="sm" />
-                      </VFTableCell>
-                      <VFTableCell className="text-[13px] font-bold text-slate-950 truncate">{s.full_name}</VFTableCell>
-                      <VFTableCell className="text-xs text-slate-700 truncate">{s.primary_guardian_name || '—'}</VFTableCell>
-                      <VFTableCell className="font-mono text-xs text-slate-800">{s.admission_number}</VFTableCell>
-                      <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
-                      <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
-                      <VFTableCell align="center" className="font-mono text-xs text-slate-800">{s.current_roll_number || '—'}</VFTableCell>
-                      <VFTableCell align="center">
-                        <VFBadge variant={isActive ? 'success' : 'outline'}>
-                          {s.status}
-                        </VFBadge>
-                      </VFTableCell>
-                    </VFTableRow>
-                  );
-                })
-              )}
-            </VFTableBody>
-          </VFTable>
-
-          {/* Real Server-Side Pagination Footer */}
-          <div className="shrink-0 px-3 py-1.5 border-t border-border bg-slate-50/80 flex items-center justify-between gap-2 text-xs">
-            <span className="text-muted-foreground font-medium">
-              {snapshotTotal > 0
-                ? hi
-                  ? `${startIdx}–${endIdx} / ${snapshotTotal.toLocaleString('en-IN')} छात्र`
-                  : `Showing ${startIdx.toLocaleString('en-IN')}–${endIdx.toLocaleString('en-IN')} of ${snapshotTotal.toLocaleString('en-IN')}`
-                : hi
-                  ? '0 छात्र'
-                  : '0 students'}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <VFButton
-                size="sm"
-                variant="outline"
-                className="h-7 px-2"
-                disabled={page <= 1 || snapshotQuery.isFetching}
-                leftIcon={<ChevronLeft className="h-3.5 w-3.5" />}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                {hi ? 'पिछला' : 'Prev'}
-              </VFButton>
-              <span className="px-2 font-mono text-[11px] font-bold text-slate-800 whitespace-nowrap">
-                {page} / {snapshotTotalPages}
-              </span>
-              <VFButton
-                size="sm"
-                variant="outline"
-                className="h-7 px-2"
-                disabled={page >= snapshotTotalPages || snapshotQuery.isFetching}
-                onClick={() => setPage((p) => Math.min(snapshotTotalPages, p + 1))}
-              >
-                <span className="inline-flex items-center gap-1">
-                  {hi ? 'अगला' : 'Next'}
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </span>
-              </VFButton>
+          {summaryQuery.isPending ? (
+            <div className="flex-1 min-h-[240px] rounded-[4px] bg-slate-100 animate-pulse" />
+          ) : classBreakdown.length === 0 ? (
+            <div className="flex-1 flex items-center justify-center text-xs text-muted-foreground">
+              {hi ? 'अभी कोई कक्षा डेटा उपलब्ध नहीं है।' : 'No class breakdown data available yet.'}
             </div>
-          </div>
-        </VFCard>
-
-        {/* Right: Live Class & Section Breakdown + Enrollment Mix + Quick Actions */}
-        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2 overflow-hidden">
-          <VFCard
-            className="flex-1 min-h-0 flex flex-col"
-            title={hi ? 'कक्षा एवं अनुभाग वितरण' : 'Class & Section Split'}
-            actions={
-              canManageStudents ? (
-                <VFButton size="sm" variant="outline" onClick={() => navigate({ to: '/students', search: { view: 'classes' } as never })}>
-                  {hi ? 'प्रबंधन' : 'Manage'}
-                </VFButton>
-              ) : undefined
-            }
-            bodyClassName="p-2 flex-1 min-h-0 flex flex-col gap-2 overflow-hidden"
-          >
-            {classBreakdown.length > 0 && (
-              <div className="flex-1 min-h-[140px] w-full">
+          ) : (
+            <>
+              <div className="flex-1 min-h-[220px] w-full">
                 <VFBarChart
                   data={classBreakdown.map((c) => ({
                     cls: c.name
                       .replace(/^Class\s+/i, 'C')
                       .replace(/^Nursery$/i, 'Nur'),
                     students: c.total,
+                    active: c.active,
                   }))}
                   xKey="cls"
                   dataKeys={[
-                    { key: 'students', name: hi ? 'छात्र' : 'Students', color: '#2563eb' },
+                    { key: 'students', name: hi ? 'कुल छात्र' : 'Total', color: '#2563eb' },
+                    { key: 'active', name: hi ? 'सक्रिय' : 'Active', color: '#059669' },
                   ]}
                   height="100%"
                 />
               </div>
-            )}
+
+              <div className="shrink-0 max-h-[156px] overflow-y-auto border-t border-border pt-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                  {classBreakdown.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() =>
+                        canManageStudents
+                          ? navigate({ to: '/students', search: { view: 'classes' } as never })
+                          : onOpenRoster()
+                      }
+                      className="text-left rounded-[4px] border border-border bg-slate-50/70 hover:bg-orange-50/40 hover:border-primary/50 px-2.5 py-1.5 transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-bold text-slate-950 truncate">{c.name}</span>
+                        <span className="font-mono text-xs font-black text-primary shrink-0">
+                          {c.total.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                      <p className="text-[10.5px] text-muted-foreground font-mono truncate mt-0.5">
+                        {c.sections.length > 0
+                          ? c.sections.map((s) => `${s.name}:${s.total}`).join(' · ')
+                          : `${hi ? 'सक्रिय' : 'Active'}: ${c.active}`}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </VFCard>
+
+        {/* Right: Quick Actions (expanded) + Enrollment Mix + Houses */}
+        <div className="lg:col-span-4 min-h-0 h-full flex flex-col gap-2 overflow-y-auto no-scrollbar">
+          <VFCard
+            className="shrink-0"
+            title={hi ? 'त्वरित कार्य' : 'Quick Actions'}
+            bodyClassName="p-2.5 grid grid-cols-2 gap-1.5"
+          >
+            {quickActions.map((action) => {
+              const Icon = action.icon;
+              return (
+                <VFButton
+                  key={action.id}
+                  size="sm"
+                  variant={action.primary ? 'primary' : 'outline'}
+                  className="w-full justify-between h-8 px-2.5 text-xs"
+                  onClick={action.onClick}
+                >
+                  <span className="truncate">{action.label}</span>
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                </VFButton>
+              );
+            })}
           </VFCard>
 
-          <VFCard className="shrink-0" title={hi ? 'नामांकन अनुपात' : 'Enrollment Mix'} bodyClassName="p-2">
+          <VFCard className="shrink-0" title={hi ? 'नामांकन अनुपात' : 'Enrollment Mix'} bodyClassName="p-2.5">
             <div className="flex items-center gap-3">
-              <div className="w-[104px] shrink-0">
+              <div className="w-[112px] shrink-0">
                 <VFPieChart
                   data={[
                     { name: hi ? 'सक्रिय' : 'Active', value: activeCount, color: '#059669' },
                     { name: hi ? 'उत्तीर्ण' : 'Grad.', value: graduatedCount, color: '#4f46e5' },
                     { name: hi ? 'अन्य' : 'Other', value: otherCount, color: '#d97706' },
                   ]}
-                  height={104}
-                  innerRadius={30}
-                  outerRadius={46}
+                  height={112}
+                  innerRadius={32}
+                  outerRadius={50}
                   centerValue={total}
                   centerLabel={hi ? 'छात्र' : 'Students'}
                 />
               </div>
               <div className="flex-1 min-w-0 divide-y divide-slate-200 text-xs">
-                <div className="py-1 flex items-center justify-between gap-2">
+                <div className="py-1.5 flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
                     <span className="h-2 w-2 rounded-[2px] bg-emerald-600" />
                     {hi ? 'सक्रिय' : 'Active'}
                   </span>
                   <span className="font-mono font-bold">{activeCount.toLocaleString('en-IN')} ({pct(activeCount)}%)</span>
                 </div>
-                <div className="py-1 flex items-center justify-between gap-2">
+                <div className="py-1.5 flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-indigo-800">
                     <span className="h-2 w-2 rounded-[2px] bg-indigo-600" />
                     {hi ? 'उत्तीर्ण' : 'Grad.'}
                   </span>
                   <span className="font-mono font-bold">{graduatedCount.toLocaleString('en-IN')} ({pct(graduatedCount)}%)</span>
                 </div>
-                <div className="py-1 flex items-center justify-between gap-2">
+                <div className="py-1.5 flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-amber-800">
                     <span className="h-2 w-2 rounded-[2px] bg-amber-500" />
                     {hi ? 'अन्य' : 'Other'}
@@ -392,28 +347,35 @@ export function StudentsOverviewView({
             </div>
           </VFCard>
 
-          <VFCard className="shrink-0" title={hi ? 'त्वरित कार्य' : 'Quick Actions'} bodyClassName="p-2.5 grid grid-cols-2 gap-1.5">
-            <VFButton size="sm" className="w-full justify-between" onClick={onOpenRoster}>
-              <span>{hi ? 'प्रोफ़ाइल' : 'Profiles'}</span>
-              <Users className="h-3.5 w-3.5" />
-            </VFButton>
-            {canManageStudents && (
-              <>
-                <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/students', search: { view: 'classes' } as never })}>
-                  <span>{hi ? 'कक्षाएँ' : 'Classes'}</span>
-                  <Layers className="h-3.5 w-3.5" />
-                </VFButton>
-                <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/students', search: { view: 'promotion' } as never })}>
-                  <span>{hi ? 'पदोन्नति' : 'Promotion'}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </VFButton>
-                <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => navigate({ to: '/students', search: { view: 'reports' } as never })}>
-                  <span>{hi ? 'रिपोर्ट' : 'Reports'}</span>
-                  <FileSpreadsheet className="h-3.5 w-3.5" />
-                </VFButton>
-              </>
-            )}
-          </VFCard>
+          {houses.length > 0 && (
+            <VFCard
+              className="shrink-0"
+              title={hi ? 'हाउस वितरण' : 'House Strength'}
+              actions={
+                canManageStudents ? (
+                  <VFButton
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-[11px]"
+                    onClick={() => navigate({ to: '/students', search: { view: 'houses' } as never })}
+                  >
+                    {hi ? 'देखें' : 'View'}
+                  </VFButton>
+                ) : undefined
+              }
+              bodyClassName="p-2.5 grid grid-cols-2 gap-1.5"
+            >
+              {houses.map((h) => (
+                <div
+                  key={h.name}
+                  className="flex items-center justify-between gap-2 rounded-[4px] border border-border bg-slate-50 px-2.5 py-1.5 text-xs"
+                >
+                  <span className="font-semibold text-slate-800 truncate">{h.name}</span>
+                  <span className="font-mono font-bold text-slate-950 shrink-0">{h.count.toLocaleString('en-IN')}</span>
+                </div>
+              ))}
+            </VFCard>
+          )}
         </div>
       </div>
     </div>
