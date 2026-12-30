@@ -159,6 +159,7 @@ def resolve_user_tenant_context(request, *, require_school: bool = True):
                     UserType.PLATFORM_EXECUTIVE,
                     UserType.SCHOOL_ADMIN,
                     UserType.SCHOOL_EXECUTIVE,
+                    UserType.PRINCIPAL,
                 }
             )
     request.effective_user_types = effective
@@ -310,8 +311,8 @@ def evaluate_staff_responsibility(
     if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE}:
         return True
 
-    if roles & {UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE}:
-        # School Admin & School Executive run school operations; Platform Tier governs security, audit & school structure edits
+    if roles & {UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE, UserType.PRINCIPAL}:
+        # School Admin, School Executive & Principal run school operations; Platform Tier governs security, audit & school structure edits
         if work_division == "security_audit":
             return False
         if work_division == "school_administration" and action != "view":

@@ -1,4 +1,8 @@
 ﻿from django.urls import path
+from .provisioning_views import (
+    ProvisioningTenantDetailView,
+    ProvisioningTenantListCreateView,
+)
 from .views import (
     CurrentSchoolView,
     LicenseActivationView,
@@ -25,4 +29,6 @@ urlpatterns = [
     path("platform/dual-admin/", PlatformDualAdminView.as_view(), name="platform-dual-admin"),
     path("platform/subscription/payment-method/", SubscriptionPaymentMethodView.as_view(), name="subscription-payment-method"),
     path("platform/subscription/cancel/", SubscriptionCancelView.as_view(), name="subscription-cancel"),
+    path("provisioning/tenants/", ProvisioningTenantListCreateView.as_view(), name="provisioning-tenants"),
+    path("provisioning/tenants/<uuid:tenant_id>/", ProvisioningTenantDetailView.as_view(), name="provisioning-tenant-detail"),
 ]

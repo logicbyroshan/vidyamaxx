@@ -18,12 +18,13 @@ class UserTier(models.TextChoices):
 
 
 class UserType(models.TextChoices):
-    # Platform Tier
+    # Platform Tier (multi-school mode)
     PLATFORM_ADMIN = "PLATFORM_ADMIN", "Platform Admin"
     PLATFORM_EXECUTIVE = "PLATFORM_EXECUTIVE", "Platform Executive"
-    # School Tier
+    # School Tier (single-school mode admin roles + always-enabled Principal)
     SCHOOL_ADMIN = "SCHOOL_ADMIN", "School Admin"
     SCHOOL_EXECUTIVE = "SCHOOL_EXECUTIVE", "School Executive"
+    PRINCIPAL = "PRINCIPAL", "Principal"
     # Teacher Tier (authorization via StaffResponsibilityAssignment; can also hold SCHOOL_EXECUTIVE)
     TEACHER = "TEACHER", "Teacher"
     # End-User Tier
@@ -38,6 +39,7 @@ USER_TYPE_TIER_MAP = {
     UserType.PLATFORM_EXECUTIVE: UserTier.PLATFORM,
     UserType.SCHOOL_ADMIN: UserTier.SCHOOL,
     UserType.SCHOOL_EXECUTIVE: UserTier.SCHOOL,
+    UserType.PRINCIPAL: UserTier.SCHOOL,
     UserType.TEACHER: UserTier.TEACHER,
     UserType.STUDENT: UserTier.END_USER,
     UserType.PARENT: UserTier.END_USER,
