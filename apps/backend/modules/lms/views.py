@@ -225,6 +225,39 @@ class TeachingDiaryListCreateView(APIView):
         return Response({"success": True, "data": payload, "diary": payload}, status=status.HTTP_201_CREATED)
 
 
+class TeachingDiaryDetailView(APIView):
+    work_division = WorkDivision.TEACHING
+    serializer_class = TeachingDiaryEntrySerializer
+    permission_classes = [HasWorkDivisionAccess]
+
+    def _get_entry(self, request, pk, membership):
+        qs = TeachingDiaryEntry.objects.for_school(request.school.id)
+        if UserType.TEACHER in effective_roles(request) and not request_has_role(
+            request, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE
+        ):
+            teacher_name = (getattr(request.user, "full_name", "") or "").strip()
+            own_q = Q(created_by_id=membership.user_id)
+            if teacher_name:
+                own_q |= Q(teacher_name__iexact=teacher_name)
+            qs = qs.filter(own_q)
+        return get_object_or_404(qs, id=pk)
+
+    def patch(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        entry = self._get_entry(request, pk, membership)
+        serializer = TeachingDiaryEntrySerializer(entry, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        entry = serializer.save(updated_by_id=membership.user_id)
+        payload = TeachingDiaryEntrySerializer(entry).data
+        return Response({"success": True, "data": payload, "diary": payload})
+
+    def delete(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        entry = self._get_entry(request, pk, membership)
+        entry.soft_delete(by_user_id=membership.user_id)
+        return Response({"success": True, "data": {"id": str(pk), "deleted": True}}, status=status.HTTP_200_OK)
+
+
 class LearningResourceListCreateView(APIView):
     work_division = WorkDivision.LEARNING_RESOURCES
     serializer_class = LearningResourceSerializer
@@ -273,7 +306,11 @@ class LearningResourceDetailView(APIView):
         if UserType.TEACHER in effective_roles(request) and not request_has_role(
             request, UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE
         ):
-            qs = qs.filter(created_by_id=membership.user_id)
+            teacher_name = (getattr(request.user, "full_name", "") or "").strip()
+            own_q = Q(created_by_id=membership.user_id)
+            if teacher_name:
+                own_q |= Q(created_by_id__isnull=True, uploaded_by_name__iexact=teacher_name)
+            qs = qs.filter(own_q)
         return get_object_or_404(qs, id=pk)
 
     def patch(self, request, pk):

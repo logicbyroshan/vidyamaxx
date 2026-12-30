@@ -5,6 +5,7 @@ Parity API views for LMS / Teaching:
 """
 
 import csv
+from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
@@ -15,11 +16,39 @@ from common.exceptions import ConflictError
 from common.permissions import (
     HasWorkDivisionAccess,
     IsAuthenticatedTenantMember,
+    IsInstitutionalStaffOrAdmin,
+    effective_roles,
+    request_has_role,
     resolve_user_tenant_context,
 )
 from core.permissions.models import WorkDivision
+from core.users.models import UserType
 from modules.academics.models import GradeClass, Section
 from .models import DailyClassWorkEntry, LessonPlanFieldDefinition
+
+
+def _safe_csv_cell(value) -> str:
+    text = "" if value is None else str(value)
+    if text.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return f"'{text}"
+    return text
+
+
+def _scope_classwork_for_teacher(qs, request, membership):
+    if UserType.TEACHER in effective_roles(request) and not request_has_role(
+        request,
+        UserType.SCHOOL_ADMIN,
+        UserType.SCHOOL_EXECUTIVE,
+        UserType.PRINCIPAL,
+        UserType.PLATFORM_ADMIN,
+        UserType.PLATFORM_EXECUTIVE,
+    ):
+        teacher_name = (getattr(request.user, "full_name", "") or "").strip()
+        own_q = Q(created_by_id=membership.user_id)
+        if teacher_name:
+            own_q |= Q(teacher_name__iexact=teacher_name)
+        return qs.filter(own_q)
+    return qs
 
 
 class DailyClassWorkSerializer(serializers.ModelSerializer):
@@ -84,10 +113,14 @@ class DailyClassWorkListCreateView(APIView):
         return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
 
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         qs = _filter_classwork(
-            DailyClassWorkEntry.objects.for_school(request.school.id).for_branch(branch_id),
+            _scope_classwork_for_teacher(
+                DailyClassWorkEntry.objects.for_school(request.school.id).for_branch(branch_id),
+                request,
+                membership,
+            ),
             request.query_params,
         )
         data = DailyClassWorkSerializer(qs[:500], many=True).data
@@ -112,9 +145,12 @@ class DailyClassWorkDetailView(APIView):
     def patch(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
-        obj = get_object_or_404(
-            DailyClassWorkEntry.objects.for_school(request.school.id).for_branch(branch_id), id=pk
+        qs = _scope_classwork_for_teacher(
+            DailyClassWorkEntry.objects.for_school(request.school.id).for_branch(branch_id),
+            request,
+            membership,
         )
+        obj = get_object_or_404(qs, id=pk)
         ser = DailyClassWorkSerializer(obj, data=request.data, partial=True)
         ser.fields["grade_class"].queryset = GradeClass.objects.for_school(request.school.id).for_branch(branch_id)
         ser.fields["section"].queryset = Section.objects.for_school(request.school.id).for_branch(branch_id)
@@ -123,11 +159,14 @@ class DailyClassWorkDetailView(APIView):
         return Response({"success": True, "data": DailyClassWorkSerializer(obj).data})
 
     def delete(self, request, pk):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
-        obj = get_object_or_404(
-            DailyClassWorkEntry.objects.for_school(request.school.id).for_branch(branch_id), id=pk
+        qs = _scope_classwork_for_teacher(
+            DailyClassWorkEntry.objects.for_school(request.school.id).for_branch(branch_id),
+            request,
+            membership,
         )
+        obj = get_object_or_404(qs, id=pk)
         obj.delete()
         return Response({"success": True, "data": {"id": str(pk), "deleted": True}})
 
@@ -137,10 +176,14 @@ class DailyClassWorkExportView(APIView):
     permission_classes = [HasWorkDivisionAccess]
 
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         qs = _filter_classwork(
-            DailyClassWorkEntry.objects.for_school(request.school.id).for_branch(branch_id),
+            _scope_classwork_for_teacher(
+                DailyClassWorkEntry.objects.for_school(request.school.id).for_branch(branch_id),
+                request,
+                membership,
+            ),
             request.query_params,
         )
         response = HttpResponse(content_type="text/csv; charset=utf-8")
@@ -160,26 +203,25 @@ class DailyClassWorkExportView(APIView):
         ])
         for row in qs[:2000]:
             writer.writerow([
-                row.entry_date.isoformat(),
-                row.period_label,
-                row.class_section_label,
-                row.subject_name,
-                row.teacher_name,
-                row.topic_covered,
-                row.classwork_summary,
-                row.homework_note,
-                row.completion_status,
-                row.remarks,
+                _safe_csv_cell(row.entry_date.isoformat()),
+                _safe_csv_cell(row.period_label),
+                _safe_csv_cell(row.class_section_label),
+                _safe_csv_cell(row.subject_name),
+                _safe_csv_cell(row.teacher_name),
+                _safe_csv_cell(row.topic_covered),
+                _safe_csv_cell(row.classwork_summary),
+                _safe_csv_cell(row.homework_note),
+                _safe_csv_cell(row.completion_status),
+                _safe_csv_cell(row.remarks),
             ])
         return response
 
 
 class LessonPlanFieldListCreateView(APIView):
     work_division = WorkDivision.TEACHING
-    required_action = "manage"
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [IsInstitutionalStaffOrAdmin()]
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
@@ -210,8 +252,7 @@ class LessonPlanFieldListCreateView(APIView):
 
 class LessonPlanFieldDetailView(APIView):
     work_division = WorkDivision.TEACHING
-    required_action = "manage"
-    permission_classes = [HasWorkDivisionAccess]
+    permission_classes = [IsInstitutionalStaffOrAdmin]
 
     def patch(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)

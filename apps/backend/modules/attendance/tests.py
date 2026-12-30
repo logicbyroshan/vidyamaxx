@@ -447,8 +447,8 @@ def test_submit_and_notify_parents_enforce_scope_and_validation(attendance_submi
         **hdr,
     ).status_code == 400
 
-    # Valid targeted notify-parents via SMS & WhatsApp & In-App
-    res_sms = env["c_teacher"].post(
+    # SMS is disallowed for attendance alerts (only in_app, whatsapp, both)
+    res_sms_rejected = env["c_teacher"].post(
         "/api/v1/attendance/notify-parents/",
         {
             "attendance_date": "2026-12-23",
@@ -461,13 +461,30 @@ def test_submit_and_notify_parents_enforce_scope_and_validation(attendance_submi
         format="json",
         **hdr,
     )
-    assert res_sms.status_code == 200
-    assert res_sms.json()["success"] is True
-    assert res_sms.json()["summary"]["channel"] == "sms"
-    assert res_sms.json()["summary"]["students_targeted"] == 1
-    assert res_sms.json()["summary"]["recipients_targeted"] == 1
-    assert res_sms.json()["summary"]["sms_sent"] == 1
-    assert res_sms.json()["summary"]["blocked"] == 0
+    assert res_sms_rejected.status_code == 400
+
+    # Valid targeted notify-parents via combined "both" (In-App + WhatsApp)
+    res_both = env["c_teacher"].post(
+        "/api/v1/attendance/notify-parents/",
+        {
+            "attendance_date": "2026-12-23",
+            "class_section_label": "10-A",
+            "channel": "both",
+            "student_ids": [str(env["s2"].id)],
+            "title": "Early Dismissal Notice",
+            "message_body": "School closes at 1 PM today.",
+        },
+        format="json",
+        **hdr,
+    )
+    assert res_both.status_code == 200
+    assert res_both.json()["success"] is True
+    assert res_both.json()["summary"]["channel"] == "both"
+    assert res_both.json()["summary"]["students_targeted"] == 1
+    assert res_both.json()["summary"]["recipients_targeted"] == 1
+    assert res_both.json()["summary"]["in_app_sent"] == 1
+    assert res_both.json()["summary"]["whatsapp_sent"] == 1
+    assert res_both.json()["summary"]["blocked"] == 0
 
     res_wa_blocked = env["c_teacher"].post(
         "/api/v1/attendance/notify-parents/",

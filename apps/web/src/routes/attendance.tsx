@@ -171,6 +171,32 @@ interface AttendanceSubmissionSummary {
   notifications_dispatched_at: string | null;
 }
 
+type AlertChannelOption = 'in_app' | 'whatsapp' | 'both';
+
+function channelOptionLabel(channel: AlertChannelOption, isHindi: boolean): string {
+  if (channel === 'in_app') return 'In-App';
+  if (channel === 'whatsapp') return 'WhatsApp';
+  return isHindi ? 'दोनों (In-App + WhatsApp)' : 'Both (In-App + WhatsApp)';
+}
+
+function channelOptionToList(channel: AlertChannelOption): Array<'in_app' | 'whatsapp'> {
+  if (channel === 'in_app') return ['in_app'];
+  if (channel === 'whatsapp') return ['whatsapp'];
+  return ['in_app', 'whatsapp'];
+}
+
+interface NotifyParentsSummary {
+  channel: string;
+  students_targeted: number;
+  recipients_targeted: number;
+  delivered: number;
+  sent: number;
+  in_app_sent: number;
+  whatsapp_sent: number;
+  blocked: number;
+  failed: number;
+}
+
 interface SubmitAttendanceResponse {
   success: boolean;
   submission: AttendanceSubmissionSummary;
@@ -328,6 +354,11 @@ function AttendancePage() {
   const [isSavingBulk, setIsSavingBulk] = React.useState(false);
   const [isSubmitDialogOpen, setIsSubmitDialogOpen] = React.useState(false);
   const [submitCorrectionReason, setSubmitCorrectionReason] = React.useState('');
+  const [submitChannel, setSubmitChannel] = React.useState<AlertChannelOption>('both');
+  const [isAbsentAlertDialogOpen, setIsAbsentAlertDialogOpen] = React.useState(false);
+  const [absentAlertChannel, setAbsentAlertChannel] = React.useState<AlertChannelOption>('both');
+  const [absentAlertMessage, setAbsentAlertMessage] = React.useState('');
+  const [isSendingAbsentAlert, setIsSendingAbsentAlert] = React.useState(false);
   const [confirmAction, setConfirmAction] = React.useState<
     { type: 'markAll' } | { type: 'leave'; id: string; name: string; decision: 'Approved' | 'Rejected' } | null
   >(null);
@@ -549,7 +580,7 @@ function AttendancePage() {
         attendance_date: selectedDate,
         class_section_label: selectedClass,
         ...(reason ? { correction_reason: reason } : {}),
-        notify_channels: ['in_app', 'whatsapp'],
+        notify_channels: channelOptionToList(submitChannel),
         notify_statuses: ['absent'],
         entries,
       });
@@ -593,7 +624,69 @@ function AttendancePage() {
     key,
     selectedClass,
     selectedDate,
+    submitChannel,
     submitCorrectionReason,
+  ]);
+
+  const handleOpenAbsentAlertDialog = React.useCallback(() => {
+    setAbsentAlertMessage(
+      isHindi
+        ? `प्रिय अभिभावक, आपका बच्चा आज (${selectedDate}) विद्यालय से अनुपस्थित है। कृपया आवश्यकतानुसार कक्षा शिक्षक को सूचित करें।`
+        : `Dear Parent, your ward was marked absent on ${selectedDate}. Please contact the class teacher if this was unplanned.`
+    );
+    setIsAbsentAlertDialogOpen(true);
+  }, [isHindi, selectedDate]);
+
+  const handleSendAbsentAlert = React.useCallback(async () => {
+    const absentRows = studentRoster.filter((s) => s.status === 'Absent');
+    if (isSendingAbsentAlert || absentRows.length === 0) return;
+    setIsSendingAbsentAlert(true);
+    try {
+      const admissionNumbers = absentRows.map((s) => s.admNo.trim()).filter(Boolean);
+      const res = await apiClient.post<{ success: boolean; summary: NotifyParentsSummary }>(
+        API_ENDPOINTS.ATTENDANCE.NOTIFY_PARENTS,
+        {
+          attendance_date: selectedDate,
+          class_section_label: selectedClass,
+          channel: absentAlertChannel,
+          ...(admissionNumbers.length === absentRows.length && admissionNumbers.length > 0
+            ? { admission_numbers: admissionNumbers }
+            : { student_ids: absentRows.map((s) => s.id) }),
+          title: isHindi ? `अनुपस्थिति सूचना (${selectedDate})` : `Absence Alert (${selectedDate})`,
+          message_body: absentAlertMessage.trim(),
+        }
+      );
+      const s = res.data.summary;
+      setIsAbsentAlertDialogOpen(false);
+      await client.invalidateQueries({ queryKey: ['attendance-parent-alert-logs'] });
+      showToast({
+        type: 'success',
+        duration: 5000,
+        title: isHindi
+          ? `अनुपस्थित अलर्ट भेजे गए (${channelOptionLabel(absentAlertChannel, true)})`
+          : `Absent alerts sent (${channelOptionLabel(absentAlertChannel, false)})`,
+        description: isHindi
+          ? `In-App: ${s?.in_app_sent ?? 0} · WhatsApp: ${s?.whatsapp_sent ?? 0} · अवरुद्ध: ${s?.blocked ?? 0}`
+          : `In-App: ${s?.in_app_sent ?? 0} · WhatsApp: ${s?.whatsapp_sent ?? 0} · Blocked: ${s?.blocked ?? 0}`,
+      });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: isHindi ? 'अनुपस्थित अलर्ट भेजने में विफल' : 'Could not send absent alerts',
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setIsSendingAbsentAlert(false);
+    }
+  }, [
+    absentAlertChannel,
+    absentAlertMessage,
+    client,
+    isHindi,
+    isSendingAbsentAlert,
+    selectedClass,
+    selectedDate,
+    studentRoster,
   ]);
 
   const unsavedGuard = useUnsavedChangesGuard({
@@ -1306,51 +1399,72 @@ function AttendancePage() {
                   {isHindi ? `${dirtyCount} ड्राफ़्ट` : `${dirtyCount} Draft`}
                 </VFButton>
               )}
+              {absentCount > 0 && (
+                <VFButton
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-[4px] border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100 font-bold"
+                  disabled={isSavingBulk || isSendingAbsentAlert}
+                  onClick={handleOpenAbsentAlertDialog}
+                  leftIcon={<Send className="h-3.5 w-3.5 text-rose-700" />}
+                >
+                  {isHindi ? `अनुपस्थित अलर्ट (${absentCount})` : `Send Absent Alert (${absentCount})`}
+                </VFButton>
+              )}
               <VFButton
                 type="button"
                 size="sm"
-                variant="primary"
-                className="h-8 rounded-[4px]"
+                variant={submission?.is_submitted && dirtyCount === 0 ? 'success' : 'primary'}
+                className={cn(
+                  'h-8 rounded-[4px]',
+                  submission?.is_submitted && dirtyCount === 0 && 'disabled:opacity-100'
+                )}
                 disabled={
                   isSavingBulk ||
                   !selectedClass ||
                   (dirtyCount === 0 &&
-                    !(
-                      studentRoster.some((s) => s.canMark && s.status !== 'Unmarked') &&
-                      !submission?.is_submitted
-                    ))
+                    (Boolean(submission?.is_submitted) ||
+                      !studentRoster.some((s) => s.canMark && s.status !== 'Unmarked')))
                 }
                 isLoading={isSavingBulk}
+                title={
+                  submission?.is_submitted && dirtyCount === 0
+                    ? `${submission.submitted_by_name ? `${submission.submitted_by_name} · ` : ''}${
+                        submission.submitted_at
+                          ? new Date(submission.submitted_at).toLocaleString(isHindi ? 'hi-IN' : 'en-IN', {
+                              dateStyle: 'medium',
+                              timeStyle: 'short',
+                            })
+                          : ''
+                      } · In-App: ${submission.in_app_sent_count ?? 0} · WhatsApp: ${submission.whatsapp_sent_count ?? 0} · ${isHindi ? 'अवरुद्ध' : 'Blocked'}: ${submission.blocked_count ?? 0}`
+                    : undefined
+                }
                 onClick={() => {
                   setSubmitCorrectionReason('');
                   setIsSubmitDialogOpen(true);
                 }}
-                leftIcon={<Send className="h-3.5 w-3.5" />}
+                leftIcon={
+                  submission?.is_submitted && dirtyCount === 0 ? (
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" />
+                  )
+                }
               >
-                {isHindi ? 'उपस्थिति सबमिट करें' : 'Submit Attendance'}
+                {submission?.is_submitted && dirtyCount === 0
+                  ? isHindi
+                    ? 'सबमिट हो गया'
+                    : 'Submitted'
+                  : isHindi
+                    ? 'उपस्थिति सबमिट करें'
+                    : 'Submit Attendance'}
                 {dirtyCount > 0 && (
                   <span className="ml-1 inline-flex items-center justify-center rounded-[3px] bg-white/20 px-1.5 py-0.5 text-[10px] font-bold leading-[1.2]">
                     {dirtyCount}
                   </span>
                 )}
               </VFButton>
-              {submission?.is_submitted && dirtyCount === 0 && (
-                <VFBadge
-                  variant="success"
-                  className="shrink-0 h-8 px-2.5 text-xs font-bold rounded-[4px] gap-1.5"
-                  title={`${submission.submitted_by_name ? `${submission.submitted_by_name} · ` : ''}${
-                    submission.submitted_at
-                      ? new Date(submission.submitted_at).toLocaleString(isHindi ? 'hi-IN' : 'en-IN', {
-                          dateStyle: 'medium',
-                          timeStyle: 'short',
-                        })
-                      : ''
-                  } · In-App: ${submission.in_app_sent_count ?? 0} · WhatsApp: ${submission.whatsapp_sent_count ?? 0} · ${isHindi ? 'अवरुद्ध' : 'Blocked'}: ${submission.blocked_count ?? 0}`}
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                  {isHindi ? 'सबमिट' : 'Submitted'}
-                </VFBadge>
-              )}
             </div>
           </VFPageToolbar>
 
@@ -1416,36 +1530,6 @@ function AttendancePage() {
               {isHindi ? 'उपस्थिति रजिस्टर लोड नहीं हो सका।' : 'Could not load the attendance register.'}
               <VFButton variant="outline" size="sm" onClick={() => void roster.refetch()}>
                 {isHindi ? 'फिर कोशिश करें' : 'Retry'}
-              </VFButton>
-            </div>
-          )}
-
-          {/* Absentee Action Strip (visible when class has absent students) */}
-          {absentCount > 0 && dirtyCount === 0 && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="shrink-0 flex items-center justify-between gap-3 px-3 py-1.5 rounded-[4px] border border-rose-200 bg-rose-50/70 text-xs font-medium text-rose-900"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <Send className="h-3.5 w-3.5 shrink-0 text-rose-700" />
-                <span className="truncate">
-                  {isHindi
-                    ? `${absentCount} छात्र अनुपस्थित चिह्नित हैं — अभिभावकों को सहमति-आधारित In-App व WhatsApp अलर्ट भेजने के लिए तैयार।`
-                    : `${absentCount} student${absentCount > 1 ? 's' : ''} marked absent — ready to send consent-gated In-App & WhatsApp parent alerts.`}
-                </span>
-              </div>
-              <VFButton
-                size="sm"
-                variant="outline"
-                className="h-7 shrink-0 rounded-[4px] border-rose-300 bg-white text-rose-800 hover:bg-rose-100 text-[11px] font-bold"
-                onClick={() => {
-                  setSubmitCorrectionReason('');
-                  setIsSubmitDialogOpen(true);
-                }}
-                leftIcon={<Send className="h-3 w-3" />}
-              >
-                {isHindi ? 'अभिभावक अलर्ट' : 'Alert Parents'}
               </VFButton>
             </div>
           )}
@@ -2058,10 +2142,37 @@ function AttendancePage() {
             </div>
           </div>
 
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+              {isHindi ? 'अभिभावक अलर्ट चैनल चुनें' : 'Alert Channel'}
+            </p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {([
+                { id: 'in_app', label: 'In-App' },
+                { id: 'whatsapp', label: 'WhatsApp' },
+                { id: 'both', label: isHindi ? 'दोनों' : 'Both' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setSubmitChannel(opt.id)}
+                  className={cn(
+                    'h-8 px-2 rounded-[4px] border text-xs font-bold cursor-pointer transition-colors',
+                    submitChannel === opt.id
+                      ? 'bg-primary border-orange-800/70 text-white'
+                      : 'bg-slate-100 border-slate-300 text-slate-900 hover:bg-slate-200'
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="rounded-[4px] border border-cyan-300 bg-cyan-50/70 px-3 py-2 text-xs text-cyan-950 leading-relaxed">
             {isHindi
-              ? 'सबमिट करने पर अनुपस्थित छात्रों के लिंक अभिभावकों को स्वतः In-App और WhatsApp अलर्ट भेजे जाएँगे (सहमति-आधारित)।'
-              : 'Submitting will automatically trigger consent-gated In-App & WhatsApp alerts to linked parents of absent students.'}
+              ? `सबमिट करने पर अनुपस्थित छात्रों के लिंक अभिभावकों को सहमति-आधारित ${channelOptionLabel(submitChannel, true)} अलर्ट भेजे जाएँगे।`
+              : `Submitting will automatically send consent-gated ${channelOptionLabel(submitChannel, false)} alerts to linked parents of absent students.`}
           </div>
 
           {hasExistingSavedChanges && (
@@ -2077,6 +2188,89 @@ function AttendancePage() {
               onChange={(e) => setSubmitCorrectionReason(e.target.value)}
             />
           )}
+        </div>
+      </VFDialog>
+
+      {/* Send Absent Alert Dialog (In-App, WhatsApp, or Both — no SMS) */}
+      <VFDialog
+        isOpen={isAbsentAlertDialogOpen}
+        onClose={() => {
+          if (!isSendingAbsentAlert) setIsAbsentAlertDialogOpen(false);
+        }}
+        title={isHindi ? 'अनुपस्थित छात्रों के अभिभावकों को अलर्ट भेजें' : 'Send Absent Alert to Parents'}
+        description={`${selectedClass} · ${selectedDate} · ${absentCount} ${isHindi ? 'अनुपस्थित छात्र' : 'absent student' + (absentCount > 1 ? 's' : '')}`}
+        className="max-w-md"
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton
+              variant="outline"
+              size="sm"
+              className="rounded-[4px]"
+              disabled={isSendingAbsentAlert}
+              onClick={() => setIsAbsentAlertDialogOpen(false)}
+            >
+              {t('action.cancel')}
+            </VFButton>
+            <VFButton
+              variant="primary"
+              size="sm"
+              className="rounded-[4px]"
+              isLoading={isSendingAbsentAlert}
+              disabled={absentCount === 0}
+              leftIcon={<Send className="h-3.5 w-3.5" />}
+              onClick={() => void handleSendAbsentAlert()}
+            >
+              {isHindi ? `अलर्ट भेजें (${absentCount})` : `Send Alert (${absentCount})`}
+            </VFButton>
+          </div>
+        }
+      >
+        <div className="space-y-2.5">
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+              {isHindi ? 'चैनल चुनें (केवल 3 विकल्प)' : 'Notification Channel'}
+            </p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {([
+                { id: 'in_app', label: 'In-App' },
+                { id: 'whatsapp', label: 'WhatsApp' },
+                { id: 'both', label: isHindi ? 'दोनों' : 'Both' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setAbsentAlertChannel(opt.id)}
+                  className={cn(
+                    'h-8 px-2 rounded-[4px] border text-xs font-bold cursor-pointer transition-colors',
+                    absentAlertChannel === opt.id
+                      ? 'bg-primary border-orange-800/70 text-white'
+                      : 'bg-slate-100 border-slate-300 text-slate-900 hover:bg-slate-200'
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="absent-alert-msg" className="text-xs font-bold text-foreground">
+              {isHindi ? 'संदेश' : 'Message'}
+            </label>
+            <textarea
+              id="absent-alert-msg"
+              rows={4}
+              value={absentAlertMessage}
+              onChange={(e) => setAbsentAlertMessage(e.target.value)}
+              className="w-full rounded-[4px] border border-border bg-white px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          </div>
+
+          <div className="rounded-[4px] border border-orange-300 bg-orange-50/70 px-3 py-2 text-[11px] text-orange-950 leading-relaxed">
+            {isHindi
+              ? `चयनित माध्यम: ${channelOptionLabel(absentAlertChannel, true)} · केवल उन्हीं अभिभावकों को डिलीवरी होगी जिन्होंने सहमति (opt-in) दी है।`
+              : `Selected channel: ${channelOptionLabel(absentAlertChannel, false)} · Consent-gated delivery applies to linked guardians.`}
+          </div>
         </div>
       </VFDialog>
 

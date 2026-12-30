@@ -149,6 +149,7 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
 
   const urlTab = React.useMemo<'give' | 'review'>(() => {
     if (isFamilyRole) return 'review';
+    if (embedded) return 'give';
     try {
       const v = new URLSearchParams(location.searchStr || '').get('view');
       if (v === 'review' || v === 'give') return v;
@@ -156,19 +157,21 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
       // ignore malformed query string
     }
     return 'give';
-  }, [isFamilyRole, location.searchStr]);
+  }, [embedded, isFamilyRole, location.searchStr]);
 
   const [activeTab, setActiveTabState] = React.useState<'give' | 'review'>(urlTab);
   React.useEffect(() => {
-    setActiveTabState(urlTab);
-  }, [urlTab]);
+    if (!embedded) setActiveTabState(urlTab);
+  }, [embedded, urlTab]);
   const setActiveTab = React.useCallback(
     (next: 'give' | 'review') => {
       const resolved = isFamilyRole ? 'review' : next;
       setActiveTabState(resolved);
-      navigate({ to: '/homework', search: { view: resolved } as never });
+      if (!embedded) {
+        navigate({ to: '/homework', search: { view: resolved } as never });
+      }
     },
-    [isFamilyRole, navigate]
+    [embedded, isFamilyRole, navigate]
   );
 
   React.useEffect(() => {

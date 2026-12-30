@@ -14,6 +14,7 @@ import {
 } from '@vidyafloww/ui';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { Download, FileSpreadsheet, Plus, Settings2, Trash2 } from 'lucide-react';
+import { useGlobalStore } from '../../stores/globalStore';
 import { useTranslation } from '../../hooks/useTranslation';
 
 export interface DailyClassWorkRow {
@@ -44,11 +45,14 @@ export interface LessonPlanFieldRow {
 export function ClassWorkAndFieldsPanel({
   mode,
   classOptions,
+  subjectOptions = [],
 }: {
   mode: 'classwork' | 'lp-fields';
   classOptions: Array<{ label: string; value: string }>;
+  subjectOptions?: Array<{ label: string; value: string }>;
 }) {
   const { lang } = useTranslation();
+  const { currentUser } = useGlobalStore();
   const isHindi = lang === 'hi';
   const tr = (en: string, hi: string) => (isHindi ? hi : en);
   const qc = useQueryClient();
@@ -61,13 +65,25 @@ export function ClassWorkAndFieldsPanel({
 
   const [entryDate, setEntryDate] = React.useState(() => new Date().toISOString().slice(0, 10));
   const [periodLabel, setPeriodLabel] = React.useState('Period 1');
-  const [classLabel, setClassLabel] = React.useState('');
-  const [subjectName, setSubjectName] = React.useState('');
-  const [teacherName, setTeacherName] = React.useState('');
+  const [classLabel, setClassLabel] = React.useState(() => classOptions[0]?.value || '');
+  const [subjectName, setSubjectName] = React.useState(() => subjectOptions[0]?.value || '');
+  const [teacherName, setTeacherName] = React.useState(() => currentUser?.full_name || '');
   const [topicCovered, setTopicCovered] = React.useState('');
   const [cwSummary, setCwSummary] = React.useState('');
   const [hwNote, setHwNote] = React.useState('');
   const [cwStatus, setCwStatus] = React.useState<DailyClassWorkRow['completion_status']>('Completed');
+
+  React.useEffect(() => {
+    if (!classLabel && classOptions.length > 0) setClassLabel(classOptions[0].value);
+  }, [classLabel, classOptions]);
+
+  React.useEffect(() => {
+    if (!subjectName && subjectOptions.length > 0) setSubjectName(subjectOptions[0].value);
+  }, [subjectName, subjectOptions]);
+
+  React.useEffect(() => {
+    if (!teacherName && currentUser?.full_name) setTeacherName(currentUser.full_name);
+  }, [teacherName, currentUser?.full_name]);
 
   const classWorkQuery = useQuery({
     queryKey: ['teaching', 'class-work', dateFrom, dateTo, cwClassFilter, cwStatusFilter],
@@ -103,7 +119,23 @@ export function ClassWorkAndFieldsPanel({
       qc.invalidateQueries({ queryKey: ['teaching', 'class-work'] });
     },
     onError: (err: any) => {
-      toast.error(err?.response?.data?.message || tr('Failed to save class-work entry.', 'क्लास-वर्क सहेजने में विफल।'));
+      toast.error(
+        err?.response?.data?.message ||
+          err?.message ||
+          tr('Failed to save class-work entry.', 'क्लास-वर्क सहेजने में विफल।')
+      );
+    },
+  });
+
+  const updateCwStatusMutation = useMutation({
+    mutationFn: async ({ id, completion_status }: { id: string; completion_status: DailyClassWorkRow['completion_status'] }) =>
+      apiClient.patch(`/api/v1/teaching/class-work/${id}/`, { completion_status }),
+    onSuccess: () => {
+      toast.success(tr('Status updated.', 'स्थिति अपडेट हुई।'));
+      qc.invalidateQueries({ queryKey: ['teaching', 'class-work'] });
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || err?.message || tr('Update failed.', 'अपडेट विफल रहा।'));
     },
   });
 
@@ -112,6 +144,9 @@ export function ClassWorkAndFieldsPanel({
     onSuccess: () => {
       toast.success(tr('Entry removed.', 'प्रविष्टि हटाई गई।'));
       qc.invalidateQueries({ queryKey: ['teaching', 'class-work'] });
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || err?.message || tr('Failed to remove entry.', 'हटाने में विफल।'));
     },
   });
 
@@ -174,7 +209,11 @@ export function ClassWorkAndFieldsPanel({
       qc.invalidateQueries({ queryKey: ['teaching', 'lesson-plan-fields'] });
     },
     onError: (err: any) => {
-      toast.error(err?.response?.data?.message || tr('Failed to create field.', 'फ़ील्ड बनाने में विफल।'));
+      toast.error(
+        err?.response?.data?.message ||
+          err?.message ||
+          tr('Failed to create field.', 'फ़ील्ड बनाने में विफल।')
+      );
     },
   });
 
@@ -183,6 +222,9 @@ export function ClassWorkAndFieldsPanel({
     onSuccess: () => {
       toast.success(tr('Field removed.', 'फ़ील्ड हटाया गया।'));
       qc.invalidateQueries({ queryKey: ['teaching', 'lesson-plan-fields'] });
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || err?.message || tr('Failed to remove field.', 'फ़ील्ड हटाने में विफल।'));
     },
   });
 
@@ -320,8 +362,26 @@ export function ClassWorkAndFieldsPanel({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1 border-t border-border/60">
           <VFDatePicker size="sm" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} />
           <VFInput className="h-8" placeholder={tr('Period (e.g. Period 2)', 'पीरियड')} value={periodLabel} onChange={(e) => setPeriodLabel(e.target.value)} />
-          <VFInput className="h-8" placeholder={tr('Class-Section (e.g. Class 10-A) *', 'कक्षा-सेक्शन *')} value={classLabel} onChange={(e) => setClassLabel(e.target.value)} />
-          <VFInput className="h-8" placeholder={tr('Subject *', 'विषय *')} value={subjectName} onChange={(e) => setSubjectName(e.target.value)} />
+          {classOptions.length > 0 ? (
+            <VFSelect
+              size="sm"
+              value={classLabel}
+              onChange={(e) => setClassLabel(String(e.target.value))}
+              options={classOptions}
+            />
+          ) : (
+            <VFInput className="h-8" placeholder={tr('Class-Section (e.g. Class 10-A) *', 'कक्षा-सेक्शन *')} value={classLabel} onChange={(e) => setClassLabel(e.target.value)} />
+          )}
+          {subjectOptions.length > 0 ? (
+            <VFSelect
+              size="sm"
+              value={subjectName}
+              onChange={(e) => setSubjectName(String(e.target.value))}
+              options={subjectOptions}
+            />
+          ) : (
+            <VFInput className="h-8" placeholder={tr('Subject *', 'विषय *')} value={subjectName} onChange={(e) => setSubjectName(e.target.value)} />
+          )}
           <VFInput className="h-8" placeholder={tr('Teacher Name', 'शिक्षक का नाम')} value={teacherName} onChange={(e) => setTeacherName(e.target.value)} />
           <VFInput className="h-8" placeholder={tr('Topic Covered *', 'पढ़ाया गया विषय *')} value={topicCovered} onChange={(e) => setTopicCovered(e.target.value)} />
           <VFInput className="h-8" placeholder={tr('Classwork Summary', 'क्लासवर्क सारांश')} value={cwSummary} onChange={(e) => setCwSummary(e.target.value)} />
@@ -373,9 +433,23 @@ export function ClassWorkAndFieldsPanel({
                 accessorKey: 'completion_status',
                 header: tr('Status', 'स्थिति'),
                 cell: (r) => (
-                  <VFBadge variant={r.completion_status === 'Completed' ? 'primary' : 'outline'} className="text-[11px] rounded-[2px]">
-                    {r.completion_status}
-                  </VFBadge>
+                  <VFSelect
+                    size="sm"
+                    value={r.completion_status}
+                    wrapperClassName="w-28"
+                    onChange={(e) =>
+                      updateCwStatusMutation.mutate({
+                        id: r.id,
+                        completion_status: String(e.target.value) as DailyClassWorkRow['completion_status'],
+                      })
+                    }
+                    options={[
+                      { label: tr('Completed', 'पूर्ण'), value: 'Completed' },
+                      { label: tr('In Progress', 'प्रगति पर'), value: 'In Progress' },
+                      { label: tr('Pending', 'लंबित'), value: 'Pending' },
+                      { label: tr('Deferred', 'स्थगित'), value: 'Deferred' },
+                    ]}
+                  />
                 ),
               },
               {
