@@ -468,6 +468,23 @@ function useTeacherClassroomWorkspace(
   const [homework, setHomework] = React.useState<TeacherHomeworkRow[]>([]);
   const [tasks, setTasks] = React.useState<TeacherTaskRow[]>([]);
   const [leaves, setLeaves] = React.useState<TeacherLeaveRow[]>([]);
+  const [summaryStats, setSummaryStats] = React.useState<{
+    class_teacher_of: string[];
+    assigned_classes: string[];
+    assigned_subjects: Array<{
+      id: string;
+      class_name: string;
+      subject_name: string;
+      subject_code: string;
+      completed_chapters: number;
+      total_chapters: number;
+      weekly_periods: number;
+    }>;
+    students_on_leave_count: number;
+    chapters_completed: number;
+    chapters_total: number;
+    pending_tasks_count: number;
+  } | null>(null);
   const [unavailable, setUnavailable] = React.useState<string[]>([]);
   const [togglingTaskId, setTogglingTaskId] = React.useState<string | null>(null);
 
@@ -489,7 +506,16 @@ function useTeacherClassroomWorkspace(
         }
       }
     };
+    const loadSummary = async () => {
+      try {
+        const res = await apiClient.get('/api/v1/analytics/teacher-dashboard/', { params, signal });
+        if (!signal.aborted) setSummaryStats(res.data?.data ?? res.data);
+      } catch {
+        if (!signal.aborted) setSummaryStats(null);
+      }
+    };
     void Promise.all([
+      loadSummary(),
       showTimetable && load('timetable', API_ENDPOINTS.TIMETABLE.ENTRIES, setTimetable),
       showHomework && load('homework', API_ENDPOINTS.HOMEWORK.ASSIGNMENTS, setHomework),
       showTasks && load('tasks', '/api/v1/operations/tasks/', setTasks),
@@ -864,10 +890,43 @@ function useTeacherClassroomWorkspace(
     unavailable,
     cards,
     metrics: [
-      { id: 'timetable', visible: showTimetable, title: t('nav.timetable'), value: todayPeriods.length, icon: Calendar, accent: 'blue' },
-      { id: 'homework', visible: showHomework, title: t('nav.homework'), value: activeHomework.length, icon: BookMarked, accent: 'cyan' },
-      { id: 'tasks', visible: showTasks, title: t('nav.tasks'), value: pendingTasks.length, icon: ListChecks, accent: 'emerald' },
-      { id: 'leave', visible: showLeave, title: t('nav.leave'), value: pendingLeaves.length, icon: CalendarOff, accent: 'purple' },
+      {
+        id: 'students-on-leave',
+        visible: true,
+        title: isHindi ? 'कक्षा के छात्र अवकाश पर' : 'Students on Leave',
+        value: summaryStats?.students_on_leave_count ?? 0,
+        icon: CalendarOff,
+        accent: 'amber',
+      },
+      {
+        id: 'chapters-completed',
+        visible: true,
+        title: isHindi ? 'पूर्ण अध्याय' : 'Chapters Completed',
+        value:
+          summaryStats && summaryStats.chapters_total > 0
+            ? `${summaryStats.chapters_completed} / ${summaryStats.chapters_total}`
+            : '0 / 0',
+        icon: BookMarked,
+        accent: 'emerald',
+      },
+      {
+        id: 'tasks',
+        visible: showTasks,
+        title: isHindi ? 'लंबित कार्य' : 'Pending Tasks',
+        value: summaryStats ? summaryStats.pending_tasks_count : pendingTasks.length,
+        icon: ListChecks,
+        accent: 'blue',
+      },
+      {
+        id: 'my-classes',
+        visible: showTimetable,
+        title: isHindi ? 'मेरी कक्षाएँ' : 'My Class & Periods',
+        value: summaryStats?.class_teacher_of?.length
+          ? `${summaryStats.class_teacher_of[0]} (${todayPeriods.length})`
+          : todayPeriods.length,
+        icon: Calendar,
+        accent: 'cyan',
+      },
     ] as const,
   };
 }

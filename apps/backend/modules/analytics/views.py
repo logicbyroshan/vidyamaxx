@@ -336,6 +336,134 @@ class DashboardCommandSummaryView(APIView):
         return Response({"success": True, "data": payload, **payload})
 
 
+class TeacherDashboardSummaryView(APIView):
+    """Backs the Teacher Dashboard stat cards: students on leave in my class, chapters completed, tasks, classes/periods."""
+
+    permission_classes = [IsInstitutionalStaffOrAdmin]
+
+    def get(self, request):
+        from modules.academics.models import ClassSubjectMapping, SyllabusProgress
+        from modules.events.models import PersonalTask
+
+        membership = resolve_user_tenant_context(request, require_school=True)
+        school = request.school
+        branch_id = getattr(request.branch, "id", None)
+        today = timezone.localdate()
+
+        staff = (
+            StaffProfile.objects.for_school(school.id)
+            .filter(Q(user_id=membership.user_id) | Q(membership_id=membership.id))
+            .first()
+        )
+
+        # Class-teacher sections assigned to this teacher
+        class_labels: list[str] = []
+        if staff:
+            ct_sections = (
+                Section.objects.for_school(school.id)
+                .filter(class_teacher_id=staff.id)
+                .select_related("grade_class")
+            )
+            for sec in ct_sections:
+                class_labels.append(f"{sec.grade_class.name}-{sec.name}")
+            if not class_labels and staff.class_mentor_label:
+                class_labels.append(staff.class_mentor_label)
+
+        # Students of my class on leave today (from LeaveApplication + StudentAttendanceRecord medical_leave)
+        students_on_leave_count = 0
+        students_on_leave_list: list[dict] = []
+        if class_labels:
+            leave_qs = LeaveApplication.objects.for_school(school.id).filter(
+                applicant_type=LeaveApplication.ApplicantType.STUDENT,
+                class_or_dept__in=class_labels,
+                from_date__lte=today,
+                to_date__gte=today,
+            ).exclude(status=LeaveApplication.Status.REJECTED)
+            seen_codes = set()
+            for lv in leave_qs:
+                seen_codes.add(lv.applicant_code)
+                students_on_leave_list.append({
+                    "id": str(lv.id),
+                    "name": lv.applicant_name,
+                    "class_section": lv.class_or_dept,
+                    "status": lv.status,
+                    "leave_type": lv.leave_type,
+                })
+            att_leave_qs = StudentAttendanceRecord.objects.for_school(school.id).filter(
+                class_section_label__in=class_labels,
+                attendance_date=today,
+                status=StudentAttendanceRecord.Status.MEDICAL_LEAVE,
+            )
+            for rec in att_leave_qs:
+                if rec.admission_number not in seen_codes:
+                    seen_codes.add(rec.admission_number)
+                    students_on_leave_list.append({
+                        "id": str(rec.id),
+                        "name": rec.student_name,
+                        "class_section": rec.class_section_label,
+                        "status": "Medical Leave",
+                        "leave_type": "Medical Leave",
+                    })
+            students_on_leave_count = len(seen_codes)
+
+        # Chapters completed across subjects assigned to this teacher
+        completed_chapters = 0
+        total_chapters = 0
+        assigned_subjects: list[dict] = []
+        if staff:
+            mappings = list(
+                ClassSubjectMapping.objects.for_school(school.id)
+                .filter(teacher_in_charge__iexact=staff.full_name)
+                .select_related("grade_class", "subject")
+            )
+            prog_map = {
+                str(p.mapping_id): p.chapters or []
+                for p in SyllabusProgress.objects.for_school(school.id).filter(
+                    mapping_id__in=[m.id for m in mappings]
+                )
+            }
+            for m in mappings:
+                chapters = prog_map.get(str(m.id), [])
+                ch_tot = len(chapters) if chapters else int(m.syllabus_chapters or 0)
+                ch_done = sum(1 for c in chapters if str(c.get("status", "")).lower() == "completed")
+                total_chapters += ch_tot
+                completed_chapters += ch_done
+                assigned_subjects.append({
+                    "id": str(m.id),
+                    "class_name": m.grade_class.name,
+                    "subject_name": m.subject.name,
+                    "subject_code": m.subject.code,
+                    "completed_chapters": ch_done,
+                    "total_chapters": ch_tot,
+                    "weekly_periods": m.weekly_periods,
+                })
+
+        # Pending tasks for this teacher
+        pending_tasks_count = PersonalTask.objects.for_school(school.id).filter(
+            owner=membership,
+            done=False,
+        ).count()
+
+        # Assigned class-sections from timetable + class mentor
+        assigned_classes = list(staff.assigned_classes_json or []) if staff else []
+        for lbl in class_labels:
+            if lbl not in assigned_classes:
+                assigned_classes.append(lbl)
+
+        payload = {
+            "class_teacher_of": class_labels,
+            "assigned_classes": assigned_classes,
+            "assigned_subjects": assigned_subjects,
+            "students_on_leave_count": students_on_leave_count,
+            "students_on_leave": students_on_leave_list[:10],
+            "chapters_completed": completed_chapters,
+            "chapters_total": total_chapters,
+            "pending_tasks_count": pending_tasks_count,
+            "staff_linked": bool(staff),
+        }
+        return Response({"success": True, "data": payload, **payload})
+
+
 class InstitutionalStatisticsView(APIView):
     """Backs `/statistics` (`apps/web/src/routes/statistics.tsx`) with live DB aggregations."""
 
