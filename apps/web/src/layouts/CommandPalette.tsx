@@ -108,7 +108,7 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
 export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const navigate = useNavigate();
   const { lang } = useTranslation();
-  const { currentUser, activeMembership, memberships, responsibilities, teacherModules } = useGlobalStore();
+  const { currentUser, activeMembership, memberships, responsibilities, teacherModules, executiveAccess } = useGlobalStore();
   const effectiveRoles = React.useMemo(
     () => getEffectiveUserRoles(activeMembership, memberships, currentUser?.user_type),
     [activeMembership, memberships, currentUser?.user_type],
@@ -329,6 +329,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
           responsibilities,
           disabledModules,
           teacherModules,
+          executiveAccess,
         },
         {
           view: cmd.view,
@@ -336,7 +337,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
         }
       )
     );
-  }, [navigate, onClose, effectiveRoles, responsibilities, disabledModules, teacherModules]);
+  }, [navigate, onClose, effectiveRoles, responsibilities, disabledModules, teacherModules, executiveAccess]);
 
   // Filter commands by active category tab
   const filteredCommands = React.useMemo(() => {

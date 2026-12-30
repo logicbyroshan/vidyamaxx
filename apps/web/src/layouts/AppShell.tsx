@@ -289,6 +289,7 @@ export function AppShell() {
           memberships: me.memberships ?? [],
           responsibilities: me.responsibilities ?? [],
           teacherModules: Array.isArray(me.teacher_modules) ? me.teacher_modules : null,
+          executiveAccess: me.executive_access ?? null,
           classScope: me.class_scope ?? null,
         });
 
@@ -585,6 +586,7 @@ export function AppShell() {
     );
   }
 
+  const executiveAccess = useGlobalStore((s) => s.executiveAccess);
   const hasRouteAccess = isWorkspaceTargetAllowed(
     location.pathname,
     {
@@ -592,6 +594,7 @@ export function AppShell() {
       responsibilities,
       disabledModules,
       teacherModules,
+      executiveAccess,
     },
     { view: viewParam }
   );

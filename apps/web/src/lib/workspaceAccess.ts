@@ -7,15 +7,21 @@ import {
 import { mergedModuleForView } from './mergedModuleViews';
 import { ALWAYS_ENABLED_MODULE_IDS } from './schoolModules';
 
+export interface ExecutiveAccessConfig {
+  modules: string[];
+  actions: string[];
+}
+
 export interface WorkspaceAccessOptions {
   effectiveRoles: Role[];
   responsibilities?: ResponsibilityLike[];
   disabledModules?: string[];
   teacherModules?: string[] | null;
+  executiveAccess?: ExecutiveAccessConfig | null;
   moduleAccessKnown?: boolean;
 }
 
-const SCHOOL_ONLY_ROLES: Role[] = [ROLES.SCHOOL_ADMIN, ROLES.SCHOOL_EXECUTIVE];
+const SCHOOL_ONLY_ROLES: Role[] = [ROLES.PRINCIPAL, ROLES.SCHOOL_EXECUTIVE];
 const ADMIN_EXEC_TEACHER_ROLES: Role[] = [...SCHOOL_ONLY_ROLES, ROLES.TEACHER];
 const ADMIN_EXEC_FAMILY_TEACHER_ROLES: Role[] = [
   ...ADMIN_EXEC_TEACHER_ROLES,
@@ -27,6 +33,7 @@ const ALL_INSTITUTIONAL_ROLES: Role[] = [
   ROLES.PLATFORM_EXECUTIVE,
   ROLES.SCHOOL_ADMIN,
   ROLES.SCHOOL_EXECUTIVE,
+  ROLES.PRINCIPAL,
 ];
 
 /**
@@ -56,7 +63,7 @@ export const SUBVIEW_ROLE_RULES: Record<string, Role[]> = {
   '/teachers?view=attendance': SCHOOL_ONLY_ROLES,
   '/teachers?view=payroll': SCHOOL_ONLY_ROLES,
   '/teachers?view=reports': SCHOOL_ONLY_ROLES,
-  '/teachers?view=roles': [ROLES.SCHOOL_ADMIN],
+  '/teachers?view=roles': [ROLES.PRINCIPAL, ROLES.SCHOOL_ADMIN],
 
   // Timetable subviews
   '/timetable?view=overview': SCHOOL_ONLY_ROLES,
@@ -139,6 +146,7 @@ export function isWorkspaceTargetAllowed(
     responsibilities = [],
     disabledModules = [],
     teacherModules = null,
+    executiveAccess = null,
     moduleAccessKnown = true,
   }: WorkspaceAccessOptions,
   options?: {
@@ -164,6 +172,17 @@ export function isWorkspaceTargetAllowed(
 
   if (!alwaysAvailable && (!moduleAccessKnown || disabledModules.includes(moduleId))) {
     return false;
+  }
+
+  const applyExecutiveModuleFilter =
+    effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
+    !effectiveRoles.includes(ROLES.PRINCIPAL) &&
+    executiveAccess !== null;
+
+  if (applyExecutiveModuleFilter) {
+    if (!['dashboard', 'profile', 'shortcuts'].includes(moduleId) && !executiveAccess.modules.includes(moduleId)) {
+      return false;
+    }
   }
 
   const applyTeacherModuleFilter =

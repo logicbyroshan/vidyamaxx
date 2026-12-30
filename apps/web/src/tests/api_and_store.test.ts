@@ -82,11 +82,12 @@ describe('useGlobalStore RBAC & auth state', () => {
       memberships: [],
       responsibilities: [],
     });
-    expect(useGlobalStore.getState().hasDivisionAccess('fees_finance')).toBe(true);
-    expect(useGlobalStore.getState().hasDivisionAccess('counselling_support')).toBe(true);
+    expect(useGlobalStore.getState().hasDivisionAccess('fees_finance', 'view')).toBe(true);
+    expect(useGlobalStore.getState().hasDivisionAccess('fees_finance', 'create')).toBe(false);
+    expect(useGlobalStore.getState().hasDivisionAccess('counselling_support', 'view')).toBe(true);
     expect(useGlobalStore.getState().hasDivisionAccess('security_audit')).toBe(false);
     expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'view')).toBe(true);
-    expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'edit')).toBe(false);
+    expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'edit')).toBe(true);
 
     // Switch to scoped TEACHER with only transport responsibility
     store.setAuthSession({
@@ -108,23 +109,25 @@ describe('useGlobalStore RBAC & auth state', () => {
     expect(useGlobalStore.getState().hasDivisionAccess('counselling_support')).toBe(false);
   });
 
-  it('defines all canonical ROLES and ROLE_LABELS across tiers including DEMO', () => {
-    expect(Object.keys(ROLES)).toHaveLength(8);
+  it('defines all canonical ROLES and ROLE_LABELS across tiers including PRINCIPAL and DEMO', () => {
+    expect(Object.keys(ROLES)).toHaveLength(9);
     expect(Object.values(ROLES)).toEqual([
       'PLATFORM_ADMIN',
       'PLATFORM_EXECUTIVE',
       'SCHOOL_ADMIN',
       'SCHOOL_EXECUTIVE',
+      'PRINCIPAL',
       'TEACHER',
       'STUDENT',
       'PARENT',
       'DEMO',
     ]);
-    expect(Object.keys(ROLE_LABELS)).toHaveLength(8);
+    expect(Object.keys(ROLE_LABELS)).toHaveLength(9);
     expect(ROLE_LABELS).toEqual({
       PLATFORM_ADMIN: 'Platform Admin',
       PLATFORM_EXECUTIVE: 'Platform Executive',
       SCHOOL_ADMIN: 'School Admin',
+      PRINCIPAL: 'Principal',
       SCHOOL_EXECUTIVE: 'School Executive',
       TEACHER: 'Teacher',
       STUDENT: 'Student',
@@ -159,22 +162,30 @@ describe('useGlobalStore RBAC & auth state', () => {
     expect(canAccessRoute('/license', ROLES.PLATFORM_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/homework', ROLES.PLATFORM_ADMIN)).toBe(false);
 
-    // School Tier (School Admin & School Executive) has ZERO platform governance modules
+    // School Admin is oversight-only with Executive Control (/security), no platform governance or operational menus
     expect(canAccessRoute('/license', ROLES.SCHOOL_ADMIN)).toBe(false);
     expect(canAccessRoute('/settings', ROLES.SCHOOL_ADMIN)).toBe(false);
-    expect(canAccessRoute('/security', ROLES.SCHOOL_ADMIN)).toBe(false);
+    expect(canAccessRoute('/security', ROLES.SCHOOL_ADMIN)).toBe(true);
     expect(canAccessRoute('/audit', ROLES.SCHOOL_ADMIN)).toBe(false);
-    expect(canAccessRoute('/students', ROLES.SCHOOL_ADMIN)).toBe(true);
-    expect(canAccessRoute('/teaching', ROLES.SCHOOL_ADMIN)).toBe(true);
+    expect(canAccessRoute('/students', ROLES.SCHOOL_ADMIN)).toBe(false);
+    expect(canAccessRoute('/teaching', ROLES.SCHOOL_ADMIN)).toBe(false);
     expect(canAccessRoute('/reports', ROLES.SCHOOL_ADMIN)).toBe(true);
+    expect(canAccessRoute('/tasks', ROLES.SCHOOL_ADMIN)).toBe(true);
+
+    // Principal & School Executive own full day-to-day school operations
+    expect(canAccessRoute('/security', ROLES.PRINCIPAL)).toBe(true);
+    expect(canAccessRoute('/students', ROLES.PRINCIPAL)).toBe(true);
+    expect(canAccessRoute('/finance', ROLES.PRINCIPAL)).toBe(true);
+    expect(canAccessRoute('/accounting', ROLES.PRINCIPAL)).toBe(true);
 
     expect(canAccessRoute('/security', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/audit', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/license', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
     expect(canAccessRoute('/settings', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
-    expect(canAccessRoute('/teaching', ROLES.SCHOOL_EXECUTIVE)).toBe(false);
+    expect(canAccessRoute('/teaching', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/students', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
     expect(canAccessRoute('/finance', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
+    expect(canAccessRoute('/accounting', ROLES.SCHOOL_EXECUTIVE)).toBe(true);
 
     // Teacher gets teaching + common routes; finance requires SCHOOL_EXECUTIVE
     expect(canAccessRoute('/teaching', ROLES.TEACHER)).toBe(true);
@@ -253,13 +264,15 @@ describe('useGlobalStore RBAC & auth state', () => {
       '/security',
       '/modules',
       '/school-profile',
-      '/finance',
-      '/students',
-      '/accounting',
-      '/teaching',
+      '/reports',
+      '/tasks',
     ]) {
       expect(canAccessRouteForRoles(route, effectiveFromPlatform), route).toBe(true);
       expect(canAccessRouteForRoles(route, effectiveFromSchool), route).toBe(true);
+    }
+    for (const opsRoute of ['/finance', '/students', '/accounting', '/teaching']) {
+      expect(canAccessRouteForRoles(opsRoute, effectiveFromPlatform), opsRoute).toBe(false);
+      expect(canAccessRouteForRoles(opsRoute, effectiveFromSchool), opsRoute).toBe(false);
     }
 
     useGlobalStore.getState().setAuthSession({
@@ -269,7 +282,8 @@ describe('useGlobalStore RBAC & auth state', () => {
       responsibilities: [],
     });
     expect(useGlobalStore.getState().hasDivisionAccess('security_audit', 'manage')).toBe(true);
-    expect(useGlobalStore.getState().hasDivisionAccess('fees_finance', 'manage')).toBe(true);
+    expect(useGlobalStore.getState().hasDivisionAccess('fees_finance', 'view')).toBe(true);
+    expect(useGlobalStore.getState().hasDivisionAccess('fees_finance', 'manage')).toBe(false);
   });
 
   it('combines TEACHER and SCHOOL_EXECUTIVE on an active school into a union of classroom and operational modules', () => {
@@ -310,10 +324,10 @@ describe('useGlobalStore RBAC & auth state', () => {
       expect(canAccessRouteForRoles(route, effective), route).toBe(true);
     }
 
-    // Platform governance and School Admin-only modules stay restricted
+    // Platform governance stays restricted; School Executive has full school ops including accounting
     expect(canAccessRouteForRoles('/license', effective)).toBe(false);
     expect(canAccessRouteForRoles('/audit', effective)).toBe(false);
-    expect(canAccessRouteForRoles('/accounting', effective)).toBe(false);
+    expect(canAccessRouteForRoles('/accounting', effective)).toBe(true);
 
     // Executive membership on a different school does NOT leak into s1
     const isolatedRoles = getEffectiveRoles(teacherMembership, [teacherMembership, otherSchoolExecutive]);

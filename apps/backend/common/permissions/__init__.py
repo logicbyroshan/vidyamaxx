@@ -309,18 +309,57 @@ def evaluate_staff_responsibility(
     roles = effective_user_types if effective_user_types is not None else {membership.user_type}
 
     if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE}:
-        return True
-
-    if roles & {UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE, UserType.PRINCIPAL}:
-        # School Admin, School Executive & Principal run school operations; Platform Tier governs security, audit & school structure edits
-        if work_division == "security_audit":
+        # Platform Admin/Executive have full governance & oversight access;
+        # read-only on day-to-day school operational modules (unless also Principal/School Exec).
+        oversight_exempt = {
+            "school_administration", "security_audit", "tasks", "reports", "reports_analytics",
+            "support", "settings", "platform_settings", "licensing",
+        }
+        if work_division in oversight_exempt or action == "view":
+            return True
+        if not (roles & {UserType.PRINCIPAL, UserType.SCHOOL_EXECUTIVE}):
             return False
-        if work_division == "school_administration" and action != "view":
+
+    if UserType.PRINCIPAL in roles:
+        if work_division == "security_audit":
             return False
         override = _check_role_matrix_override(membership.school_id, roles, work_division, action)
         if override is False:
             return False
         return True
+
+    if UserType.SCHOOL_EXECUTIVE in roles:
+        from core.permissions.executive_views import executive_access_allows, get_executive_access
+
+        if work_division == "security_audit":
+            return False
+        if work_division == "school_administration" and action != "view":
+            return False
+        exec_mem = membership if membership.user_type == UserType.SCHOOL_EXECUTIVE else MembershipModel.objects.filter(
+            user_id=membership.user_id,
+            school_id=membership.school_id,
+            user_type=UserType.SCHOOL_EXECUTIVE,
+            is_active=True,
+        ).first()
+        access = get_executive_access(membership.school_id, exec_mem)
+        if not executive_access_allows(access, work_division, action):
+            return False
+        override = _check_role_matrix_override(membership.school_id, roles, work_division, action)
+        if override is False:
+            return False
+        return True
+
+    if UserType.SCHOOL_ADMIN in roles:
+        # School Admin is oversight-only for school operations (Reports, Tasks, Executive Control, Settings/Profile).
+        if work_division == "security_audit":
+            return False
+        oversight_exempt = {
+            "school_administration", "tasks", "reports", "reports_analytics",
+            "support", "settings", "school_profile",
+        }
+        if work_division in oversight_exempt or action == "view":
+            return True
+        return False
 
     if UserType.TEACHER not in roles:
         return False

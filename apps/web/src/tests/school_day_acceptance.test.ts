@@ -79,19 +79,19 @@ describe('School-Day Role Access Matrix (canAccessRoute across all 7 roles)', ()
       '/dashboard': true,
     },
     [ROLES.SCHOOL_ADMIN]: {
-      '/admissions': true,
-      '/students': true,
-      '/attendance': true,
-      '/homework': true,
-      '/examinations': true,
+      '/admissions': false,
+      '/students': false,
+      '/attendance': false,
+      '/homework': false,
+      '/examinations': false,
       '/dashboard': true,
     },
     [ROLES.SCHOOL_EXECUTIVE]: {
       '/admissions': true,
       '/students': true,
       '/attendance': true,
-      '/homework': false,
-      '/examinations': false,
+      '/homework': true,
+      '/examinations': true,
       '/dashboard': true,
     },
     [ROLES.PRINCIPAL]: {
@@ -178,19 +178,29 @@ describe('School-Day Store Division Access & Multi-School/Branch Context (useGlo
     clearSessionTokens();
   });
 
-  it('grants school-day work divisions to Platform and School tiers while enforcing governance boundaries', () => {
-    for (const platformRole of [ROLES.PLATFORM_ADMIN, ROLES.PLATFORM_EXECUTIVE]) {
-      setRoleSession(platformRole);
+  it('grants school-day work divisions to operational tiers while keeping Platform and School Admin oversight-only', () => {
+    for (const oversightRole of [ROLES.PLATFORM_ADMIN, ROLES.PLATFORM_EXECUTIVE]) {
+      setRoleSession(oversightRole);
       for (const division of SCHOOL_DAY_DIVISIONS) {
         expect(useGlobalStore.getState().hasDivisionAccess(division, 'view')).toBe(true);
-        expect(useGlobalStore.getState().hasDivisionAccess(division, 'approve')).toBe(true);
+        expect(useGlobalStore.getState().hasDivisionAccess(division, 'approve')).toBe(false);
       }
       expect(useGlobalStore.getState().hasDivisionAccess('security_audit', 'view')).toBe(true);
       expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'edit')).toBe(true);
     }
 
-    for (const schoolRole of [ROLES.SCHOOL_ADMIN, ROLES.SCHOOL_EXECUTIVE]) {
-      setRoleSession(schoolRole);
+    setRoleSession(ROLES.SCHOOL_ADMIN);
+    for (const division of SCHOOL_DAY_DIVISIONS) {
+      expect(useGlobalStore.getState().hasDivisionAccess(division, 'view')).toBe(true);
+      expect(useGlobalStore.getState().hasDivisionAccess(division, 'create')).toBe(false);
+      expect(useGlobalStore.getState().hasDivisionAccess(division, 'approve')).toBe(false);
+    }
+    expect(useGlobalStore.getState().hasDivisionAccess('security_audit', 'view')).toBe(false);
+    expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'view')).toBe(true);
+    expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'edit')).toBe(true);
+
+    for (const opsRole of [ROLES.PRINCIPAL, ROLES.SCHOOL_EXECUTIVE]) {
+      setRoleSession(opsRole);
       for (const division of SCHOOL_DAY_DIVISIONS) {
         expect(useGlobalStore.getState().hasDivisionAccess(division, 'view')).toBe(true);
         expect(useGlobalStore.getState().hasDivisionAccess(division, 'create')).toBe(true);
@@ -198,7 +208,7 @@ describe('School-Day Store Division Access & Multi-School/Branch Context (useGlo
       }
       expect(useGlobalStore.getState().hasDivisionAccess('security_audit', 'view')).toBe(false);
       expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'view')).toBe(true);
-      expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'edit')).toBe(false);
+      expect(useGlobalStore.getState().hasDivisionAccess('school_administration', 'edit')).toBe(opsRole === ROLES.PRINCIPAL);
     }
   });
 
@@ -262,8 +272,11 @@ describe('School-Day Store Division Access & Multi-School/Branch Context (useGlo
     const platformSchoolRoles = getEffectiveRoles(mPlatform, [mPlatform, mSchoolAdmin]);
     expect(platformSchoolRoles).toEqual([ROLES.PLATFORM_ADMIN, ROLES.SCHOOL_ADMIN]);
     expect(formatEffectiveRoleLabels(platformSchoolRoles)).toBe('Platform Admin + School Admin');
-    for (const route of ['/license', '/audit', '/school-profile', '/finance', '/students', '/settings']) {
+    for (const route of ['/license', '/audit', '/school-profile', '/reports', '/security', '/settings']) {
       expect(canAccessRouteForRoles(route, platformSchoolRoles), route).toBe(true);
+    }
+    for (const opsRoute of ['/finance', '/students', '/admissions']) {
+      expect(canAccessRouteForRoles(opsRoute, platformSchoolRoles), opsRoute).toBe(false);
     }
 
     const mTeacher: UserMembership = {

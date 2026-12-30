@@ -28,17 +28,16 @@ const ALL_7_ROLES: Role[] = [
 ];
 
 describe('Simption-inspired module workspaces & access alignment', () => {
-  it('organizes navigation into dashboard + 8 Simption-aligned module groups covering key routes', () => {
+  it('organizes navigation into dashboard + module groups covering key routes', () => {
     const groupIds = NAVIGATION_GROUPS.map((g) => g.id);
     expect(groupIds).toEqual([
       'primary',
       'studentsAdmissions',
-      'attendance',
       'timetableAcademics',
       'assessments',
       'staffPayroll',
       'feesAccounting',
-      'governance',
+      'reportsGroup',
       'support',
     ]);
 
@@ -57,6 +56,7 @@ describe('Simption-inspired module workspaces & access alignment', () => {
       '/accounting',
       '/school-profile',
       '/reports',
+      '/tasks',
       '/modules',
       '/license',
       '/security',
@@ -89,7 +89,7 @@ describe('Simption-inspired module workspaces & access alignment', () => {
         expected: {
           PLATFORM_ADMIN: false,
           PLATFORM_EXECUTIVE: false,
-          SCHOOL_ADMIN: true,
+          SCHOOL_ADMIN: false,
           SCHOOL_EXECUTIVE: true,
           PRINCIPAL: true,
           TEACHER: false,
@@ -105,7 +105,7 @@ describe('Simption-inspired module workspaces & access alignment', () => {
         expected: {
           PLATFORM_ADMIN: false,
           PLATFORM_EXECUTIVE: false,
-          SCHOOL_ADMIN: true,
+          SCHOOL_ADMIN: false,
           SCHOOL_EXECUTIVE: true,
           PRINCIPAL: true,
           TEACHER: false,
@@ -121,7 +121,7 @@ describe('Simption-inspired module workspaces & access alignment', () => {
         expected: {
           PLATFORM_ADMIN: false,
           PLATFORM_EXECUTIVE: false,
-          SCHOOL_ADMIN: true,
+          SCHOOL_ADMIN: false,
           SCHOOL_EXECUTIVE: true,
           PRINCIPAL: true,
           TEACHER: true,
@@ -137,7 +137,7 @@ describe('Simption-inspired module workspaces & access alignment', () => {
         expected: {
           PLATFORM_ADMIN: false,
           PLATFORM_EXECUTIVE: false,
-          SCHOOL_ADMIN: true,
+          SCHOOL_ADMIN: false,
           SCHOOL_EXECUTIVE: true,
           PRINCIPAL: true,
           TEACHER: false,
@@ -153,7 +153,7 @@ describe('Simption-inspired module workspaces & access alignment', () => {
         expected: {
           PLATFORM_ADMIN: false,
           PLATFORM_EXECUTIVE: false,
-          SCHOOL_ADMIN: true,
+          SCHOOL_ADMIN: false,
           SCHOOL_EXECUTIVE: true,
           PRINCIPAL: true,
           TEACHER: true,
@@ -169,8 +169,8 @@ describe('Simption-inspired module workspaces & access alignment', () => {
         expected: {
           PLATFORM_ADMIN: false,
           PLATFORM_EXECUTIVE: false,
-          SCHOOL_ADMIN: true,
-          SCHOOL_EXECUTIVE: false,
+          SCHOOL_ADMIN: false,
+          SCHOOL_EXECUTIVE: true,
           PRINCIPAL: true,
           TEACHER: false,
           STUDENT: false,
@@ -185,8 +185,8 @@ describe('Simption-inspired module workspaces & access alignment', () => {
         expected: {
           PLATFORM_ADMIN: false,
           PLATFORM_EXECUTIVE: false,
-          SCHOOL_ADMIN: true,
-          SCHOOL_EXECUTIVE: false,
+          SCHOOL_ADMIN: false,
+          SCHOOL_EXECUTIVE: true,
           PRINCIPAL: true,
           TEACHER: true,
           STUDENT: true,
@@ -201,7 +201,7 @@ describe('Simption-inspired module workspaces & access alignment', () => {
         expected: {
           PLATFORM_ADMIN: false,
           PLATFORM_EXECUTIVE: false,
-          SCHOOL_ADMIN: true,
+          SCHOOL_ADMIN: false,
           SCHOOL_EXECUTIVE: true,
           PRINCIPAL: true,
           TEACHER: true,
@@ -217,8 +217,8 @@ describe('Simption-inspired module workspaces & access alignment', () => {
         expected: {
           PLATFORM_ADMIN: false,
           PLATFORM_EXECUTIVE: false,
-          SCHOOL_ADMIN: true,
-          SCHOOL_EXECUTIVE: false,
+          SCHOOL_ADMIN: false,
+          SCHOOL_EXECUTIVE: true,
           PRINCIPAL: true,
           TEACHER: false,
           STUDENT: false,
@@ -237,11 +237,26 @@ describe('Simption-inspired module workspaces & access alignment', () => {
       }
     }
 
-    // Combined PLATFORM_ADMIN + SCHOOL_ADMIN unlocks school subviews
-    const combinedRoles = [ROLES.PLATFORM_ADMIN, ROLES.SCHOOL_ADMIN];
+    // Combined PRINCIPAL + SCHOOL_ADMIN unlocks school operational subviews
+    const combinedRoles = [ROLES.PRINCIPAL, ROLES.SCHOOL_ADMIN];
     expect(isWorkspaceTargetAllowed('/admissions', { effectiveRoles: combinedRoles }, { view: 'enquiries' })).toBe(true);
     expect(isWorkspaceTargetAllowed('/examinations', { effectiveRoles: combinedRoles }, { view: 'report-cards' })).toBe(true);
     expect(isWorkspaceTargetAllowed('/timetable', { effectiveRoles: combinedRoles }, { view: 'auto-build' })).toBe(true);
+    // Restricted SCHOOL_EXECUTIVE only sees configured modules
+    expect(
+      isWorkspaceTargetAllowed(
+        '/admissions',
+        { effectiveRoles: [ROLES.SCHOOL_EXECUTIVE], executiveAccess: { modules: ['students'], actions: ['view'] } },
+        { view: 'enquiries' }
+      )
+    ).toBe(false);
+    expect(
+      isWorkspaceTargetAllowed(
+        '/students',
+        { effectiveRoles: [ROLES.SCHOOL_EXECUTIVE], executiveAccess: { modules: ['students'], actions: ['view'] } },
+        { view: 'overview' }
+      )
+    ).toBe(true);
     // Teacher denied exam config / grading / reports
     expect(isWorkspaceTargetAllowed('/examinations', { effectiveRoles: [ROLES.TEACHER] }, { view: 'config' })).toBe(false);
     expect(isWorkspaceTargetAllowed('/examinations', { effectiveRoles: [ROLES.TEACHER] }, { view: 'grading' })).toBe(false);
@@ -255,7 +270,7 @@ describe('Simption-inspired module workspaces & access alignment', () => {
   });
 
   it('keeps restricted plan opposite combinations independent across merged workspaces', () => {
-    const adminCtx = { effectiveRoles: [ROLES.SCHOOL_ADMIN] as Role[] };
+    const adminCtx = { effectiveRoles: [ROLES.PRINCIPAL] as Role[] };
 
     // enquiries enabled, admissions disabled
     expect(

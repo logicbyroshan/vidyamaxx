@@ -153,7 +153,7 @@ class IsSchoolAdminOrExecutive(BasePermission):
         if not request.user or not request.user.is_authenticated:
             return False
         membership = resolve_user_tenant_context(request, require_school=True)
-        return bool(membership and (effective_roles(request) & {UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE, UserType.PLATFORM_ADMIN}))
+        return bool(membership and (effective_roles(request) & {UserType.SCHOOL_ADMIN, UserType.SCHOOL_EXECUTIVE, UserType.PRINCIPAL, UserType.PLATFORM_ADMIN}))
 
 
 class DelegationUpdateSerializer(serializers.Serializer):
@@ -180,7 +180,7 @@ class DelegationTargetsView(APIView):
     def get(self, request):
         actor = resolve_user_tenant_context(request, require_school=True)
         roles = effective_roles(request)
-        is_admin = bool(roles & {UserType.SCHOOL_ADMIN, UserType.PLATFORM_ADMIN})
+        is_admin = bool(roles & {UserType.SCHOOL_ADMIN, UserType.PRINCIPAL, UserType.PLATFORM_ADMIN})
 
         target_types = [UserType.SCHOOL_EXECUTIVE, UserType.TEACHER] if is_admin else [UserType.TEACHER]
         memberships_qs = (

@@ -7,6 +7,10 @@ from .views import (
     ResponsibilityRevokeView,
     SecurityPolicyView,
 )
+from .executive_views import (
+    SchoolExecutiveDetailView,
+    SchoolExecutiveListCreateView,
+)
 from .account_ops import (
     BulkLoginCreateView,
     EligibleAccountsListView,
@@ -27,4 +31,6 @@ urlpatterns = [
     path("accounts/staff/", StaffCredentialListView.as_view(), name="accounts-staff-list"),
     path("accounts/staff/<uuid:staff_id>/credentials/", StaffCredentialUpdateView.as_view(), name="accounts-staff-credentials"),
     path("accounts/user-id-report/", UserIdReportView.as_view(), name="accounts-user-id-report"),
+    path("executives/", SchoolExecutiveListCreateView.as_view(), name="school-executives-list-create"),
+    path("executives/<uuid:membership_id>/", SchoolExecutiveDetailView.as_view(), name="school-executives-detail"),
 ]

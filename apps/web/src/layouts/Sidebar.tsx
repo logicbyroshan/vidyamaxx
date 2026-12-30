@@ -104,9 +104,10 @@ const DEFAULT_ROUTE_VIEW: Record<string, string> = {
 };
 
 const FAMILY_ROLES: Role[] = [ROLES.STUDENT, ROLES.PARENT];
-const STAFF_EDIT_ROLES: Role[] = [ROLES.SCHOOL_ADMIN, ROLES.SCHOOL_EXECUTIVE, ROLES.PRINCIPAL, ROLES.TEACHER];
-const ADMIN_EXEC_ROLES: Role[] = [ROLES.SCHOOL_ADMIN, ROLES.SCHOOL_EXECUTIVE, ROLES.PRINCIPAL];
-const ADMIN_ONLY_ROLES: Role[] = [ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL];
+const STAFF_EDIT_ROLES: Role[] = [ROLES.PRINCIPAL, ROLES.SCHOOL_EXECUTIVE, ROLES.TEACHER];
+const ADMIN_EXEC_ROLES: Role[] = [ROLES.PRINCIPAL, ROLES.SCHOOL_EXECUTIVE];
+const ADMIN_ONLY_ROLES: Role[] = [ROLES.PRINCIPAL, ROLES.SCHOOL_ADMIN];
+const EXEC_CONTROL_ROLES: Role[] = [ROLES.PLATFORM_ADMIN, ROLES.PLATFORM_EXECUTIVE, ROLES.SCHOOL_ADMIN, ROLES.PRINCIPAL];
 const TEACHER_ONLY_ROLES: Role[] = [ROLES.TEACHER];
 const TEACHER_FAMILY_ROLES: Role[] = [ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT];
 
@@ -385,9 +386,10 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     labelKey: 'navGroup.governance',
     items: [
       { id: 'school-profile', labelKey: 'nav.schoolProfile', route: '/school-profile', icon: School },
+      { id: 'tasks', labelKey: 'nav.tasks', labelEn: 'Tasks & Approvals', labelHi: 'कार्य व स्वीकृति', route: '/tasks', icon: ListChecks },
       { id: 'modules', labelKey: 'nav.modules', route: '/modules', icon: SlidersHorizontal },
       { id: 'license', labelKey: 'nav.license', route: '/license', icon: Key },
-      { id: 'security', labelKey: 'nav.security', route: '/security', icon: Shield },
+      { id: 'security', labelKey: 'nav.security', labelEn: 'Executive Control', labelHi: 'एग्ज़ीक्यूटिव नियंत्रण', route: '/security', roles: EXEC_CONTROL_ROLES, icon: Shield },
       { id: 'audit', labelKey: 'nav.audit', route: '/audit', icon: ScrollText },
       { id: 'settings', labelKey: 'nav.settings', route: '/settings', icon: Settings },
       {
@@ -405,7 +407,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
 ];
 
 export function Sidebar() {
-  const { sidebarExpanded, currentUser, activeMembership, memberships, responsibilities, teacherModules } = useGlobalStore();
+  const { sidebarExpanded, currentUser, activeMembership, memberships, responsibilities, teacherModules, executiveAccess } = useGlobalStore();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   const location = useLocation();
@@ -437,6 +439,7 @@ export function Sidebar() {
         responsibilities,
         disabledModules,
         teacherModules,
+        executiveAccess,
       },
       {
         view: sub.search?.view ?? null,
@@ -463,6 +466,7 @@ export function Sidebar() {
             responsibilities,
             disabledModules,
             teacherModules,
+            executiveAccess,
           })
         ) {
           return null;

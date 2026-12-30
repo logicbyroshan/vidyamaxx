@@ -62,7 +62,7 @@ export const Route = createFileRoute('/')({
 });
 
 function useDashboardAccess(): DashboardAccessOptions {
-  const { activeMembership, currentUser, memberships, responsibilities, teacherModules } = useGlobalStore();
+  const { activeMembership, currentUser, memberships, responsibilities, teacherModules, executiveAccess } = useGlobalStore();
   const schoolId = activeMembership?.school_id || currentUser?.active_school_id;
   const settings = useSchoolModuleSettings(schoolId || 'platform');
   const effectiveRoles = getEffectiveUserRoles(
@@ -75,6 +75,7 @@ function useDashboardAccess(): DashboardAccessOptions {
     effectiveRoles,
     responsibilities,
     teacherModules,
+    executiveAccess,
     disabledModules: isDemo ? [] : settings.data?.disabled,
     moduleAccessKnown: isDemo || !schoolId || Boolean(settings.data),
   };
@@ -1141,9 +1142,18 @@ function SchoolDashboard() {
       ? `${formatNumber(data.staff_present_count ?? 0)} / ${formatNumber(data.staff_total_count)}`
       : '—';
 
+  const isOversightOnly =
+    (effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+      effectiveRoles.includes(ROLES.PLATFORM_ADMIN) ||
+      effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE)) &&
+    !effectiveRoles.includes(ROLES.PRINCIPAL) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE);
+  const canViewSummary = (route: string) => isOversightOnly || canOpen(route);
+  const kpiTarget = (route: string) => (canOpen(route) ? route : '/reports');
+
   const metrics = [
-    canOpen('/students') && (
-      <Link key="students" to="/students" className="block group/kpi focus:outline-none">
+    canViewSummary('/students') && (
+      <Link key="students" to={kpiTarget('/students')} className="block group/kpi focus:outline-none">
         <VFStatCard
           title={t('nav.students')}
           value={data?.total_students !== undefined ? formatNumber(data.total_students) : '—'}
@@ -1154,8 +1164,8 @@ function SchoolDashboard() {
         />
       </Link>
     ),
-    canOpen('/teachers') && (
-      <Link key="staff" to="/teachers" className="block group/kpi focus:outline-none">
+    canViewSummary('/teachers') && (
+      <Link key="staff" to={kpiTarget('/teachers')} className="block group/kpi focus:outline-none">
         <VFStatCard
           title={tr('Total Staff', 'कुल स्टाफ')}
           value={data?.total_staff !== undefined ? formatNumber(data.total_staff) : '—'}
@@ -1166,8 +1176,13 @@ function SchoolDashboard() {
         />
       </Link>
     ),
-    canOpen('/attendance') && (
-      <Link key="student-att" to="/attendance" search={{ view: 'overview' } as never} className="block group/kpi focus:outline-none">
+    canViewSummary('/attendance') && (
+      <Link
+        key="student-att"
+        to={kpiTarget('/attendance')}
+        search={canOpen('/attendance') ? ({ view: 'overview' } as never) : undefined}
+        className="block group/kpi focus:outline-none"
+      >
         <VFStatCard
           title={tr('Student Attendance', 'छात्र उपस्थिति')}
           value={studentAttText}
@@ -1178,8 +1193,13 @@ function SchoolDashboard() {
         />
       </Link>
     ),
-    canOpen('/teachers') && (
-      <Link key="staff-att" to="/teachers" search={{ view: 'attendance' } as never} className="block group/kpi focus:outline-none">
+    canViewSummary('/teachers') && (
+      <Link
+        key="staff-att"
+        to={kpiTarget('/teachers')}
+        search={canOpen('/teachers') ? ({ view: 'attendance' } as never) : undefined}
+        className="block group/kpi focus:outline-none"
+      >
         <VFStatCard
           title={tr('Staff Attendance', 'स्टाफ उपस्थिति')}
           value={staffAttText}
@@ -1235,7 +1255,7 @@ function SchoolDashboard() {
       value: data?.open_grievances ?? 0,
       detail: tr('Open complaints', 'खुली शिकायतें'),
     },
-  ].filter((row) => canOpen(row.route));
+  ].filter((row) => canViewSummary(row.route));
   const shortcutItems = React.useMemo(() => {
     const ids = [...(dashboardShortcuts ?? [])];
     if (hasDualTeacherExecutive) {
@@ -1349,11 +1369,16 @@ function SchoolDashboard() {
                         {tr('Open Finance', 'वित्त खोलें')}
                         <ArrowRight className="h-3 w-3 text-primary" />
                       </Link>
+                    ) : isOversightOnly && canOpen('/reports') ? (
+                      <Link to="/reports" className={CARD_HEADER_BTN}>
+                        {tr('View Reports', 'रिपोर्ट देखें')}
+                        <ArrowRight className="h-3 w-3 text-primary" />
+                      </Link>
                     ) : undefined
                   }
                 >
                   {/* Fee Collection Stat Cards (no progress bar) */}
-                  {canOpen('/finance') && (
+                  {canViewSummary('/finance') && (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <VFStatCard
                         title={tr('Total Assessed', 'कुल निर्धारित शुल्क')}
@@ -1385,7 +1410,7 @@ function SchoolDashboard() {
                       {rows.map(({ route, label, icon: Icon, value, detail }) => (
                         <Link
                           key={route}
-                          to={route}
+                          to={kpiTarget(route)}
                           className="flex items-center gap-3 p-2.5 rounded-[4px] border border-border bg-white hover:border-primary/60 hover:bg-orange-50/30 transition-colors"
                         >
                           <span className="h-8 w-8 rounded-[4px] border border-orange-200 bg-orange-50 text-primary flex items-center justify-center shrink-0">
