@@ -51,11 +51,20 @@ const SUBJECT_ACCENTS = [
   { header: 'bg-teal-50 border-teal-200', icon: 'bg-teal-600 text-white', bar: 'bg-teal-600', pct: 'text-teal-700' },
 ];
 
+interface ChildSyllabusBundle {
+  id: string;
+  full_name: string;
+  admission_number: string;
+  class_section: string;
+  subjects: StudentSubjectSyllabus[];
+}
+
 export function StudentSyllabusView({ scope }: { scope: string }) {
   const { lang } = useTranslation();
   const isHindi = lang === 'hi';
   const tr = (en: string, hi: string) => (isHindi ? hi : en);
   const [selectedSubject, setSelectedSubject] = React.useState<StudentSubjectSyllabus | null>(null);
+  const [selectedChildId, setSelectedChildId] = React.useState<string>('');
 
   React.useEffect(() => {
     document.title = (isHindi ? 'पाठ्यक्रम' : 'Syllabus') + ' – AdarshFlow';
@@ -64,19 +73,55 @@ export function StudentSyllabusView({ scope }: { scope: string }) {
   const query = useQuery({
     queryKey: ['student-syllabus', scope],
     queryFn: async ({ signal }) => {
-      const res = await apiClient.get<{ subjects?: StudentSubjectSyllabus[] }>(
-        '/api/v1/academics/syllabus/my/',
-        { signal },
-      );
-      return res.data.subjects ?? [];
+      const res = await apiClient.get<{
+        subjects?: StudentSubjectSyllabus[];
+        children?: ChildSyllabusBundle[];
+      }>('/api/v1/academics/syllabus/my/', { signal });
+      return {
+        subjects: res.data.subjects ?? [],
+        children: res.data.children ?? [],
+      };
     },
   });
 
-  const subjects = query.data ?? [];
+  const children = query.data?.children ?? [];
+  const activeChild =
+    children.find((c) => c.id === selectedChildId) ?? children[0] ?? null;
+  const subjects = activeChild ? activeChild.subjects : (query.data?.subjects ?? []);
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2 pb-2">
+        {children.length > 1 && (
+          <div className="flex items-center gap-1.5 flex-wrap rounded-[4px] border border-border bg-slate-100/80 p-1.5">
+            {children.map((c) => {
+              const selected = activeChild?.id === c.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedChildId(c.id);
+                    setSelectedSubject(null);
+                  }}
+                  className={cn(
+                    'inline-flex items-center gap-2 px-2.5 py-1 rounded-[4px] border text-xs transition-colors cursor-pointer',
+                    selected
+                      ? 'bg-primary border-orange-800 text-white font-bold shadow-2xs'
+                      : 'bg-white border-border text-foreground hover:border-primary/40 font-semibold',
+                  )}
+                >
+                  <span>{c.full_name}</span>
+                  {c.class_section && (
+                    <span className={cn('text-[10.5px] font-mono', selected ? 'text-orange-100' : 'text-muted-foreground')}>
+                      {c.class_section}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {query.isPending ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
             {[0, 1, 2, 3, 4, 5].map((i) => (

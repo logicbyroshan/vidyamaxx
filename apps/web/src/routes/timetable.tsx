@@ -233,6 +233,8 @@ function TimetablePage() {
       ? effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
       : fallbackRole === ROLES.SCHOOL_ADMIN;
   const [familyClassLabel, setFamilyClassLabel] = React.useState<string>('');
+  const [familyClassOptions, setFamilyClassOptions] = React.useState<string[]>([]);
+  const [selectedFamilyClass, setSelectedFamilyClass] = React.useState<string>('');
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   const tr = React.useCallback((en: string, hi: string) => (isHindi ? hi : en), [isHindi]);
@@ -356,11 +358,25 @@ function TimetablePage() {
         const rows = extractApiList<TimetableEntryRow>(entRes.value);
         setScheduleRows(rows);
         const nextSchedule: Record<string, PeriodSlot[]> = {};
+        let visibleRows = rows;
         if (isFamilyRole && rows.length > 0) {
-          const labels = Array.from(new Set(rows.map((r) => r.class_section_label).filter(Boolean)));
-          setFamilyClassLabel(labels.join(', '));
+          const labels = Array.from(
+            new Set(rows.map((r) => r.class_section_label).filter((lbl): lbl is string => Boolean(lbl)))
+          );
+          setFamilyClassOptions(labels);
+          const activeLabel =
+            selectedFamilyClass && labels.includes(selectedFamilyClass)
+              ? selectedFamilyClass
+              : labels[0] || '';
+          if (activeLabel && activeLabel !== selectedFamilyClass) {
+            setSelectedFamilyClass(activeLabel);
+          }
+          setFamilyClassLabel(activeLabel || labels.join(', '));
+          if (labels.length > 1 && activeLabel) {
+            visibleRows = rows.filter((r) => r.class_section_label === activeLabel);
+          }
         }
-        for (const entry of rows) {
+        for (const entry of visibleRows) {
           const day = entry.day_of_week;
           if (!nextSchedule[day]) nextSchedule[day] = [];
           const idx = Math.max(0, entry.period_number - 1);
@@ -423,7 +439,7 @@ function TimetablePage() {
         description: err instanceof Error ? err.message : tr('Please try again.', 'कृपया पुनः प्रयास करें।'),
       });
     }
-  }, [isFixedTimetableScope, isTeacher, isFamilyRole, selectedClass, activeBranchId, activeMembership?.id, activeMembership?.school_id, tr]);
+  }, [isFixedTimetableScope, isTeacher, isFamilyRole, selectedClass, selectedFamilyClass, activeBranchId, activeMembership?.id, activeMembership?.school_id, tr]);
 
   React.useEffect(() => {
     loadTimetable();
@@ -882,6 +898,29 @@ function TimetablePage() {
           ═══════════════════════════════════════════════════════════════════════ */}
       <div className="flex-1 min-h-0 flex flex-col space-y-2 overflow-hidden">
         {/* Action Toolbar (Hidden for Students/Parents — full page timetable only) */}
+        {isFamilyRole && familyClassOptions.length > 1 && (
+          <div className="flex items-center gap-1.5 flex-wrap rounded-[4px] border border-border bg-slate-100/80 p-1.5 shrink-0">
+            {familyClassOptions.map((lbl) => {
+              const active = (selectedFamilyClass || familyClassOptions[0]) === lbl;
+              return (
+                <button
+                  key={lbl}
+                  type="button"
+                  onClick={() => setSelectedFamilyClass(lbl)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border text-xs transition-colors cursor-pointer',
+                    active
+                      ? 'bg-primary border-orange-800 text-white font-bold shadow-2xs'
+                      : 'bg-white border-border text-foreground hover:border-primary/40 font-semibold',
+                  )}
+                >
+                  <School className="h-3.5 w-3.5" />
+                  <span>{tr('Class', 'कक्षा')} {lbl}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         {!isFamilyRole && (
         <VFPageToolbar>
           <div className="flex items-center gap-2 flex-wrap">

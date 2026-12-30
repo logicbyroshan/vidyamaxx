@@ -517,6 +517,24 @@ export function Sidebar() {
   const measureRef = React.useRef<HTMLDivElement | null>(null);
   const [expandedWidth, setExpandedWidth] = React.useState<number>(196);
 
+  const isParentOnly =
+    effectiveRoles.includes(ROLES.PARENT) &&
+    !effectiveRoles.includes(ROLES.STUDENT) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
+    !effectiveRoles.includes(ROLES.TEACHER);
+
+  const getSubLabel = React.useCallback(
+    (sub: NavSubItem) => {
+      if (isParentOnly) {
+        if (sub.id === 'att-family') return isHindi ? 'उपस्थिति' : 'Attendance';
+        if (sub.id === 'tt-my') return isHindi ? 'समय-सारणी' : 'Timetable';
+      }
+      return isHindi ? sub.labelHi : sub.labelEn;
+    },
+    [isHindi, isParentOnly]
+  );
+
   const getNavLabel = React.useCallback(
     (item: NavItem) =>
       item.labelEn || item.labelHi
@@ -547,14 +565,14 @@ export function Sidebar() {
               .map(
                 (item) =>
                   `${item.id}:${getNavLabel(item)}:${(item.children ?? [])
-                    .map((c) => (isHindi ? c.labelHi : c.labelEn))
+                    .map((c) => getSubLabel(c))
                     .join(',')}`
               )
               .join('|')
           )
           .join(';'),
       ].join('#'),
-    [lang, isHindi, displayName, roleLabel, visibleGroups, getNavLabel]
+    [lang, displayName, roleLabel, visibleGroups, getNavLabel, getSubLabel]
   );
 
   React.useLayoutEffect(() => {
@@ -701,7 +719,7 @@ export function Sidebar() {
                     )}
                   >
                     <SubIcon className={cn('h-[18px] w-[18px] shrink-0', active ? 'text-orange-700' : 'text-slate-600')} />
-                    <span className="truncate">{isHindi ? sub.labelHi : sub.labelEn}</span>
+                    <span className="truncate">{getSubLabel(sub)}</span>
                   </Link>
                 );
               })}
