@@ -292,14 +292,21 @@ export function Header({ onSearchClick }: HeaderProps) {
 
       {/* Right: Search, Notifications & Language */}
       <div className="flex items-center gap-1.5 shrink-0">
-        {/* Square Search Button Beside Notifications (Staff & Admin only) */}
+        {/* Global Search Button (Staff & Admin) */}
         {!isEndUser && (
         <button
+          type="button"
           onClick={onSearchClick}
-          className="relative text-slate-800 rounded-[4px] bg-white hover:bg-orange-50 hover:text-primary border border-slate-300 hover:border-orange-400 transition-colors outline-none cursor-pointer h-[32px] w-[32px] aspect-square flex items-center justify-center shadow-2xs group"
+          className="relative text-slate-800 rounded-[4px] bg-white hover:bg-orange-50 hover:text-primary border border-slate-300 hover:border-orange-400 transition-colors outline-none cursor-pointer h-[32px] w-[32px] md:w-auto md:px-2.5 flex items-center justify-center gap-1.5 shadow-2xs group"
           title={isHindi ? "सर्च करें... (Ctrl+K)" : "Search students, faculty, records... (⌘K / Ctrl+K)"}
         >
-          <Search className="h-3.5 w-3.5 transition-colors" />
+          <Search className="h-3.5 w-3.5 transition-colors shrink-0" />
+          <span className="hidden md:inline text-xs font-semibold text-slate-600 group-hover:text-primary">
+            {isHindi ? 'खोजें...' : 'Search...'}
+          </span>
+          <kbd className="hidden lg:inline px-1 py-0.5 text-[9px] font-mono font-bold text-slate-500 bg-slate-100 border border-slate-200 rounded">
+            ⌘K
+          </kbd>
         </button>
         )}
 

@@ -8,6 +8,7 @@ import {
   VFCard,
   VFCheckbox,
   VFConfirmDialog,
+  VFDrawer,
   VFInput,
   VFPageContainer,
   VFPageToolbar,
@@ -191,6 +192,13 @@ function StudentProfilePage() {
   const [studentInvoices, setStudentInvoices] = React.useState<StudentFeeInvoiceRow[]>([]);
   const [invoicesLoading, setInvoicesLoading] = React.useState(false);
   const [invoicesError, setInvoicesError] = React.useState<string | null>(null);
+  const [payInvoice, setPayInvoice] = React.useState<StudentFeeInvoiceRow | null>(null);
+  const [payAmount, setPayAmount] = React.useState('');
+  const [payMode, setPayMode] = React.useState('UPI / QR Code');
+  const [payReceiptNo, setPayReceiptNo] = React.useState('');
+  const [payRef, setPayRef] = React.useState('');
+  const [payBank, setPayBank] = React.useState('');
+  const [payBusy, setPayBusy] = React.useState(false);
 
   const loadStudentData = React.useCallback(async () => {
     setLoading(true);
@@ -663,37 +671,102 @@ function StudentProfilePage() {
   };
 
   const activeAdmNo = activeStudent?.admNo?.trim() || '';
-  React.useEffect(() => {
+  const loadStudentInvoices = React.useCallback(async () => {
     if (isTeacher || !activeAdmNo) return;
-    let cancelled = false;
     setInvoicesLoading(true);
     setInvoicesError(null);
-    apiClient
-      .get('/finance/invoices/', { params: { admission_number: activeAdmNo } })
-      .then((res) => {
-        if (!cancelled) {
-          setStudentInvoices(extractApiList<StudentFeeInvoiceRow>(res));
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setStudentInvoices([]);
-          setInvoicesError(
-            err instanceof Error
-              ? err.message
-              : isHindi
-              ? 'शुल्क चालान लोड नहीं हो सके।'
-              : 'Could not load student fee invoices.',
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setInvoicesLoading(false);
+    try {
+      const res = await apiClient.get('/api/v1/finance/invoices/', {
+        params: { admission_number: activeAdmNo },
       });
-    return () => {
-      cancelled = true;
-    };
+      setStudentInvoices(extractApiList<StudentFeeInvoiceRow>(res));
+    } catch (err) {
+      setStudentInvoices([]);
+      setInvoicesError(
+        err instanceof Error
+          ? err.message
+          : isHindi
+          ? 'शुल्क चालान लोड नहीं हो सके।'
+          : 'Could not load student fee invoices.',
+      );
+    } finally {
+      setInvoicesLoading(false);
+    }
   }, [activeAdmNo, isTeacher, isHindi]);
+
+  React.useEffect(() => {
+    void loadStudentInvoices();
+  }, [loadStudentInvoices]);
+
+  const openQuickPay = (inv: StudentFeeInvoiceRow) => {
+    const due = Number(inv.due_amount_inr || 0);
+    setPayInvoice(inv);
+    setPayAmount(due > 0 ? due.toFixed(2) : '');
+    setPayMode('UPI / QR Code');
+    const stamp = new Date().toISOString().replace(/\D/g, '').slice(2, 12);
+    setPayReceiptNo(`RCP-${stamp}`);
+    setPayRef('');
+    setPayBank('');
+  };
+
+  const handleQuickPaySubmit = async () => {
+    if (!payInvoice) return;
+    const amt = Number(payAmount);
+    const maxDue = Number(payInvoice.due_amount_inr || 0);
+    if (!Number.isFinite(amt) || amt <= 0 || amt > maxDue) {
+      showErrorModal({
+        title: isHindi ? 'अमान्य राशि' : 'Invalid Amount',
+        description: isHindi
+          ? `कृपया ₹0.01 और ₹${maxDue.toFixed(2)} के बीच राशि दर्ज करें।`
+          : `Enter an amount between ₹0.01 and ₹${maxDue.toFixed(2)}.`,
+      });
+      return;
+    }
+    const rcp = payReceiptNo.trim();
+    if (!rcp) {
+      showErrorModal({
+        title: isHindi ? 'रसीद क्र. आवश्यक' : 'Receipt Number Required',
+        description: isHindi ? 'कृपया रसीद क्रमांक दर्ज करें।' : 'Please enter a receipt number.',
+      });
+      return;
+    }
+    setPayBusy(true);
+    try {
+      const refParts = [
+        payInvoice.period_label || 'Fee Payment',
+        payRef.trim() ? `Ref: ${payRef.trim()}` : '',
+        payBank.trim() ? `Bank: ${payBank.trim()}` : '',
+      ].filter(Boolean);
+      await apiClient.post('/api/v1/finance/collect/', {
+        invoice_id: payInvoice.id,
+        receipt_number: rcp,
+        amount_inr: amt.toFixed(2),
+        payment_mode: payMode,
+        period_label: refParts.join(' · '),
+        idempotency_key: `payment:${payInvoice.id}:${rcp}`,
+      });
+      const paidInvNo = payInvoice.invoice_number;
+      setPayInvoice(null);
+      await loadStudentInvoices();
+      showCompletionModal({
+        title: isHindi ? 'शुल्क भुगतान दर्ज हुआ' : 'Fee Payment Recorded',
+        description: isHindi
+          ? `${activeStudent?.name || ''} के लिए ₹${amt.toLocaleString('en-IN')} का भुगतान दर्ज किया गया।`
+          : `Recorded ₹${amt.toLocaleString('en-IN')} payment for ${activeStudent?.name || ''} (${paidInvNo}).`,
+        details: [
+          { label: isHindi ? 'रसीद क्र.' : 'Receipt #', value: rcp, mono: true },
+          { label: isHindi ? 'माध्यम' : 'Mode', value: payMode },
+        ],
+      });
+    } catch (err) {
+      showErrorModal({
+        title: isHindi ? 'भुगतान विफल' : 'Payment Failed',
+        description: err instanceof Error ? err.message : 'Unable to record fee payment.',
+      });
+    } finally {
+      setPayBusy(false);
+    }
+  };
 
   const feeSummary = React.useMemo(() => {
     let assessed = 0;
@@ -874,9 +947,39 @@ function StudentProfilePage() {
             </>
           ) : (
             !isTeacher && (
-              <VFButton size="sm" leftIcon={<Edit3 className="h-3.5 w-3.5" />} onClick={handleStartEdit}>
-                {isHindi ? 'संपादित करें' : 'Edit Profile'}
-              </VFButton>
+              <div className="flex items-center gap-1.5">
+                {activeAdmNo && (
+                  <VFButton
+                    size="sm"
+                    variant="outline"
+                    className="border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
+                    leftIcon={<CreditCard className="h-3.5 w-3.5" />}
+                    onClick={() => {
+                      const unpaid = studentInvoices.find((inv) => Number(inv.due_amount_inr || 0) > 0);
+                      if (unpaid) {
+                        setActiveTab('fees');
+                        openQuickPay(unpaid);
+                      } else {
+                        void navigate({
+                          to: '/finance' as never,
+                          search: { view: 'collection', adm: activeAdmNo } as never,
+                        });
+                      }
+                    }}
+                  >
+                    {isHindi
+                      ? feeSummary.due > 0
+                        ? `फीस जमा करें (₹${feeSummary.due.toLocaleString('en-IN')})`
+                        : 'फीस जमा करें'
+                      : feeSummary.due > 0
+                        ? `Pay Fee (₹${feeSummary.due.toLocaleString('en-IN')})`
+                        : 'Pay Fee'}
+                  </VFButton>
+                )}
+                <VFButton size="sm" leftIcon={<Edit3 className="h-3.5 w-3.5" />} onClick={handleStartEdit}>
+                  {isHindi ? 'संपादित करें' : 'Edit Profile'}
+                </VFButton>
+              </div>
             )
           )}
         </div>
@@ -1264,11 +1367,29 @@ function StudentProfilePage() {
                 title={isHindi ? 'शुल्क चालान विवरण' : 'Live Fee Invoices'}
                 bodyClassName="p-0"
                 actions={
-                  <Link to="/finance">
-                    <VFButton size="sm" rightIcon={<ExternalLink className="h-3.5 w-3.5" />}>
-                      {isHindi ? 'फ़ीस मॉड्यूल खोलें' : 'Open Fees Module'}
-                    </VFButton>
-                  </Link>
+                  <div className="flex items-center gap-1.5">
+                    {(() => {
+                      const unpaid = studentInvoices.find((inv) => Number(inv.due_amount_inr || 0) > 0);
+                      return unpaid ? (
+                        <VFButton
+                          size="sm"
+                          variant="success"
+                          leftIcon={<CreditCard className="h-3.5 w-3.5" />}
+                          onClick={() => openQuickPay(unpaid)}
+                        >
+                          {isHindi ? 'सीधे फीस भरें' : 'Pay Fee Now'}
+                        </VFButton>
+                      ) : null;
+                    })()}
+                    <Link
+                      to="/finance"
+                      search={{ view: 'collection', ...(activeAdmNo ? { adm: activeAdmNo } : {}) } as never}
+                    >
+                      <VFButton size="sm" variant="outline" rightIcon={<ExternalLink className="h-3.5 w-3.5" />}>
+                        {isHindi ? 'फ़ीस काउंटर खोलें' : 'Open Fee Counter'}
+                      </VFButton>
+                    </Link>
+                  </div>
                 }
               >
                 {invoicesError ? (
@@ -1286,14 +1407,15 @@ function StudentProfilePage() {
                         <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'जमा' : 'Paid'}</VFTableHeaderCell>
                         <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'बकाया' : 'Due'}</VFTableHeaderCell>
                         <VFTableHeaderCell sticky={false} align="center">{isHindi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'भुगतान' : 'Action'}</VFTableHeaderCell>
                       </VFTableRow>
                     </VFTableHead>
                     <VFTableBody>
                       {invoicesLoading ? (
-                        <VFLoadingTableRows rows={3} cols={7} />
+                        <VFLoadingTableRows rows={3} cols={8} />
                       ) : studentInvoices.length === 0 ? (
                         <VFTableRow>
-                          <VFTableCell colSpan={7} className="py-4 text-center text-xs text-muted-foreground">
+                          <VFTableCell colSpan={8} className="py-4 text-center text-xs text-muted-foreground">
                             {isHindi
                               ? 'इस छात्र के लिए कोई शुल्क चालान नहीं मिला।'
                               : 'No fee invoices recorded for this student yet.'}
@@ -1320,9 +1442,26 @@ function StudentProfilePage() {
                                 ₹{dueAmt.toLocaleString('en-IN')}
                               </VFTableCell>
                               <VFTableCell align="center">
-                                <VFBadge variant={st === 'paid' ? 'success' : st === 'partial' ? 'warning' : 'danger'}>
+                                <VFBadge variant={st === 'paid' || st === 'cleared' ? 'success' : st === 'partial' ? 'warning' : 'danger'}>
                                   {inv.status || 'Pending'}
                                 </VFBadge>
+                              </VFTableCell>
+                              <VFTableCell align="right">
+                                {dueAmt > 0 ? (
+                                  <VFButton
+                                    size="sm"
+                                    variant="success"
+                                    className="h-7 px-2.5 text-xs"
+                                    leftIcon={<CreditCard className="h-3 w-3" />}
+                                    onClick={() => openQuickPay(inv)}
+                                  >
+                                    {isHindi ? 'जमा करें' : 'Pay'}
+                                  </VFButton>
+                                ) : (
+                                  <span className="text-[11px] font-semibold text-emerald-700">
+                                    {isHindi ? 'पूर्ण' : 'Paid'}
+                                  </span>
+                                )}
                               </VFTableCell>
                             </VFTableRow>
                           );
@@ -1932,6 +2071,105 @@ function StudentProfilePage() {
         isLoading={lifecycleBusy}
         onConfirm={handleLifecycleConfirm}
       />
+
+      {/* Direct Fee Collection Drawer from Student Profile */}
+      <VFDrawer
+        isOpen={Boolean(payInvoice)}
+        onClose={() => !payBusy && setPayInvoice(null)}
+        title={isHindi ? 'सीधे शुल्क भुगतान दर्ज करें' : 'Collect Fee Payment'}
+        description={
+          payInvoice
+            ? `${activeStudent?.name || ''} · ${payInvoice.invoice_number} (${payInvoice.period_label || 'Fee'})`
+            : undefined
+        }
+        className="max-w-md"
+        footerActions={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <VFButton size="sm" variant="outline" disabled={payBusy} onClick={() => setPayInvoice(null)}>
+              {isHindi ? 'रद्द करें' : 'Cancel'}
+            </VFButton>
+            <VFButton
+              size="sm"
+              variant="success"
+              isLoading={payBusy}
+              leftIcon={<CreditCard className="h-3.5 w-3.5" />}
+              onClick={() => void handleQuickPaySubmit()}
+            >
+              {isHindi ? 'भुगतान दर्ज करें' : 'Record Payment'}
+            </VFButton>
+          </div>
+        }
+      >
+        {payInvoice && (
+          <div className="space-y-3 p-1">
+            <div className="rounded-[5px] border border-slate-200 bg-slate-50 p-3 grid grid-cols-3 gap-2 text-center text-xs">
+              <div>
+                <div className="text-[10px] font-bold uppercase text-slate-500">{isHindi ? 'कुल' : 'Assessed'}</div>
+                <div className="font-mono font-bold text-slate-900">
+                  ₹{Number(payInvoice.net_assessed_fee_inr || 0).toLocaleString('en-IN')}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] font-bold uppercase text-slate-500">{isHindi ? 'जमा' : 'Paid'}</div>
+                <div className="font-mono font-bold text-emerald-700">
+                  ₹{Number(payInvoice.paid_amount_inr || 0).toLocaleString('en-IN')}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] font-bold uppercase text-slate-500">{isHindi ? 'बकाया' : 'Due'}</div>
+                <div className="font-mono font-black text-rose-700">
+                  ₹{Number(payInvoice.due_amount_inr || 0).toLocaleString('en-IN')}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <VFInput
+                label={isHindi ? 'राशि (₹)' : 'Amount (₹)'}
+                type="number"
+                step="0.01"
+                min="0.01"
+                max={payInvoice.due_amount_inr}
+                value={payAmount}
+                onChange={(e) => setPayAmount(e.target.value)}
+              />
+              <VFInput
+                label={isHindi ? 'रसीद क्र.' : 'Receipt Number'}
+                value={payReceiptNo}
+                onChange={(e) => setPayReceiptNo(e.target.value)}
+              />
+            </div>
+
+            <VFSelect
+              label={isHindi ? 'भुगतान माध्यम' : 'Payment Mode'}
+              value={payMode}
+              onChange={(e) => setPayMode(String(e.target.value))}
+              options={[
+                { label: 'UPI / QR Code', value: 'UPI / QR Code' },
+                { label: 'Cash', value: 'Cash' },
+                { label: 'Cheque', value: 'Cheque' },
+                { label: 'RTGS / NEFT / Bank Transfer', value: 'RTGS / NEFT' },
+                { label: 'Card / POS', value: 'Card / POS' },
+              ]}
+            />
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <VFInput
+                label={isHindi ? 'UTR / चेक क्र. (वैकल्पिक)' : 'Ref / Cheque # (Optional)'}
+                value={payRef}
+                onChange={(e) => setPayRef(e.target.value)}
+                placeholder="UTR / Cheque No."
+              />
+              <VFInput
+                label={isHindi ? 'बैंक नाम (वैकल्पिक)' : 'Bank Name (Optional)'}
+                value={payBank}
+                onChange={(e) => setPayBank(e.target.value)}
+                placeholder="e.g. SBI, HDFC"
+              />
+            </div>
+          </div>
+        )}
+      </VFDrawer>
 
       <UnsavedChangesDialog guard={unsavedGuard} />
     </VFPageContainer>

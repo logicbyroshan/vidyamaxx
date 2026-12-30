@@ -7,21 +7,34 @@ function FinanceRoute() {
   const location = useLocation();
   const navigate = useNavigate();
 
+  const searchParams = React.useMemo(
+    () => new URLSearchParams(location.searchStr || ''),
+    [location.searchStr],
+  );
+
   const activeView: FeeView = React.useMemo(() => {
     try {
-      const v = new URLSearchParams(location.searchStr || '').get('view') || 'overview';
+      const v = searchParams.get('view') || '';
       if (v === 'structure' || v === 'allocation' || v === 'collection' || v === 'refunds' || v === 'reports') {
         return v;
+      }
+      if (searchParams.get('adm') || searchParams.get('student')) {
+        return 'collection';
       }
       return 'overview';
     } catch {
       return 'overview';
     }
-  }, [location.searchStr]);
+  }, [searchParams]);
+
+  const initialSearch = searchParams.get('adm') || searchParams.get('search') || '';
+  const initialAutoOpenInvoice = Boolean(searchParams.get('adm') || searchParams.get('invoice'));
 
   return (
     <Finance
       activeView={activeView}
+      initialSearch={initialSearch}
+      initialAutoOpenInvoice={initialAutoOpenInvoice}
       onNavigateView={(view) => navigate({ to: '/finance', search: { view } as never })}
     />
   );
