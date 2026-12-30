@@ -163,7 +163,9 @@ class GradeClassDetailView(APIView):
         serializer.is_valid(raise_exception=True)
         grade_class = serializer.save(updated_by_id=membership.user_id)
         grade_class = _grade_class_qs(request.school.id, branch_id).get(id=grade_class.id)
-        payload = GradeClassSerializer(grade_class).data
+        payload = GradeClassSerializer(
+            grade_class, context={"teacher_names": _teacher_name_map(request.school.id)}
+        ).data
         return Response({"success": True, "data": payload, "grade_class": payload})
 
     def delete(self, request, pk):
@@ -217,7 +219,9 @@ class SectionListCreateView(APIView):
             branch=branch,
             created_by_id=membership.user_id,
         )
-        payload = SectionSerializer(section).data
+        payload = SectionSerializer(
+            section, context={"teacher_names": _teacher_name_map(request.school.id)}
+        ).data
         return Response(
             {"success": True, "data": payload, "section": payload},
             status=status.HTTP_201_CREATED,
@@ -264,7 +268,9 @@ class SectionDetailView(APIView):
                 code="DUPLICATE_SECTION",
             )
         section = serializer.save(updated_by_id=membership.user_id)
-        payload = SectionSerializer(section).data
+        payload = SectionSerializer(
+            section, context={"teacher_names": _teacher_name_map(request.school.id)}
+        ).data
         return Response({"success": True, "data": payload, "section": payload})
 
     def delete(self, request, pk):
