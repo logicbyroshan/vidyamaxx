@@ -164,6 +164,8 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         icon: CalendarCheck,
         children: [
           { id: 'att-family', labelEn: 'My Attendance', labelHi: 'मेरी उपस्थिति', route: '/attendance', search: { view: 'family' }, icon: UserCheck, moduleId: 'attendance', roles: FAMILY_ROLES },
+          { id: 'att-family-leaves', labelEn: 'Leave Applications', labelHi: 'अवकाश आवेदन', route: '/attendance', search: { view: 'leaves' }, icon: CalendarOff, moduleId: 'attendance', roles: FAMILY_ROLES },
+          { id: 'att-family-holidays', labelEn: 'Monthly Holidays', labelHi: 'मासिक छुट्टियाँ', route: '/attendance', search: { view: 'holidays' }, icon: CalendarDays, moduleId: 'attendance', roles: FAMILY_ROLES },
           { id: 'att-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/attendance', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
           { id: 'att-students', labelEn: 'Student Register', labelHi: 'छात्र रजिस्टर', route: '/attendance', search: { view: 'students' }, icon: UserCheck, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
           { id: 'att-student-leave', labelEn: 'Student Leave', labelHi: 'छात्र अवकाश', route: '/attendance', search: { view: 'student-leave' }, icon: CalendarOff, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
@@ -223,14 +225,42 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'tch-live', labelEn: 'Live Class', labelHi: 'लाइव क्लास', route: '/teaching', search: { view: 'live' }, icon: CalendarRange, moduleId: 'teaching' },
         ],
       },
-      { id: 'fam-content', labelKey: 'nav.lms', labelEn: 'E-Content', labelHi: 'ई-सामग्री', route: '/', search: { view: 'content' }, roles: FAMILY_ROLES, icon: Layers },
+      {
+        id: 'fam-content',
+        labelKey: 'nav.lms',
+        labelEn: 'E-Content',
+        labelHi: 'ई-सामग्री',
+        route: '/',
+        roles: FAMILY_ROLES,
+        icon: Layers,
+        children: [
+          { id: 'fam-content-all', labelEn: 'All E-Content', labelHi: 'सभी ई-सामग्री', route: '/', search: { view: 'content' }, roles: FAMILY_ROLES, icon: Layers },
+          { id: 'fam-content-yt', labelEn: 'YouTube', labelHi: 'YouTube', route: '/', search: { view: 'content-youtube' }, roles: FAMILY_ROLES, icon: CalendarRange },
+          { id: 'fam-content-video', labelEn: 'Videos', labelHi: 'वीडियो', route: '/', search: { view: 'content-video' }, roles: FAMILY_ROLES, icon: Clock },
+          { id: 'fam-content-blog', labelEn: 'Blogs & Articles', labelHi: 'ब्लॉग व लेख', route: '/', search: { view: 'content-blog' }, roles: FAMILY_ROLES, icon: BookOpen },
+          { id: 'fam-content-pdf', labelEn: 'PDF Notes', labelHi: 'PDF नोट्स', route: '/', search: { view: 'content-pdf' }, roles: FAMILY_ROLES, icon: FileSpreadsheet },
+        ],
+      },
     ],
   },
   {
     id: 'assessments',
     labelKey: 'navGroup.assessments',
     items: [
-      { id: 'fam-exams', labelKey: 'nav.examinations', labelEn: 'Exams & Marks', labelHi: 'परीक्षा व अंक', route: '/', search: { view: 'exams' }, roles: FAMILY_ROLES, icon: Award },
+      {
+        id: 'fam-exams',
+        labelKey: 'nav.examinations',
+        labelEn: 'Exams & Marks',
+        labelHi: 'परीक्षा व अंक',
+        route: '/',
+        roles: FAMILY_ROLES,
+        icon: Award,
+        children: [
+          { id: 'fam-exams-results', labelEn: 'Exam Results', labelHi: 'परीक्षा परिणाम', route: '/', search: { view: 'exams' }, roles: FAMILY_ROLES, icon: Award },
+          { id: 'fam-exams-grading', labelEn: 'Grading System', labelHi: 'ग्रेडिंग प्रणाली', route: '/', search: { view: 'grading' }, roles: FAMILY_ROLES, icon: GraduationCap },
+          { id: 'fam-exams-admit', labelEn: 'Admit Card', labelHi: 'प्रवेश पत्र', route: '/', search: { view: 'admit-card' }, roles: FAMILY_ROLES, icon: IdCard },
+        ],
+      },
       {
         id: 'examinations',
         labelKey: 'nav.examinations',
@@ -298,7 +328,19 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
     id: 'feesAccounting',
     labelKey: 'navGroup.feesAccounting',
     items: [
-      { id: 'fam-fees', labelKey: 'nav.finance', labelEn: 'Fees & Payments', labelHi: 'फीस व भुगतान', route: '/', search: { view: 'fees' }, roles: FAMILY_ROLES, icon: Wallet },
+      {
+        id: 'fam-fees',
+        labelKey: 'nav.finance',
+        labelEn: 'Fees & Payments',
+        labelHi: 'फीस व भुगतान',
+        route: '/',
+        roles: FAMILY_ROLES,
+        icon: Wallet,
+        children: [
+          { id: 'fam-fees-history', labelEn: 'Fee History', labelHi: 'शुल्क इतिहास', route: '/', search: { view: 'fee-history' }, roles: FAMILY_ROLES, icon: Receipt },
+          { id: 'fam-fees-pay', labelEn: 'Pay Fees', labelHi: 'शुल्क भुगतान', route: '/', search: { view: 'pay-fees' }, roles: FAMILY_ROLES, icon: Banknote },
+        ],
+      },
       {
         id: 'finance',
         labelKey: 'nav.finance',

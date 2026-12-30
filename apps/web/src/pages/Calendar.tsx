@@ -537,13 +537,13 @@ export default function CalendarPage() {
 
       {/* Main Scrollable Content */}
       <div
-        className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2"
+        className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2 pb-2"
         onScroll={() => {
           if (hoveredDay) setHoveredDay(null);
         }}
       >
         {/* Unified 3-Metric Summary Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <VFStatCard
             title={tr('Holiday Days', 'अवकाश दिवस')}
             value={payload?.summary.holiday_days ?? 0}
@@ -568,8 +568,12 @@ export default function CalendarPage() {
         </div>
 
         {/* Color Legend */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[4px] border border-border bg-white text-xs">
-          <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-[4px] border border-border bg-white text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-white border border-slate-300 inline-block" />
+              {tr('School / Working Day', 'कार्य दिवस')}
+            </span>
             <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
               <span className="h-2.5 w-2.5 rounded-[2px] bg-rose-500 inline-block" />
               {tr('Holiday / Vacation', 'अवकाश')}
@@ -614,90 +618,123 @@ export default function CalendarPage() {
         ) : calendarQuery.isLoading ? (
           <VFLoadingTable rows={6} cols={3} />
         ) : viewMode === 'year' ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {sessionMonths.map(({ year, monthIdx }) => {
               const monthName = monthNames[monthIdx];
               const firstWeekday = new Date(Date.UTC(year, monthIdx, 1)).getUTCDay();
               const daysInMonth = new Date(Date.UTC(year, monthIdx + 1, 0)).getUTCDate();
               const todayStr = new Date().toISOString().slice(0, 10);
 
+              let mHol = 0;
+              let mExam = 0;
+              let mEvent = 0;
+              for (let d = 1; d <= daysInMonth; d += 1) {
+                const dItems = dayLookup.get(isoDate(year, monthIdx, d)) ?? [];
+                if (dItems.some((x) => x.kind === 'holiday')) mHol += 1;
+                if (dItems.some((x) => x.kind === 'exam')) mExam += 1;
+                if (dItems.some((x) => x.kind === 'event')) mEvent += 1;
+              }
+
               return (
-                <VFCard key={`${year}-${monthIdx}`} className="p-3 space-y-2">
-                  <div className="flex items-center justify-between border-b border-border/70 pb-1.5">
-                    <h3 className="text-xs font-black uppercase tracking-wider text-foreground">
-                      {monthName} {year}
-                    </h3>
-                    <span className="text-[10px] font-mono text-muted-foreground">
-                      {pad2(monthIdx + 1)}/{year}
-                    </span>
+                <VFCard key={`${year}-${monthIdx}`} bodyClassName="p-0 flex flex-col" className="overflow-hidden border-border shadow-xs">
+                  <div className="px-3 py-2 bg-slate-50 border-b border-border flex items-center justify-between gap-2">
+                    <div className="flex items-baseline gap-1.5 min-w-0">
+                      <h3 className="text-sm font-black tracking-tight text-slate-950 truncate">
+                        {monthName}
+                      </h3>
+                      <span className="text-xs font-mono font-semibold text-muted-foreground">
+                        {year}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {mHol > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-[3px] bg-rose-100 text-rose-800 border border-rose-200 text-[10px] font-mono font-bold">
+                          {mHol}H
+                        </span>
+                      )}
+                      {mExam > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-[3px] bg-blue-100 text-blue-800 border border-blue-200 text-[10px] font-mono font-bold">
+                          {mExam}Ex
+                        </span>
+                      )}
+                      {mEvent > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-[3px] bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-mono font-bold">
+                          {mEvent}Ev
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-7 gap-1 text-center">
-                    {weekdayInitials.map((wd, idx) => (
-                      <div
-                        key={idx}
-                        className={cn(
-                          'text-[10px] font-bold py-0.5 select-none',
-                          idx === 0 ? 'text-rose-600' : 'text-muted-foreground',
-                        )}
-                      >
-                        {wd}
-                      </div>
-                    ))}
-
-                    {Array.from({ length: firstWeekday }, (_, i) => (
-                      <div key={`empty-${i}`} className="h-7" />
-                    ))}
-
-                    {Array.from({ length: daysInMonth }, (_, i) => {
-                      const day = i + 1;
-                      const key = isoDate(year, monthIdx, day);
-                      const items = dayLookup.get(key) ?? [];
-                      const hasHol = items.some((x) => x.kind === 'holiday');
-                      const hasExam = items.some((x) => x.kind === 'exam');
-                      const hasEvent = items.some((x) => x.kind === 'event');
-                      const isToday = key === todayStr;
-                      const isSelected = key === selectedDay;
-                      const isSunday = (firstWeekday + i) % 7 === 0;
-
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          aria-label={`${formatReadableDate(key, hi)}${items.length ? `: ${items.map((x) => x.title).join(', ')}` : ''}`}
-                          onMouseEnter={(e) => handleDayHover(key, items, e.currentTarget)}
-                          onMouseLeave={() => setHoveredDay((prev) => (prev?.key === key ? null : prev))}
-                          onFocus={(e) => handleDayHover(key, items, e.currentTarget)}
-                          onBlur={() => setHoveredDay((prev) => (prev?.key === key ? null : prev))}
-                          onClick={() => handleDayClick(key, items)}
+                  <div className="p-2.5 space-y-1.5">
+                    <div className="grid grid-cols-7 gap-1 text-center">
+                      {weekdayInitials.map((wd, idx) => (
+                        <div
+                          key={idx}
                           className={cn(
-                            'h-7 rounded-[3px] border text-[11px] font-semibold flex flex-col items-center justify-center relative transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-                            isSelected
-                              ? 'border-primary bg-orange-50 text-primary font-black'
-                              : hasHol
-                              ? 'border-rose-200 bg-rose-50 text-rose-700 font-bold hover:bg-rose-100/80'
-                              : hasExam
-                              ? 'border-blue-200 bg-blue-50 text-blue-700 font-bold hover:bg-blue-100/80'
-                              : hasEvent
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 font-bold hover:bg-emerald-100/80'
-                              : isToday
-                              ? 'border-foreground/50 bg-slate-100 text-foreground font-black'
-                              : isSunday
-                              ? 'border-transparent text-rose-600/80 hover:bg-slate-100'
-                              : 'border-transparent text-foreground hover:bg-slate-100',
+                            'text-[10.5px] font-bold uppercase py-1 rounded-[3px] select-none',
+                            idx === 0 ? 'text-rose-700 bg-rose-50/70' : 'text-slate-600 bg-slate-50',
                           )}
                         >
-                          <span className="leading-none">{day}</span>
-                          {items.length > 0 && (
-                            <span className="flex items-center gap-0.5 mt-0.5">
-                              {hasHol && <span className="h-1 w-1 rounded-[1px] bg-rose-500" />}
-                              {hasExam && <span className="h-1 w-1 rounded-[1px] bg-blue-500" />}
-                              {hasEvent && <span className="h-1 w-1 rounded-[1px] bg-emerald-500" />}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
+                          {wd}
+                        </div>
+                      ))}
+
+                      {Array.from({ length: firstWeekday }, (_, i) => (
+                        <div key={`empty-${i}`} className="h-10 rounded-[3px] bg-slate-50/40" />
+                      ))}
+
+                      {Array.from({ length: daysInMonth }, (_, i) => {
+                        const day = i + 1;
+                        const key = isoDate(year, monthIdx, day);
+                        const items = dayLookup.get(key) ?? [];
+                        const hasHol = items.some((x) => x.kind === 'holiday');
+                        const hasExam = items.some((x) => x.kind === 'exam');
+                        const hasEvent = items.some((x) => x.kind === 'event');
+                        const isToday = key === todayStr;
+                        const isSelected = key === selectedDay;
+                        const isSunday = (firstWeekday + i) % 7 === 0;
+
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            aria-label={`${formatReadableDate(key, hi)}${items.length ? `: ${items.map((x) => x.title).join(', ')}` : ''}`}
+                            onMouseEnter={(e) => handleDayHover(key, items, e.currentTarget)}
+                            onMouseLeave={() => setHoveredDay((prev) => (prev?.key === key ? null : prev))}
+                            onFocus={(e) => handleDayHover(key, items, e.currentTarget)}
+                            onBlur={() => setHoveredDay((prev) => (prev?.key === key ? null : prev))}
+                            onClick={() => handleDayClick(key, items)}
+                            className={cn(
+                              'h-10 rounded-[3px] border text-xs font-semibold flex flex-col items-center justify-center relative transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                              isSelected
+                                ? 'border-primary bg-orange-50 text-primary font-black'
+                                : hasHol
+                                ? 'border-rose-300 bg-rose-50 text-rose-800 font-bold hover:bg-rose-100/80'
+                                : hasExam
+                                ? 'border-blue-300 bg-blue-50 text-blue-800 font-bold hover:bg-blue-100/80'
+                                : hasEvent
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 font-bold hover:bg-emerald-100/80'
+                                : isToday
+                                ? 'border-slate-900 bg-slate-100 text-foreground font-black'
+                                : isSunday
+                                ? 'border-slate-200/70 bg-slate-50/70 text-rose-600 hover:bg-slate-100'
+                                : 'border-slate-200/80 bg-white text-foreground hover:bg-slate-100',
+                            )}
+                          >
+                            <span className="leading-none font-mono">{day}</span>
+                            {items.length > 0 ? (
+                              <span className="flex items-center gap-0.5 mt-1">
+                                {hasHol && <span className="h-1.5 w-1.5 rounded-[1px] bg-rose-500" />}
+                                {hasExam && <span className="h-1.5 w-1.5 rounded-[1px] bg-blue-500" />}
+                                {hasEvent && <span className="h-1.5 w-1.5 rounded-[1px] bg-emerald-500" />}
+                              </span>
+                            ) : isToday ? (
+                              <span className="h-1 w-3 rounded-[1px] bg-primary mt-1" />
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </VFCard>
               );

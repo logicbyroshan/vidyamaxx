@@ -1305,13 +1305,13 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             </VFPageToolbar>
           )}
 
-          {directoryTab === 'class-configs' && !isTeacher ? (
+          {directoryTab === 'class-configs' && hasAdminOrExecRole ? (
             <ClassConfigurationsView />
-          ) : directoryTab === 'subject-matrix' && !isTeacher ? (
+          ) : directoryTab === 'subject-matrix' && hasAdminOrExecRole ? (
             <SubjectTeacherMatrixView />
-          ) : directoryTab === 'masters' && !isTeacher ? (
+          ) : directoryTab === 'masters' && hasAdminOrExecRole ? (
             <AcademicsParityPanel mode="masters" />
-          ) : directoryTab === 'optional' && !isTeacher ? (
+          ) : directoryTab === 'optional' && hasAdminOrExecRole ? (
             <AcademicsParityPanel mode="optional" />
           ) : (
           <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
