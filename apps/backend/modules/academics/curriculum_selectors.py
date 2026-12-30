@@ -80,7 +80,7 @@ class CurriculumSelector:
                 ).values_list("grade_class_id", flat=True)
             )
 
-            # Restrict teacher's Classes & Syllabus strictly to their assigned classes & subjects
+            # Restrict teacher's Classes & Syllabus strictly to their assigned classes & ONLY their own subjects
             if self.is_teacher:
                 teacher_grade_ids = (
                     set(self.class_teacher_grades)
@@ -88,8 +88,16 @@ class CurriculumSelector:
                     | {gid for gid, _ in self.timetable_subjects}
                     | mapping_grade_ids
                 )
+                own_mapping_ids = set(self.mapping_subject_ids)
+                if self.allowed_subjects or self.timetable_subjects:
+                    for m in self.mappings.filter(grade_class_id__in=teacher_grade_ids).select_related("subject"):
+                        if (
+                            (m.grade_class_id, m.subject_id) in self.allowed_subjects
+                            or (m.grade_class_id, m.subject.code.casefold()) in self.timetable_subjects
+                        ):
+                            own_mapping_ids.add(m.id)
                 self.classes = self.classes.filter(id__in=teacher_grade_ids)
-                self.mappings = self.mappings.filter(grade_class_id__in=teacher_grade_ids)
+                self.mappings = self.mappings.filter(id__in=own_mapping_ids)
 
     def can_edit_syllabus(self, mapping):
         if evaluate_staff_responsibility(

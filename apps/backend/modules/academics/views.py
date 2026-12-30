@@ -138,27 +138,68 @@ class GradeClassListCreateView(APIView):
             )
             profile_ids = [p.id for p in profiles]
             profile_names = [p.full_name for p in profiles if p.full_name]
-            allowed_gids = set()
-            allowed_gids.update(
-                Section.objects.for_school(request.school.id)
-                .filter(class_teacher_id__in=profile_ids + [membership.user_id])
-                .values_list("grade_class_id", flat=True)
+            ct_section_qs = Section.objects.for_school(request.school.id).filter(
+                class_teacher_id__in=profile_ids + [membership.user_id]
             )
-            allowed_gids.update(
+            allowed_section_ids = set(ct_section_qs.values_list("id", flat=True))
+            allowed_gids = set(ct_section_qs.values_list("grade_class_id", flat=True))
+
+            tt_rows = list(
                 TimetableEntry.objects.for_school(request.school.id)
                 .filter(staff_id__in=profile_ids)
-                .values_list("grade_class_id", flat=True)
+                .values("grade_class_id", "section_id", "subject_code")
             )
+            tt_subject_pairs = set()
+            for row in tt_rows:
+                if row["grade_class_id"]:
+                    allowed_gids.add(row["grade_class_id"])
+                if row["section_id"]:
+                    allowed_section_ids.add(row["section_id"])
+                if row["grade_class_id"] and row["subject_code"]:
+                    tt_subject_pairs.add((row["grade_class_id"], row["subject_code"].casefold()))
+
+            own_mapping_ids = set()
             if profile_names:
                 name_q = Q()
                 for nm in profile_names:
                     name_q |= Q(teacher_in_charge__iexact=nm)
-                allowed_gids.update(
+                for mid, gid in (
                     ClassSubjectMapping.objects.for_school(request.school.id)
                     .filter(name_q)
-                    .values_list("grade_class_id", flat=True)
+                    .values_list("id", "grade_class_id")
+                ):
+                    own_mapping_ids.add(mid)
+                    allowed_gids.add(gid)
+
+            if tt_subject_pairs:
+                for m in (
+                    ClassSubjectMapping.objects.for_school(request.school.id)
+                    .filter(grade_class_id__in=allowed_gids)
+                    .select_related("subject")
+                ):
+                    if (m.grade_class_id, m.subject.code.casefold()) in tt_subject_pairs:
+                        own_mapping_ids.add(m.id)
+
+            qs = (
+                GradeClass.objects.for_school(request.school.id)
+                .for_branch(branch_id)
+                .filter(id__in=allowed_gids)
+                .prefetch_related(
+                    Prefetch(
+                        "sections",
+                        queryset=Section.objects.for_school(request.school.id)
+                        .for_branch(branch_id)
+                        .filter(id__in=allowed_section_ids),
+                    ),
+                    Prefetch(
+                        "subject_mappings",
+                        queryset=ClassSubjectMapping.objects.for_school(request.school.id)
+                        .for_branch(branch_id)
+                        .filter(id__in=own_mapping_ids)
+                        .select_related("subject"),
+                    ),
                 )
-            qs = qs.filter(id__in=allowed_gids)
+            )
         payload = GradeClassSerializer(
             qs, many=True, context=_student_count_context(request.school.id, branch_id)
         ).data
