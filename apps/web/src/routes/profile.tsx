@@ -45,6 +45,7 @@ import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 import { StaffIdCardPanel } from '../components/profile/StaffIdCardPanel';
 import { MySalaryPanel } from '../components/profile/MySalaryPanel';
+import { MyAttendancePanel } from '../components/profile/MyAttendancePanel';
 import {
   formatDisplayDate,
   type MyPayslip,
@@ -52,10 +53,13 @@ import {
 } from '../components/profile/types';
 
 export const Route = createFileRoute('/profile')({
+  validateSearch: (search: Record<string, unknown>): { tab?: string } => ({
+    ...(typeof search.tab === 'string' ? { tab: search.tab } : {}),
+  }),
   component: ProfilePage,
 });
 
-type ProfileTab = 'profile' | 'id-card' | 'salary';
+type ProfileTab = 'profile' | 'id-card' | 'attendance' | 'salary';
 
 function ProfilePage() {
   const {
@@ -76,7 +80,15 @@ function ProfilePage() {
   const tr = (en: string, hi: string) => (isHindi ? hi : en);
   const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = React.useState<ProfileTab>('profile');
+  const { tab: searchTab } = Route.useSearch();
+  const [activeTab, setActiveTab] = React.useState<ProfileTab>(() =>
+    searchTab === 'attendance' || searchTab === 'id-card' || searchTab === 'salary' ? searchTab : 'profile'
+  );
+  React.useEffect(() => {
+    if (searchTab === 'attendance' || searchTab === 'id-card' || searchTab === 'salary' || searchTab === 'profile') {
+      setActiveTab(searchTab);
+    }
+  }, [searchTab]);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = React.useState(false);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
   const [isEditOpen, setIsEditOpen] = React.useState(false);
@@ -215,6 +227,11 @@ function ProfilePage() {
             id: 'id-card' as ProfileTab,
             label: tr('Staff ID Card', 'स्टाफ़ आईडी कार्ड'),
             icon: <IdCard className="h-3.5 w-3.5" />,
+          },
+          {
+            id: 'attendance' as ProfileTab,
+            label: tr('My Attendance', 'मेरी उपस्थिति'),
+            icon: <UserCheck className="h-3.5 w-3.5" />,
           },
           {
             id: 'salary' as ProfileTab,
@@ -720,6 +737,12 @@ function ProfilePage() {
               classTeacherLabel={staffProfile?.class_mentor_label || ''}
               lang={lang}
             />
+          </div>
+        )}
+
+        {activeTab === 'attendance' && isStaffMember && (
+          <div className="pb-2">
+            <MyAttendancePanel lang={lang} />
           </div>
         )}
 

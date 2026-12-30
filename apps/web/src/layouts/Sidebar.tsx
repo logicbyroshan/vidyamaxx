@@ -164,7 +164,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'att-family-leaves', labelEn: 'Leave Applications', labelHi: 'अवकाश आवेदन', route: '/attendance', search: { view: 'leaves' }, icon: CalendarOff, moduleId: 'attendance', roles: FAMILY_ROLES },
           { id: 'att-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/attendance', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'attendance', roles: ADMIN_EXEC_ROLES },
           { id: 'att-students', labelEn: 'Student Register', labelHi: 'छात्र रजिस्टर', route: '/attendance', search: { view: 'students' }, icon: UserCheck, moduleId: 'attendance', roles: TEACHER_ONLY_ROLES },
-          { id: 'att-teacher-self', labelEn: 'My Attendance', labelHi: 'मेरी उपस्थिति', route: '/leave', icon: CalendarCheck, moduleId: 'leave', roles: TEACHER_ONLY_ROLES },
+          { id: 'att-teacher-self', labelEn: 'My Attendance', labelHi: 'मेरी उपस्थिति', route: '/profile', search: { tab: 'attendance' }, icon: CalendarCheck, moduleId: 'attendance', roles: TEACHER_ONLY_ROLES },
           { id: 'att-student-leave', labelEn: 'Student Leave', labelHi: 'छात्र अवकाश', route: '/attendance', search: { view: 'student-leave' }, icon: CalendarOff, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
           { id: 'att-notifications', labelEn: 'Parent Alerts', labelHi: 'सूचनाएँ', route: '/attendance', search: { view: 'notifications' }, icon: Bell, moduleId: 'attendance', roles: STAFF_EDIT_ROLES },
           { id: 'att-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/attendance', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'attendance', roles: ADMIN_EXEC_ROLES },
@@ -548,9 +548,10 @@ export function Sidebar() {
       if (isTeacherOnly) {
         if (sub.id === 'stu-overview') return isHindi ? 'मेरी कक्षा अवलोकन' : 'Overview';
         if (sub.id === 'stu-profile') return isHindi ? 'मेरे छात्र' : 'My Students';
-        if (sub.id === 'acad-classes') return isHindi ? 'मेरा पाठ्यक्रम' : 'My Syllabus';
+        if (sub.id === 'acad-classes') return isHindi ? 'मेरा अकादमिक' : 'My Academics';
         if (sub.id === 'att-students') return isHindi ? 'कक्षा रजिस्टर' : 'Class Register';
         if (sub.id === 'att-student-leave') return isHindi ? 'छात्र अवकाश' : 'Student Leaves';
+        if (sub.id === 'att-teacher-self') return isHindi ? 'मेरी उपस्थिति' : 'My Attendance';
         if (sub.id === 'tt-my') return isHindi ? 'मेरी समय-सारणी' : 'My Timetable';
       }
       return isHindi ? sub.labelHi : sub.labelEn;
@@ -562,10 +563,7 @@ export function Sidebar() {
     (item: NavItem) => {
       if (isTeacherOnly) {
         if (item.id === 'students') return isHindi ? 'मेरे छात्र' : 'My Students';
-        if (item.id === 'academics') return isHindi ? 'मेरा अकादमिक' : 'My Academics';
         if (item.id === 'timetable') return isHindi ? 'मेरी समय-सारणी' : 'My Timetable';
-        if (item.id === 'teaching') return isHindi ? 'मेरा शिक्षण' : 'My Teaching';
-        if (item.id === 'examinations') return isHindi ? 'मेरी परीक्षाएँ' : 'My Exams';
         if (item.id === 'attendance') return isHindi ? 'उपस्थिति' : 'Attendance';
       }
       return item.labelEn || item.labelHi
