@@ -54,6 +54,7 @@ interface Props {
   isHindi: boolean;
   statusLabel: (status: string) => string;
   overallRate: number;
+  mode?: 'all' | 'attendance' | 'holidays';
 }
 
 const HOLIDAY_CATEGORIES = new Set(['holiday', 'vacation', 'break']);
@@ -145,13 +146,19 @@ export function FamilyAttendanceCalendar({
   isHindi,
   statusLabel,
   overallRate,
+  mode = 'all',
 }: Props) {
   const tr = (en: string, hi: string) => (isHindi ? hi : en);
   const now = new Date();
   const [cursorYear, setCursorYear] = React.useState(now.getFullYear());
   const [cursorMonth, setCursorMonth] = React.useState(now.getMonth()); // 0..11
   const [selectedIso, setSelectedIso] = React.useState<string | null>(null);
-  const [listFilter, setListFilter] = React.useState<'all' | 'attendance' | 'holidays'>('all');
+  const [listFilter, setListFilter] = React.useState<'all' | 'attendance' | 'holidays'>(
+    mode === 'holidays' ? 'holidays' : mode === 'attendance' ? 'attendance' : 'all',
+  );
+  React.useEffect(() => {
+    setListFilter(mode === 'holidays' ? 'holidays' : mode === 'attendance' ? 'attendance' : 'all');
+  }, [mode]);
 
   const todayIso = toIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
 
@@ -249,9 +256,9 @@ export function FamilyAttendanceCalendar({
   };
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2">
       {/* Monthly KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
         <VFStatCard
           title={tr('Attendance Rate', 'उपस्थिति दर')}
           value={`${overallRate}%`}
@@ -281,9 +288,9 @@ export function FamilyAttendanceCalendar({
       </div>
 
       {/* Calendar Box + Attendance & Holidays List Side-by-Side */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-start">
         {/* Left: One-Month Calendar Box (bigger cells for bold attendance marks) */}
-        <VFCard className="lg:col-span-7 rounded-[4px]" bodyClassName="p-3 space-y-2.5">
+        <VFCard className="lg:col-span-7 rounded-[4px]" bodyClassName="p-2.5 space-y-2">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
               <CalendarDays className="h-4 w-4 text-primary" />
@@ -423,35 +430,45 @@ export function FamilyAttendanceCalendar({
           </div>
         </VFCard>
 
-        {/* Right: Attendance Log (Prominent) & Compact Holidays */}
+        {/* Right: Attendance Log or Monthly Holidays */}
         <VFCard className="lg:col-span-5 rounded-[4px]" bodyClassName="p-0 flex flex-col">
-          <div className="px-3.5 py-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap">
+          <div className="px-3 py-2 border-b border-border bg-white flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-primary" />
+              {mode === 'holidays' ? (
+                <Sparkles className="h-4 w-4 text-violet-700" />
+              ) : (
+                <Clock className="h-4 w-4 text-primary" />
+              )}
               <h2 className="text-sm font-black text-foreground">
-                {tr('Monthly Log & Holidays', 'मासिक लॉग व छुट्टियाँ')}
+                {mode === 'holidays'
+                  ? tr('Monthly Holidays', 'मासिक छुट्टियाँ')
+                  : mode === 'attendance'
+                    ? tr('Attendance Log', 'उपस्थिति लॉग')
+                    : tr('Monthly Log & Holidays', 'मासिक लॉग व छुट्टियाँ')}
               </h2>
               <VFBadge variant="outline" className="font-mono text-[10.5px]">
                 {combinedRows.length}
               </VFBadge>
             </div>
-            <div className="flex items-center gap-1">
-              {(['all', 'attendance', 'holidays'] as const).map((f) => (
-                <VFButton
-                  key={f}
-                  size="sm"
-                  className="h-7 px-2 text-xs"
-                  variant={listFilter === f ? 'primary' : 'outline'}
-                  onClick={() => setListFilter(f)}
-                >
-                  {f === 'all'
-                    ? tr('All', 'सभी')
-                    : f === 'attendance'
-                      ? tr('Log', 'उपस्थिति')
-                      : tr('Holidays', 'छुट्टियाँ')}
-                </VFButton>
-              ))}
-            </div>
+            {mode === 'all' && (
+              <div className="flex items-center gap-1">
+                {(['all', 'attendance', 'holidays'] as const).map((f) => (
+                  <VFButton
+                    key={f}
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    variant={listFilter === f ? 'primary' : 'outline'}
+                    onClick={() => setListFilter(f)}
+                  >
+                    {f === 'all'
+                      ? tr('All', 'सभी')
+                      : f === 'attendance'
+                        ? tr('Log', 'उपस्थिति')
+                        : tr('Holidays', 'छुट्टियाँ')}
+                  </VFButton>
+                ))}
+              </div>
+            )}
           </div>
 
           {isLoading ? (

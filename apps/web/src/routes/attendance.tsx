@@ -730,9 +730,17 @@ function AttendancePage() {
       : '0.0';
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // READ-ONLY STUDENT / PARENT SELF-SCOPED VIEW
+  // READ-ONLY STUDENT / PARENT SELF-SCOPED VIEW (driven by Sidebar dropdown)
   // ═══════════════════════════════════════════════════════════════════════════
-  const [familySubTab, setFamilySubTab] = React.useState<'calendar' | 'leaves'>('calendar');
+  const familySubTab = React.useMemo<'family' | 'leaves' | 'holidays'>(() => {
+    try {
+      const v = new URLSearchParams(location.searchStr || '').get('view');
+      if (v === 'leaves' || v === 'holidays' || v === 'family') return v;
+    } catch {
+      // ignore
+    }
+    return 'family';
+  }, [location.searchStr]);
   const familyStudents = familyRecords.data?.students ?? [];
   const activeFamilyChild =
     familyStudents.find((c) => c.admission_number === selectedChildAdm) ?? familyStudents[0];
@@ -753,54 +761,34 @@ function AttendancePage() {
 
     return (
       <VFPageContainer className="overflow-hidden">
-        <div className="flex items-center justify-between gap-2 flex-wrap shrink-0">
-          <VFTabs
-            variant="pills"
-            activeTabId={familySubTab}
-            onTabChange={(id) => setFamilySubTab(id as 'calendar' | 'leaves')}
-            items={[
-              {
-                id: 'calendar',
-                label: isHindi ? 'कैलेंडर व उपस्थिति लॉग' : 'Calendar & Attendance Log',
-                icon: <CalendarDays className="h-3.5 w-3.5" />,
-              },
-              {
-                id: 'leaves',
-                label: isHindi ? 'अवकाश आवेदन' : 'Leave Applications',
-                icon: <FileCheck className="h-3.5 w-3.5" />,
-                badge: familyLeaves.length || undefined,
-              },
-            ]}
-          />
-          {familyStudents.length > 1 && (
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {familyStudents.map((c) => {
-                const selected = activeFamilyChild?.admission_number === c.admission_number;
-                return (
-                  <button
-                    key={c.admission_number}
-                    type="button"
-                    onClick={() => setSelectedChildAdm(c.admission_number)}
-                    className={cn(
-                      'inline-flex items-center gap-2 px-2.5 py-1 rounded-[4px] border text-xs transition-colors cursor-pointer',
-                      selected
-                        ? 'bg-primary border-orange-800 text-white shadow-2xs font-bold'
-                        : 'bg-card border-border text-foreground hover:border-primary/40',
-                    )}
-                  >
-                    <span>{c.full_name}</span>
-                    <span className={cn('text-[10px] font-mono', selected ? 'text-orange-100' : 'text-muted-foreground')}>
-                      {c.class_section_label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        {familyStudents.length > 1 && (
+          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+            {familyStudents.map((c) => {
+              const selected = activeFamilyChild?.admission_number === c.admission_number;
+              return (
+                <button
+                  key={c.admission_number}
+                  type="button"
+                  onClick={() => setSelectedChildAdm(c.admission_number)}
+                  className={cn(
+                    'inline-flex items-center gap-2 px-2.5 py-1 rounded-[4px] border text-xs transition-colors cursor-pointer',
+                    selected
+                      ? 'bg-primary border-orange-800 text-white shadow-2xs font-bold'
+                      : 'bg-card border-border text-foreground hover:border-primary/40',
+                  )}
+                >
+                  <span>{c.full_name}</span>
+                  <span className={cn('text-[10px] font-mono', selected ? 'text-orange-100' : 'text-muted-foreground')}>
+                    {c.class_section_label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
-        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2.5 pb-2">
-          {familySubTab === 'calendar' ? (
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2 pb-2">
+          {familySubTab === 'family' ? (
             <FamilyAttendanceCalendar
               queryScope={`${key.join(':')}:${activeFamilyChild?.admission_number ?? ''}`}
               logs={familyAttendanceLogs}
@@ -809,11 +797,23 @@ function AttendancePage() {
               isHindi={isHindi}
               statusLabel={(s) => statusLabel(s as Parameters<typeof statusLabel>[0])}
               overallRate={famRate}
+              mode="attendance"
+            />
+          ) : familySubTab === 'holidays' ? (
+            <FamilyAttendanceCalendar
+              queryScope={`${key.join(':')}:${activeFamilyChild?.admission_number ?? ''}`}
+              logs={familyAttendanceLogs}
+              isLoading={familyRecords.isPending}
+              isError={familyRecords.isError}
+              isHindi={isHindi}
+              statusLabel={(s) => statusLabel(s as Parameters<typeof statusLabel>[0])}
+              overallRate={famRate}
+              mode="holidays"
             />
           ) : (
             <VFCard
               className="rounded-[4px]"
-              bodyClassName="p-3"
+              bodyClassName="p-2.5"
               title={isHindi ? 'अवकाश आवेदन' : 'Leave Applications'}
               description={isHindi ? 'आपके द्वारा जमा किए गए सभी अवकाश आवेदन और उनकी स्थिति।' : 'All submitted leave applications and approval status.'}
             >
