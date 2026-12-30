@@ -2,16 +2,22 @@ from decimal import Decimal
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.exceptions import ConflictError
-from common.permissions import HasWorkDivisionAccess, resolve_user_tenant_context
+from common.permissions import HasWorkDivisionAccess, IsInstitutionalStaffOrAdmin, resolve_user_tenant_context
 from core.permissions.models import WorkDivision
 from modules.students.models import Student
 from platform_services.audit.services import record_audit_event
 from .models import ExaminationCycle, StudentExamMark
+from .teacher_scope import (
+    filter_marks_for_teacher,
+    get_teacher_subject_scope,
+    is_teacher_only,
+    teacher_can_edit_mark,
+)
 
 
 class ExaminationCycleSerializer(serializers.ModelSerializer):
@@ -111,8 +117,11 @@ class ExaminationCycleListCreateView(APIView):
 
     permission_classes = [HasWorkDivisionAccess]
 
+    def get_permissions(self):
+        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [HasWorkDivisionAccess()]
+
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         qs = ExaminationCycle.objects.for_school(request.school.id).for_branch(branch_id)
         payload = ExaminationCycleSerializer(qs, many=True).data
@@ -210,10 +219,17 @@ class StudentExamMarkListCreateView(APIView):
 
     permission_classes = [HasWorkDivisionAccess]
 
+    def get_permissions(self):
+        return [IsInstitutionalStaffOrAdmin()] if self.request.method == "GET" else [IsInstitutionalStaffOrAdmin()]
+
     def get(self, request):
-        resolve_user_tenant_context(request, require_school=True)
+        membership = resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         qs = StudentExamMark.objects.for_school(request.school.id).for_branch(branch_id)
+        if is_teacher_only(request):
+            scope = get_teacher_subject_scope(request.school, branch_id, membership, request.user)
+            include_ct = request.query_params.get("scope") == "analytics"
+            qs = filter_marks_for_teacher(qs, scope, include_class_teacher=include_ct)
         exam_id = request.query_params.get("examination")
         if exam_id:
             qs = qs.filter(examination_id=exam_id)
@@ -231,6 +247,17 @@ class StudentExamMarkListCreateView(APIView):
         serializer = StudentExamMarkSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data
+        if is_teacher_only(request):
+            scope = get_teacher_subject_scope(request.school, branch_id, membership, request.user)
+            if not teacher_can_edit_mark(
+                scope,
+                d.get("class_section_label", ""),
+                d.get("subject_name", ""),
+                d.get("subject_code", ""),
+            ):
+                raise PermissionDenied(
+                    "Teachers can only enter marks for their assigned classes and subjects."
+                )
         exam = ExaminationCycle.objects.select_for_update().get(pk=d["examination"].pk)
         if exam.school_id != request.school.id:
             raise ConflictError(message="Examination cycle belongs to another school.", code="CROSS_SCHOOL_FORBIDDEN")

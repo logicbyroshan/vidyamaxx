@@ -50,6 +50,7 @@ import {
   showErrorModal,
 } from '../../lib/actionModal';
 import { useGlobalStore } from '../../stores/globalStore';
+import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import {
   computeGradeFromBands,
   isPassingPercentage,
@@ -348,8 +349,17 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
   const [draftRoom, setDraftRoom] = React.useState('');
   const [savingSlot, setSavingSlot] = React.useState(false);
 
+  // Read-only role detection: Teachers cannot set or delete the exam timetable
+  const memberships = useGlobalStore((s) => s.memberships);
+  const effectiveRoles = getEffectiveRoles(scope, memberships);
+  const isTeacherOnly =
+    effectiveRoles.includes(ROLES.TEACHER) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
+    !effectiveRoles.includes(ROLES.PRINCIPAL);
+
   const dateSheetQuery = useQuery({
-    queryKey: ['exam-date-sheet', scope?.school_id, selectedCycleId],
+    queryKey: ['exam-date-sheet', scope?.school_id, selectedCycleId, isTeacherOnly],
     enabled: Boolean(scope?.school_id && selectedCycleId),
     queryFn: async () => {
       const res = await apiClient.get<{
@@ -362,23 +372,28 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
           end_time: string;
           room: string;
         }>;
+        is_read_only?: boolean;
       }>(`${BASE}cycles/${selectedCycleId}/date-sheet/`);
-      return (res.data.results ?? []).map((item) => ({
-        id: item.id,
-        className: item.class_section_label,
-        subject: item.subject_name,
-        examDate: item.exam_date,
-        timeSlot: [item.start_time, item.end_time].filter(Boolean).join(' – ') || '09:00 AM – 12:00 PM',
-        room: item.room || 'TBA',
-      }));
+      return {
+        isReadOnly: Boolean(res.data.is_read_only) || isTeacherOnly,
+        rows: (res.data.results ?? []).map((item) => ({
+          id: item.id,
+          className: item.class_section_label,
+          subject: item.subject_name,
+          examDate: item.exam_date,
+          timeSlot: [item.start_time, item.end_time].filter(Boolean).join(' – ') || '09:00 AM – 12:00 PM',
+          room: item.room || 'TBA',
+        })),
+      };
     },
   });
 
-  const rows: TimetableDraftRow[] = dateSheetQuery.data ?? [];
+  const rows: TimetableDraftRow[] = dateSheetQuery.data?.rows ?? [];
+  const isReadOnly = isTeacherOnly || Boolean(dateSheetQuery.data?.isReadOnly);
 
   const seatingQuery = useQuery({
     queryKey: ['exam-timetable-seating', scope?.school_id, selectedCycleId],
-    enabled: Boolean(scope?.school_id),
+    enabled: Boolean(scope?.school_id) && !isReadOnly,
     queryFn: async () => extractApiList<SeatingPlanSummary>(await apiClient.get(`${BASE}seating/`)),
   });
 
@@ -470,24 +485,44 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
       </VFPageToolbar>
 
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 overflow-hidden">
-        <VFCard className="lg:col-span-8 min-h-0 flex flex-col" title={hi ? 'परीक्षा डेट-शीट' : 'Exam Date-sheet Schedule'} bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden">
-          <div className="p-2.5 border-b border-border bg-muted/20 grid grid-cols-2 md:grid-cols-6 gap-2 items-end shrink-0">
-            <VFInput label={hi ? 'कक्षा' : 'Class'} value={draftClass} onChange={(e) => setDraftClass(e.target.value)} placeholder="Class 10" />
-            <VFInput label={hi ? 'विषय' : 'Subject'} value={draftSubject} onChange={(e) => setDraftSubject(e.target.value)} placeholder="Mathematics" />
-            <VFDatePicker label={hi ? 'तिथि' : 'Date'} value={draftDate} onChange={(e) => setDraftDate(e.target.value)} />
-            <VFInput label={hi ? 'समय' : 'Time'} value={draftTime} onChange={(e) => setDraftTime(e.target.value)} placeholder="09:00 - 12:00" />
-            <VFInput label={hi ? 'कक्ष' : 'Room'} value={draftRoom} onChange={(e) => setDraftRoom(e.target.value)} placeholder="Hall A" />
-            <VFButton size="sm" className="h-8" isLoading={savingSlot} leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => void handleAddSlot()}>
-              {hi ? 'जोड़ें' : 'Add'}
-            </VFButton>
-          </div>
-          {rows.length === 0 ? (
+        <VFCard
+          className={cn(isReadOnly ? 'lg:col-span-12' : 'lg:col-span-8', 'min-h-0 flex flex-col')}
+          title={
+            isReadOnly
+              ? hi ? 'मेरे विषयों की परीक्षा समय-सारणी' : 'My Subject Exam Schedule'
+              : hi ? 'परीक्षा डेट-शीट' : 'Exam Date-sheet Schedule'
+          }
+          bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
+        >
+          {!isReadOnly && (
+            <div className="p-2.5 border-b border-border bg-muted/20 grid grid-cols-2 md:grid-cols-6 gap-2 items-end shrink-0">
+              <VFInput label={hi ? 'कक्षा' : 'Class'} value={draftClass} onChange={(e) => setDraftClass(e.target.value)} placeholder="Class 10" />
+              <VFInput label={hi ? 'विषय' : 'Subject'} value={draftSubject} onChange={(e) => setDraftSubject(e.target.value)} placeholder="Mathematics" />
+              <VFDatePicker label={hi ? 'तिथि' : 'Date'} value={draftDate} onChange={(e) => setDraftDate(e.target.value)} />
+              <VFInput label={hi ? 'समय' : 'Time'} value={draftTime} onChange={(e) => setDraftTime(e.target.value)} placeholder="09:00 - 12:00" />
+              <VFInput label={hi ? 'कक्ष' : 'Room'} value={draftRoom} onChange={(e) => setDraftRoom(e.target.value)} placeholder="Hall A" />
+              <VFButton size="sm" className="h-8" isLoading={savingSlot} leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => void handleAddSlot()}>
+                {hi ? 'जोड़ें' : 'Add'}
+              </VFButton>
+            </div>
+          )}
+          {dateSheetQuery.isPending ? (
+            <div className="p-3"><VFLoadingTable rows={5} cols={6} /></div>
+          ) : rows.length === 0 ? (
             <div className="p-8 flex-1 flex items-center justify-center">
               <VFEmptyState
                 compact
                 icon={<Calendar className="h-5 w-5" />}
-                title={hi ? 'कोई परीक्षा स्लॉट नहीं जोड़ा गया' : 'No exam slots scheduled yet'}
-                description={hi ? 'ऊपर से विषय, तिथि व समय जोड़कर प्रिंट करने योग्य डेट-शीट बनाएँ।' : 'Add subjects, dates, and timings above to build a printable exam date-sheet.'}
+                title={
+                  isReadOnly
+                    ? hi ? 'आपके किसी विषय की परीक्षा निर्धारित नहीं है' : 'No exam slots scheduled for your subjects'
+                    : hi ? 'कोई परीक्षा स्लॉट नहीं जोड़ा गया' : 'No exam slots scheduled yet'
+                }
+                description={
+                  isReadOnly
+                    ? hi ? 'विद्यालय प्रशासन द्वारा समय-सारणी प्रकाशित करने पर आपके विषयों की तिथियाँ यहाँ दिखेंगी।' : 'When school admin schedules exams for your assigned classes and subjects, they will appear here.'
+                    : hi ? 'ऊपर से विषय, तिथि व समय जोड़कर प्रिंट करने योग्य डेट-शीट बनाएँ।' : 'Add subjects, dates, and timings above to build a printable exam date-sheet.'
+                }
               />
             </div>
           ) : (
@@ -500,7 +535,9 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
                   <VFTableHeaderCell sticky>{hi ? 'विषय' : 'Subject'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{hi ? 'समय' : 'Time'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{hi ? 'कक्ष' : 'Room'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky align="right">{hi ? 'हटाएँ' : 'Remove'}</VFTableHeaderCell>
+                  {!isReadOnly && (
+                    <VFTableHeaderCell sticky align="right">{hi ? 'हटाएँ' : 'Remove'}</VFTableHeaderCell>
+                  )}
                 </VFTableRow>
               </VFTableHead>
               <VFTableBody>
@@ -514,11 +551,13 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
                     <VFTableCell className="font-bold text-slate-950">{r.subject}</VFTableCell>
                     <VFTableCell className="text-xs">{r.timeSlot}</VFTableCell>
                     <VFTableCell className="text-xs font-mono">{r.room}</VFTableCell>
-                    <VFTableCell align="right">
-                      <VFButton size="sm" variant="outline" onClick={() => void handleDeleteSlot(r.id)}>
-                        <Trash2 className="h-3.5 w-3.5 text-rose-700" />
-                      </VFButton>
-                    </VFTableCell>
+                    {!isReadOnly && (
+                      <VFTableCell align="right">
+                        <VFButton size="sm" variant="outline" onClick={() => void handleDeleteSlot(r.id)}>
+                          <Trash2 className="h-3.5 w-3.5 text-rose-700" />
+                        </VFButton>
+                      </VFTableCell>
+                    )}
                   </VFTableRow>
                   );
                 })}
@@ -526,33 +565,35 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
             </VFTable>
           )}
           <div className="px-3 py-1.5 border-t border-border bg-slate-50 text-[11px] text-slate-600 shrink-0">
-            {hi
-              ? 'नोट: डेट-शीट सर्वर डेटाबेस में सुरक्षित रूप से सहेजी जाती है।'
-              : 'Synced: Date-sheet slots persist to the school database for this exam cycle.'}
+            {isReadOnly
+              ? hi ? 'केवल आपके आवंटित विषयों की परीक्षा तिथियाँ दिखाई जा रही हैं (केवल देखने हेतु)।' : 'Showing only exams scheduled for your assigned classes and subjects (read-only).'
+              : hi ? 'नोट: डेट-शीट सर्वर डेटाबेस में सुरक्षित रूप से सहेजी जाती है।' : 'Synced: Date-sheet slots persist to the school database for this exam cycle.'}
           </div>
         </VFCard>
 
-        <VFCard className="lg:col-span-4 min-h-0 flex flex-col" title={hi ? 'सीटिंग प्लान तिथियाँ (सर्वर)' : 'Seating Plan Sessions'} bodyClassName="p-0 flex-1 min-h-0 overflow-y-auto divide-y divide-border">
-          {seatingQuery.isPending ? (
-            <div className="p-3"><VFLoadingTable rows={4} cols={2} /></div>
-          ) : cycleSeating.length === 0 ? (
-            <div className="p-6 text-xs text-slate-600">
-              {hi ? 'इस चक्र के लिए कोई सीटिंग प्लान नहीं मिला।' : 'No room seating plans published for this cycle yet.'}
-            </div>
-          ) : (
-            cycleSeating.map((sp) => (
-              <div key={sp.id} className="p-2.5 flex items-center justify-between gap-2 text-xs">
-                <div>
-                  <p className="font-bold text-slate-950">{sp.room}</p>
-                  <p className="font-mono text-[11px] text-slate-600">{sp.exam_date} · {sp.sitting}</p>
-                </div>
-                <VFBadge variant={sp.is_published ? 'success' : 'outline'} className="font-mono text-[10px]">
-                  {sp.capacity} {hi ? 'सीट' : 'seats'}
-                </VFBadge>
+        {!isReadOnly && (
+          <VFCard className="lg:col-span-4 min-h-0 flex flex-col" title={hi ? 'सीटिंग प्लान तिथियाँ (सर्वर)' : 'Seating Plan Sessions'} bodyClassName="p-0 flex-1 min-h-0 overflow-y-auto divide-y divide-border">
+            {seatingQuery.isPending ? (
+              <div className="p-3"><VFLoadingTable rows={4} cols={2} /></div>
+            ) : cycleSeating.length === 0 ? (
+              <div className="p-6 text-xs text-slate-600">
+                {hi ? 'इस चक्र के लिए कोई सीटिंग प्लान नहीं मिला।' : 'No room seating plans published for this cycle yet.'}
               </div>
-            ))
-          )}
-        </VFCard>
+            ) : (
+              cycleSeating.map((sp) => (
+                <div key={sp.id} className="p-2.5 flex items-center justify-between gap-2 text-xs">
+                  <div>
+                    <p className="font-bold text-slate-950">{sp.room}</p>
+                    <p className="font-mono text-[11px] text-slate-600">{sp.exam_date} · {sp.sitting}</p>
+                  </div>
+                  <VFBadge variant={sp.is_published ? 'success' : 'outline'} className="font-mono text-[10px]">
+                    {sp.capacity} {hi ? 'सीट' : 'seats'}
+                  </VFBadge>
+                </div>
+              ))
+            )}
+          </VFCard>
+        )}
       </div>
     </div>
   );
@@ -803,7 +844,7 @@ export function ExamGradingConfigView({
   );
 }
 
-// 4. Result Analytics (Computed from real StudentExamMark records)
+// 4. Result Analytics (Computed from real StudentExamMark records, incl. Needs Attention)
 export function ExamResultAnalyticsView({
   cycles,
   gradeBands,
@@ -815,6 +856,9 @@ export function ExamResultAnalyticsView({
   const hi = lang === 'hi';
   const scope = useGlobalStore((s) => s.activeMembership);
   const [selectedCycleId, setSelectedCycleId] = React.useState(cycles[0]?.id || '');
+  const [classFilter, setClassFilter] = React.useState('');
+  const [subjectFilter, setSubjectFilter] = React.useState('');
+  const [attentionThreshold, setAttentionThreshold] = React.useState<'33' | '50' | '60'>('50');
 
   React.useEffect(() => {
     if (!selectedCycleId && cycles[0]?.id) setSelectedCycleId(cycles[0].id);
@@ -825,11 +869,31 @@ export function ExamResultAnalyticsView({
     enabled: Boolean(scope?.school_id && selectedCycleId),
     queryFn: async () =>
       extractApiList<ExamMarkRow>(
-        await apiClient.get(`${BASE}marks/`, { params: { examination: selectedCycleId } })
+        await apiClient.get(`${BASE}marks/`, { params: { examination: selectedCycleId, scope: 'analytics' } })
       ),
   });
 
-  const marks = marksQuery.data ?? [];
+  const allMarks = marksQuery.data ?? [];
+  const classOptions = React.useMemo(
+    () => Array.from(new Set(allMarks.map((m) => m.class_section_label).filter(Boolean))).sort(),
+    [allMarks]
+  );
+  const subjectOptions = React.useMemo(
+    () => Array.from(new Set(allMarks.map((m) => m.subject_name).filter(Boolean))).sort(),
+    [allMarks]
+  );
+
+  const marks = React.useMemo(
+    () =>
+      allMarks.filter((m) => {
+        if (classFilter && m.class_section_label !== classFilter) return false;
+        if (subjectFilter && m.subject_name !== subjectFilter) return false;
+        return true;
+      }),
+    [allMarks, classFilter, subjectFilter]
+  );
+
+  const thresholdNum = Number(attentionThreshold) || 50;
   const presentMarks = marks.filter((m) => !m.is_absent && Number(m.max_total_marks) > 0);
   const passedCount = presentMarks.filter((m) =>
     isPassingPercentage((Number(m.total_marks) / Number(m.max_total_marks)) * 100, gradeBands)
@@ -843,10 +907,6 @@ export function ExamResultAnalyticsView({
         )
       : 0;
   const uniqueStudents = new Set(marks.map((m) => m.admission_number)).size;
-  const topPct =
-    presentMarks.length > 0
-      ? Math.round(Math.max(...presentMarks.map((m) => (Number(m.total_marks) / Number(m.max_total_marks)) * 100)))
-      : 0;
 
   const subjectStats = React.useMemo(() => {
     const map = new Map<string, { sumPct: number; count: number; pass: number }>();
@@ -865,7 +925,7 @@ export function ExamResultAnalyticsView({
         passRate: Math.round((v.pass / v.count) * 100),
         count: v.count,
       }))
-      .sort((a, b) => b.avg - a.avg);
+      .sort((a, b) => a.avg - b.avg);
   }, [presentMarks, gradeBands]);
 
   const gradeDist = React.useMemo(() => {
@@ -877,42 +937,128 @@ export function ExamResultAnalyticsView({
     return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
   }, [marks, gradeBands]);
 
-  const topPerformers = React.useMemo(() => {
-    const map = new Map<string, { name: string; adm: string; cls: string; total: number; max: number }>();
-    for (const m of presentMarks) {
+  const studentAgg = React.useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        name: string;
+        adm: string;
+        cls: string;
+        total: number;
+        max: number;
+        absentSubjects: string[];
+        weakSubjects: Array<{ name: string; score: string; pct: number; failing: boolean }>;
+      }
+    >();
+    for (const m of marks) {
       const cur = map.get(m.admission_number) ?? {
         name: m.student_name,
         adm: m.admission_number,
         cls: m.class_section_label,
         total: 0,
         max: 0,
+        absentSubjects: [],
+        weakSubjects: [],
       };
-      cur.total += Number(m.total_marks);
-      cur.max += Number(m.max_total_marks);
+      if (m.is_absent) {
+        cur.absentSubjects.push(m.subject_name);
+      } else if (Number(m.max_total_marks) > 0) {
+        const obtained = Number(m.total_marks);
+        const mx = Number(m.max_total_marks);
+        const p = Math.round((obtained / mx) * 100);
+        cur.total += obtained;
+        cur.max += mx;
+        if (p < thresholdNum) {
+          cur.weakSubjects.push({
+            name: m.subject_name,
+            score: `${obtained}/${mx}`,
+            pct: p,
+            failing: !isPassingPercentage(p, gradeBands),
+          });
+        }
+      }
       map.set(m.admission_number, cur);
     }
-    return Array.from(map.values())
-      .map((s) => ({ ...s, pct: s.max > 0 ? Math.round((s.total / s.max) * 100) : 0 }))
-      .sort((a, b) => b.pct - a.pct)
-      .slice(0, 8);
-  }, [presentMarks]);
+    return Array.from(map.values()).map((s) => ({
+      ...s,
+      pct: s.max > 0 ? Math.round((s.total / s.max) * 100) : 0,
+    }));
+  }, [marks, thresholdNum, gradeBands]);
+
+  const studentsNeedingAttention = React.useMemo(
+    () =>
+      studentAgg
+        .filter((s) => s.absentSubjects.length > 0 || s.weakSubjects.length > 0 || (s.max > 0 && s.pct < thresholdNum))
+        .sort((a, b) => {
+          const aFail = a.weakSubjects.some((w) => w.failing) ? 0 : a.absentSubjects.length > 0 ? 1 : 2;
+          const bFail = b.weakSubjects.some((w) => w.failing) ? 0 : b.absentSubjects.length > 0 ? 1 : 2;
+          if (aFail !== bFail) return aFail - bFail;
+          return a.pct - b.pct;
+        }),
+    [studentAgg, thresholdNum]
+  );
+
+  const topPerformers = React.useMemo(
+    () =>
+      studentAgg
+        .filter((s) => s.max > 0)
+        .sort((a, b) => b.pct - a.pct)
+        .slice(0, 6),
+    [studentAgg]
+  );
 
   const maxGradeCount = Math.max(1, ...gradeDist.map(([, c]) => c));
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar pb-2">
       <VFPageToolbar>
-        <div className="w-64">
-          <VFSelect
-            size="sm"
-            value={selectedCycleId}
-            onChange={(e) => setSelectedCycleId(String(e.target.value))}
-            options={
-              cycles.length === 0
-                ? [{ value: '', label: hi ? 'कोई परीक्षा चक्र नहीं' : 'No Exam Cycles' }]
-                : cycles.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))
-            }
-          />
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="w-56">
+            <VFSelect
+              size="sm"
+              value={selectedCycleId}
+              onChange={(e) => setSelectedCycleId(String(e.target.value))}
+              options={
+                cycles.length === 0
+                  ? [{ value: '', label: hi ? 'कोई परीक्षा चक्र नहीं' : 'No Exam Cycles' }]
+                  : cycles.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))
+              }
+            />
+          </div>
+          <div className="w-36">
+            <VFSelect
+              size="sm"
+              value={classFilter}
+              onChange={(e) => setClassFilter(String(e.target.value))}
+              options={[
+                { value: '', label: hi ? 'सभी कक्षाएँ' : 'All Classes' },
+                ...classOptions.map((c) => ({ value: c, label: c })),
+              ]}
+            />
+          </div>
+          <div className="w-40">
+            <VFSelect
+              size="sm"
+              value={subjectFilter}
+              onChange={(e) => setSubjectFilter(String(e.target.value))}
+              options={[
+                { value: '', label: hi ? 'सभी विषय' : 'All Subjects' },
+                ...subjectOptions.map((s) => ({ value: s, label: s })),
+              ]}
+            />
+          </div>
+          <div className="w-44">
+            <VFSelect
+              size="sm"
+              value={attentionThreshold}
+              onChange={(e) => setAttentionThreshold(String(e.target.value) as '33' | '50' | '60')}
+              options={[
+                { value: '33', label: hi ? 'ध्यान: < 33% (अनुत्तीर्ण)' : 'Flag: < 33% (Failing)' },
+                { value: '50', label: hi ? 'ध्यान: < 50% (कमज़ोर)' : 'Flag: < 50% (Needs Help)' },
+                { value: '60', label: hi ? 'ध्यान: < 60% (निगरानी)' : 'Flag: < 60% (Watchlist)' },
+              ]}
+            />
+          </div>
         </div>
         <VFBadge variant="outline" className="h-8 inline-flex items-center px-2.5 font-mono text-[11px]">
           {marks.length} {hi ? 'अंक प्रविष्टियाँ' : 'mark entries'}
@@ -923,7 +1069,7 @@ export function ExamResultAnalyticsView({
         <VFStatCard title={hi ? 'मूल्यांकित छात्र' : 'Students Evaluated'} value={String(uniqueStudents)} accentColor="blue" icon={<Users className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'उत्तीर्ण दर' : 'Pass Rate'} value={`${passRate}%`} accentColor="emerald" icon={<CheckCircle2 className="h-[18px] w-[18px]" />} />
         <VFStatCard title={hi ? 'औसत प्रतिशत' : 'Average Score'} value={`${avgPct}%`} accentColor="indigo" icon={<BarChart3 className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'उच्चतम स्कोर' : 'Top Score'} value={`${topPct}%`} accentColor="amber" icon={<Award className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'ध्यान देने योग्य छात्र' : 'Needs Attention'} value={String(studentsNeedingAttention.length)} accentColor="rose" icon={<Award className="h-[18px] w-[18px]" />} />
       </div>
 
       {marksQuery.isPending ? (
@@ -934,78 +1080,147 @@ export function ExamResultAnalyticsView({
             compact
             icon={<BarChart3 className="h-5 w-5" />}
             title={hi ? 'अभी कोई अंक उपलब्ध नहीं' : 'No marks recorded for this exam cycle'}
-            description={hi ? 'परिणाम विश्लेषण देखने के लिए पहले Marks Entry में अंक सहेजें।' : 'Enter subject marks in Marks Entry to see live pass rates, averages, and top performers.'}
+            description={hi ? 'परिणाम विश्लेषण देखने के लिए पहले Marks Entry में अंक सहेजें।' : 'Enter subject marks in Marks Entry to see pass rates, students needing attention, and top performers.'}
           />
         </VFCard>
       ) : (
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 overflow-hidden">
-          <VFCard className="lg:col-span-7 min-h-0 flex flex-col" title={hi ? 'शीर्ष प्रदर्शन करने वाले छात्र' : 'Top Performers'} bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
-            <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
-              <VFTableHead>
-                <VFTableRow>
-                  <VFTableHeaderCell sticky align="center">#</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky align="right">{hi ? 'कुल' : 'Total'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky align="center">{hi ? 'प्रतिशत' : 'Score %'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky align="center">{hi ? 'ग्रेड' : 'Grade'}</VFTableHeaderCell>
-                </VFTableRow>
-              </VFTableHead>
-              <VFTableBody>
-                {topPerformers.map((stu, idx) => {
-                  const parsed = splitClassSection(stu.cls);
-                  return (
-                  <VFTableRow key={stu.adm}>
-                    <VFTableCell align="center" className="font-mono font-bold text-slate-700">{idx + 1}</VFTableCell>
-                    <VFTableCell className="font-bold text-slate-950 truncate">{stu.name}</VFTableCell>
-                    <VFTableCell className="font-mono text-xs text-slate-700">{stu.adm}</VFTableCell>
-                    <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
-                    <VFTableCell align="center" className="font-mono text-xs text-slate-700">{parsed.section}</VFTableCell>
-                    <VFTableCell align="right" className="font-mono text-xs">{stu.total}/{stu.max}</VFTableCell>
-                    <VFTableCell align="center" className="font-mono font-bold">{stu.pct}%</VFTableCell>
-                    <VFTableCell align="center">
-                      <VFBadge variant="success">{computeGradeFromBands(stu.total, stu.max, false, gradeBands)}</VFBadge>
-                    </VFTableCell>
+        <div className="space-y-2 shrink-0">
+          {/* Students Who Need More Attention */}
+          <VFCard
+            title={
+              hi
+                ? `अधिक ध्यान देने योग्य छात्र (${studentsNeedingAttention.length})`
+                : `Students Who Need More Attention (${studentsNeedingAttention.length})`
+            }
+            actions={
+              <VFBadge variant={studentsNeedingAttention.length > 0 ? 'danger' : 'success'} className="text-[11px]">
+                {hi ? `< ${thresholdNum}% या अनुपस्थित` : `< ${thresholdNum}% or Absent`}
+              </VFBadge>
+            }
+            bodyClassName="p-0 overflow-hidden"
+          >
+            {studentsNeedingAttention.length === 0 ? (
+              <div className="p-4 text-xs text-emerald-800 bg-emerald-50/50 font-medium">
+                {hi
+                  ? `चयनित सीमा (< ${thresholdNum}%) में कोई भी छात्र पिछड़ता नहीं दिख रहा है।`
+                  : `All evaluated students are scoring ${thresholdNum}% or above with no absences.`}
+              </div>
+            ) : (
+              <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none max-h-[300px]">
+                <VFTableHead>
+                  <VFTableRow>
+                    <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky align="center">{hi ? 'कुल %' : 'Overall %'}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky>{hi ? 'कमज़ोर / अनुपस्थित विषय' : 'Subjects Needing Help'}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
                   </VFTableRow>
-                  );
-                })}
-              </VFTableBody>
-            </VFTable>
+                </VFTableHead>
+                <VFTableBody>
+                  {studentsNeedingAttention.slice(0, 40).map((stu) => {
+                    const parsed = splitClassSection(stu.cls);
+                    const hasFail = stu.weakSubjects.some((w) => w.failing);
+                    const hasAbsent = stu.absentSubjects.length > 0;
+                    const focusSummary = [
+                      ...stu.weakSubjects.map((w) => `${w.name} (${w.score})`),
+                      ...stu.absentSubjects.map((s) => `${s} (AB)`),
+                    ].join(', ');
+                    return (
+                      <VFTableRow key={stu.adm} className={hasFail ? 'bg-rose-50/35' : undefined}>
+                        <VFTableCell className="font-bold text-slate-950">{stu.name}</VFTableCell>
+                        <VFTableCell className="font-mono text-xs text-slate-700">{stu.adm}</VFTableCell>
+                        <VFTableCell align="center" className="text-xs font-semibold text-slate-800">
+                          {parsed.className}{parsed.section ? `-${parsed.section}` : ''}
+                        </VFTableCell>
+                        <VFTableCell align="center" className={cn('font-mono font-bold text-xs', hasFail ? 'text-rose-700' : 'text-amber-800')}>
+                          {stu.max > 0 ? `${stu.pct}%` : 'AB'}
+                        </VFTableCell>
+                        <VFTableCell className="text-xs text-slate-800 max-w-[320px] truncate" title={focusSummary}>
+                          {focusSummary || '—'}
+                        </VFTableCell>
+                        <VFTableCell align="center">
+                          <VFBadge variant={hasFail ? 'danger' : hasAbsent ? 'warning' : 'outline'} className="text-[10px]">
+                            {hasFail
+                              ? hi ? 'अनुत्तीर्ण' : 'Failing'
+                              : hasAbsent
+                                ? hi ? 'अनुपस्थित' : 'Absent'
+                                : hi ? 'अतिरिक्त ध्यान' : 'Needs Help'}
+                          </VFBadge>
+                        </VFTableCell>
+                      </VFTableRow>
+                    );
+                  })}
+                </VFTableBody>
+              </VFTable>
+            )}
           </VFCard>
 
-          <div className="lg:col-span-5 min-h-0 flex flex-col gap-2 overflow-hidden">
-            <VFCard className="flex-1 min-h-0 flex flex-col" title={hi ? 'विषय-वार औसत स्कोर' : 'Subject Averages'} bodyClassName="p-2 space-y-2 overflow-y-auto no-scrollbar">
-              {subjectStats.map((s) => (
-                <div key={s.subject} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-950 truncate">{s.subject}</span>
-                    <span className="font-mono font-bold text-slate-800">
-                      {s.avg}% <span className="text-slate-500 font-medium">({s.passRate}% pass)</span>
-                    </span>
-                  </div>
-                  <div className="h-2.5 w-full rounded-[3px] bg-slate-100 border border-border overflow-hidden">
-                    <div className="h-full bg-primary" style={{ width: `${Math.max(8, s.avg)}%` }} />
-                  </div>
-                </div>
-              ))}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
+            <VFCard className="lg:col-span-7 flex flex-col" title={hi ? 'शीर्ष प्रदर्शन करने वाले छात्र' : 'Top Performers'} bodyClassName="p-0 overflow-hidden">
+              <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
+                <VFTableHead>
+                  <VFTableRow>
+                    <VFTableHeaderCell sticky align="center">#</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky align="right">{hi ? 'कुल' : 'Total'}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky align="center">{hi ? 'प्रतिशत' : 'Score %'}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky align="center">{hi ? 'ग्रेड' : 'Grade'}</VFTableHeaderCell>
+                  </VFTableRow>
+                </VFTableHead>
+                <VFTableBody>
+                  {topPerformers.map((stu, idx) => {
+                    const parsed = splitClassSection(stu.cls);
+                    return (
+                    <VFTableRow key={stu.adm}>
+                      <VFTableCell align="center" className="font-mono font-bold text-slate-700">{idx + 1}</VFTableCell>
+                      <VFTableCell className="font-bold text-slate-950 truncate">{stu.name}</VFTableCell>
+                      <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}{parsed.section ? `-${parsed.section}` : ''}</VFTableCell>
+                      <VFTableCell align="right" className="font-mono text-xs">{stu.total}/{stu.max}</VFTableCell>
+                      <VFTableCell align="center" className="font-mono font-bold">{stu.pct}%</VFTableCell>
+                      <VFTableCell align="center">
+                        <VFBadge variant="success">{computeGradeFromBands(stu.total, stu.max, false, gradeBands)}</VFBadge>
+                      </VFTableCell>
+                    </VFTableRow>
+                    );
+                  })}
+                </VFTableBody>
+              </VFTable>
             </VFCard>
 
-            <VFCard className="shrink-0" title={hi ? 'ग्रेड वितरण' : 'Grade Distribution'} bodyClassName="p-2 space-y-1.5">
-              {gradeDist.map(([grade, count]) => (
-                <div key={grade} className="flex items-center gap-2 text-xs">
-                  <span className="w-8 font-mono font-bold text-slate-900">{grade}</span>
-                  <div className="flex-1 h-2.5 rounded-[3px] bg-slate-100 border border-border overflow-hidden">
-                    <div
-                      className={cn('h-full', grade === 'AB' || grade === 'E' ? 'bg-rose-600' : 'bg-emerald-600')}
-                      style={{ width: `${Math.max(8, Math.round((count / maxGradeCount) * 100))}%` }}
-                    />
+            <div className="lg:col-span-5 flex flex-col gap-2">
+              <VFCard className="flex flex-col" title={hi ? 'विषय-वार औसत स्कोर' : 'Subject Averages'} bodyClassName="p-2.5 space-y-2">
+                {subjectStats.map((s) => (
+                  <div key={s.subject} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-slate-950 truncate">{s.subject}</span>
+                      <span className="font-mono font-bold text-slate-800">
+                        {s.avg}% <span className="text-slate-500 font-medium">({s.passRate}% pass)</span>
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full rounded-[3px] bg-slate-100 border border-border overflow-hidden">
+                      <div className={cn('h-full', s.avg < 50 ? 'bg-rose-600' : 'bg-primary')} style={{ width: `${Math.max(8, s.avg)}%` }} />
+                    </div>
                   </div>
-                  <span className="w-8 text-right font-mono font-bold">{count}</span>
-                </div>
-              ))}
-            </VFCard>
+                ))}
+              </VFCard>
+
+              <VFCard className="shrink-0" title={hi ? 'ग्रेड वितरण' : 'Grade Distribution'} bodyClassName="p-2.5 space-y-1.5">
+                {gradeDist.map(([grade, count]) => (
+                  <div key={grade} className="flex items-center gap-2 text-xs">
+                    <span className="w-8 font-mono font-bold text-slate-900">{grade}</span>
+                    <div className="flex-1 h-2.5 rounded-[3px] bg-slate-100 border border-border overflow-hidden">
+                      <div
+                        className={cn('h-full', grade === 'AB' || grade === 'E' ? 'bg-rose-600' : 'bg-emerald-600')}
+                        style={{ width: `${Math.max(8, Math.round((count / maxGradeCount) * 100))}%` }}
+                      />
+                    </div>
+                    <span className="w-8 text-right font-mono font-bold">{count}</span>
+                  </div>
+                ))}
+              </VFCard>
+            </div>
           </div>
         </div>
       )}
