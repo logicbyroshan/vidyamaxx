@@ -375,7 +375,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
           { id: 'rep-mpbse', labelEn: 'MP Board', labelHi: 'MP बोर्ड', route: '/reports', search: { view: 'mpbse' }, icon: School, moduleId: 'reports' },
           { id: 'rep-rte', labelEn: 'RTE & TC', labelHi: 'RTE व TC', route: '/reports', search: { view: 'rte' }, icon: Scale, moduleId: 'reports' },
           { id: 'rep-filings', labelEn: 'Filing Log', labelHi: 'फाइलिंग लॉग', route: '/reports', search: { view: 'filings' }, icon: ClipboardList, moduleId: 'reports' },
-          { id: 'rep-masters', labelEn: 'Masters', labelHi: 'मास्टर्स', route: '/reports', search: { view: 'masters' }, icon: Settings, moduleId: 'reports' },
+          { id: 'rep-masters', labelEn: 'Masters', labelHi: 'मास्टर्स', route: '/reports', search: { view: 'masters' }, icon: Settings, moduleId: 'reports', roles: ADMIN_EXEC_ROLES },
         ],
       },
     ],
@@ -530,20 +530,45 @@ export function Sidebar() {
     !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
     !effectiveRoles.includes(ROLES.TEACHER);
 
+  const isTeacherOnly =
+    effectiveRoles.includes(ROLES.TEACHER) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
+    !effectiveRoles.includes(ROLES.PRINCIPAL) &&
+    !effectiveRoles.includes(ROLES.PLATFORM_ADMIN) &&
+    !effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE) &&
+    !effectiveRoles.includes(ROLES.DEMO);
+
   const getSubLabel = React.useCallback(
     (sub: NavSubItem) => {
       if (isParentOnly) {
         if (sub.id === 'att-family') return isHindi ? 'उपस्थिति' : 'Attendance';
         if (sub.id === 'tt-my') return isHindi ? 'समय-सारणी' : 'Timetable';
       }
+      if (isTeacherOnly) {
+        if (sub.id === 'stu-overview') return isHindi ? 'मेरी कक्षा अवलोकन' : 'Overview';
+        if (sub.id === 'stu-profile') return isHindi ? 'मेरे छात्र' : 'My Students';
+        if (sub.id === 'acad-classes') return isHindi ? 'मेरा पाठ्यक्रम' : 'My Syllabus';
+        if (sub.id === 'att-students') return isHindi ? 'कक्षा रजिस्टर' : 'Class Register';
+        if (sub.id === 'att-student-leave') return isHindi ? 'छात्र अवकाश' : 'Student Leaves';
+        if (sub.id === 'tt-my') return isHindi ? 'मेरी समय-सारणी' : 'My Timetable';
+      }
       return isHindi ? sub.labelHi : sub.labelEn;
     },
-    [isHindi, isParentOnly]
+    [isHindi, isParentOnly, isTeacherOnly]
   );
 
   const getNavLabel = React.useCallback(
-    (item: NavItem) =>
-      item.labelEn || item.labelHi
+    (item: NavItem) => {
+      if (isTeacherOnly) {
+        if (item.id === 'students') return isHindi ? 'मेरे छात्र' : 'My Students';
+        if (item.id === 'academics') return isHindi ? 'मेरा अकादमिक' : 'My Academics';
+        if (item.id === 'timetable') return isHindi ? 'मेरी समय-सारणी' : 'My Timetable';
+        if (item.id === 'teaching') return isHindi ? 'मेरा शिक्षण' : 'My Teaching';
+        if (item.id === 'examinations') return isHindi ? 'मेरी परीक्षाएँ' : 'My Exams';
+        if (item.id === 'attendance') return isHindi ? 'उपस्थिति' : 'Attendance';
+      }
+      return item.labelEn || item.labelHi
         ? isHindi
           ? item.labelHi || item.labelEn || t(item.labelKey)
           : item.labelEn || t(item.labelKey)
@@ -555,8 +580,9 @@ export function Sidebar() {
         ? isHindi
           ? 'शुल्क'
           : 'Fees'
-        : t(item.labelKey),
-    [isHindi, t]
+        : t(item.labelKey);
+    },
+    [isHindi, isTeacherOnly, t]
   );
 
   const navSignature = React.useMemo(
