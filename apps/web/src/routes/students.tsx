@@ -1,9 +1,7 @@
 import * as React from 'react';
 import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import { StudentsOverviewView } from '../components/students/StudentsOverviewView';
-import { StudentHousesView } from '../components/students/StudentHousesView';
 import {
-  StudentClassSectionView,
   StudentPromotionView,
   StudentReportsView,
   StudentTransferView,
@@ -665,10 +663,14 @@ function StudentsPage() {
     },
   ];
 
-  // Redirect legacy /students?view=masters to /reports?view=masters
+  // Redirect moved views cleanly to their new canonical homes
   React.useEffect(() => {
     if (activeStudentView === 'masters') {
       void navigate({ to: '/reports', search: { view: 'masters' } as never, replace: true });
+    } else if (activeStudentView === 'classes') {
+      void navigate({ to: '/academics', search: { view: 'classes' } as never, replace: true });
+    } else if (activeStudentView === 'houses') {
+      void navigate({ to: '/academics', search: { view: 'houses' } as never, replace: true });
     }
   }, [activeStudentView, navigate]);
 
@@ -680,10 +682,6 @@ function StudentsPage() {
           onOpenRoster={() => navigate({ to: '/students' })}
           canManageStudents={hasAdminOrExec}
         />
-      ) : activeStudentView === 'classes' && hasAdminOrExec ? (
-        <StudentClassSectionView students={currentEnrolledList} onUpdated={() => void loadStudents()} />
-      ) : activeStudentView === 'houses' && hasAdminOrExec ? (
-        <StudentHousesView onUpdated={() => void loadStudents()} />
       ) : activeStudentView === 'promotion' && hasAdminOrExec ? (
         <StudentPromotionView students={currentEnrolledList} onPromoted={() => void loadStudents()} />
       ) : activeStudentView === 'transfer' && hasAdminOrExec ? (

@@ -47,11 +47,18 @@ export const SUBVIEW_ROLE_RULES: Record<string, Role[]> = {
   // Students subviews
   '/students?view=overview': ADMIN_EXEC_TEACHER_ROLES,
   '/students?view=profile': ADMIN_EXEC_TEACHER_ROLES,
-  '/students?view=classes': SCHOOL_ONLY_ROLES,
   '/students?view=promotion': SCHOOL_ONLY_ROLES,
   '/students?view=transfer': SCHOOL_ONLY_ROLES,
   '/students?view=bulk-update': PRINCIPAL_ONLY_ROLES,
   '/students?view=reports': SCHOOL_ONLY_ROLES,
+
+  // Academics subviews
+  '/academics?view=classes': ADMIN_EXEC_TEACHER_ROLES,
+  '/academics?view=class-teachers': SCHOOL_ONLY_ROLES,
+  '/academics?view=subject-matrix': SCHOOL_ONLY_ROLES,
+  '/academics?view=houses': SCHOOL_ONLY_ROLES,
+  '/academics?view=syllabus': SCHOOL_ONLY_ROLES,
+  '/academics?view=optional': SCHOOL_ONLY_ROLES,
 
   // Attendance subviews (Teacher marks registers; Student/Parent view own; Principal/Exec use /reports?view=attendance-reports)
   '/attendance?view=family': TEACHER_FAMILY_ROLES,

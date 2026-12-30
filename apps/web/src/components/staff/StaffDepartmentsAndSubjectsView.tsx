@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import {
   VFBadge,
@@ -428,9 +429,9 @@ export function StaffSubjectsAndClassTeacherView({
   onStaffUpdated: () => void | Promise<void>;
 }) {
   const { lang } = useTranslation();
+  const navigate = useNavigate();
   const isHindi = lang === 'hi';
   const tr = (en: string, hi: string) => (isHindi ? hi : en);
-  const qc = useQueryClient();
 
   const [search, setSearch] = React.useState('');
 
@@ -465,22 +466,6 @@ export function StaffSubjectsAndClassTeacherView({
     },
   });
 
-  const updateSectionTeacherMutation = useMutation({
-    mutationFn: async ({ sectionId, teacherId }: { sectionId: string; teacherId: string | null }) =>
-      apiClient.patch(`/api/v1/academics/sections/${sectionId}/`, {
-        class_teacher_id: teacherId || null,
-      }),
-    onSuccess: async () => {
-      toast.success(tr('Class teacher assignment saved.', 'क्लास टीचर असाइनमेंट सहेजा गया।'));
-      await qc.invalidateQueries({ queryKey: ['academics', 'classes'] });
-    },
-    onError: (err: any) => {
-      toast.error(
-        err?.response?.data?.message || tr('Failed to assign class teacher.', 'क्लास टीचर असाइन करने में विफल।'),
-      );
-    },
-  });
-
   const subjectOptions = React.useMemo(
     () => [
       { label: tr('Unassigned', 'अनावंटित'), value: '' },
@@ -490,17 +475,6 @@ export function StaffSubjectsAndClassTeacherView({
       })),
     ],
     [subjectsQuery.data, isHindi],
-  );
-
-  const staffOptions = React.useMemo(
-    () => [
-      { label: tr('Unassigned', 'अनावंटित'), value: '' },
-      ...staff.map((s) => ({
-        label: `${s.name} (${s.code})`,
-        value: s.id,
-      })),
-    ],
-    [staff, isHindi],
   );
 
   // Build map of teacher name -> class-subject assignments
@@ -525,20 +499,6 @@ export function StaffSubjectsAndClassTeacherView({
       [s.name, s.code, s.department, s.subject, s.secondarySubject].join(' ').toLowerCase().includes(q),
     );
   }, [staff, search]);
-
-  const flatSections = React.useMemo(() => {
-    const rows: Array<SectionRow & { className: string; classStage: string }> = [];
-    for (const cls of classesQuery.data ?? []) {
-      for (const sec of cls.sections ?? []) {
-        rows.push({
-          ...sec,
-          className: cls.name,
-          classStage: cls.stage,
-        });
-      }
-    }
-    return rows;
-  }, [classesQuery.data]);
 
   const staffColumns = [
     {
@@ -620,50 +580,28 @@ export function StaffSubjectsAndClassTeacherView({
     },
   ];
 
-  const sectionColumns = [
-    {
-      accessorKey: 'className',
-      header: tr('Class & Section', 'कक्षा व सेक्शन'),
-      cell: (r: SectionRow & { className: string; classStage: string }) => (
-        <div>
-          <div className="font-semibold text-xs text-foreground">
-            {r.className} – {r.name}
-          </div>
-          <div className="text-[11px] text-muted-foreground">{r.classStage}</div>
-        </div>
-      ),
-    },
-    {
-      accessorKey: 'room_number',
-      header: tr('Room / Capacity', 'कमरा / क्षमता'),
-      cell: (r: SectionRow) => (
-        <span className="font-mono text-xs text-muted-foreground">
-          {r.room_number || '—'} • {r.capacity} {tr('seats', 'सीट')}
-        </span>
-      ),
-    },
-    {
-      accessorKey: 'class_teacher_id',
-      header: tr('Class Teacher (Section)', 'क्लास टीचर'),
-      cell: (r: SectionRow) => (
-        <div className="min-w-[220px]">
-          <VFSelect
-            value={r.class_teacher_id || ''}
-            onChange={(e) =>
-              updateSectionTeacherMutation.mutate({
-                sectionId: r.id,
-                teacherId: String(e.target.value) || null,
-              })
-            }
-            options={staffOptions}
-          />
-        </div>
-      ),
-    },
-  ];
-
   return (
     <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
+      <div className="rounded-[6px] border border-blue-200 bg-blue-50/60 px-3.5 py-2.5 flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2 text-xs text-slate-800">
+          <ShieldCheck className="h-4 w-4 text-primary shrink-0" />
+          <span>
+            {tr(
+              'Class Teacher assignments are managed centrally in Academics.',
+              'क्लास टीचर आवंटन अब एकेडमिक्स मॉड्यूल में प्रबंधित किए जाते हैं।',
+            )}
+          </span>
+        </div>
+        <VFButton
+          size="sm"
+          variant="outline"
+          className="h-7 text-xs bg-white"
+          onClick={() => navigate({ to: '/academics', search: { view: 'class-teachers' } as never })}
+        >
+          {tr('Open Class Teachers →', 'क्लास टीचर खोलें →')}
+        </VFButton>
+      </div>
+
       <VFCard className="p-2.5 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -688,31 +626,6 @@ export function StaffSubjectsAndClassTeacherView({
           />
         </div>
         <VFDataTable columns={staffColumns} data={filteredStaff} />
-      </VFCard>
-
-      <VFCard className="p-2.5 space-y-2">
-        <div>
-          <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-primary" />
-            {tr('Section Class Teacher Assignments', 'सेक्शन क्लास टीचर आवंटन')}
-          </h3>
-          <p className="text-xs text-muted-foreground">
-            {tr(
-              'Assign or change the Class Teacher for each Class & Section directly.',
-              'प्रत्येक कक्षा और सेक्शन के लिए सीधे क्लास टीचर नियुक्त करें।',
-            )}
-          </p>
-        </div>
-        {flatSections.length === 0 ? (
-          <VFEmptyState
-            compact
-            icon={<ShieldCheck className="h-5 w-5" />}
-            title={tr('No sections found', 'कोई सेक्शन नहीं मिला')}
-            description={tr('Create classes and sections in Academics first.', 'पहले एकेडमिक्स में कक्षा और सेक्शन बनाएं।')}
-          />
-        ) : (
-          <VFDataTable columns={sectionColumns} data={flatSections} isLoading={classesQuery.isLoading} />
-        )}
       </VFCard>
     </div>
   );

@@ -46,9 +46,11 @@ import { apiClient, extractApiList } from '@vidyafloww/api';
 import { AcademicsParityPanel } from '../components/academics/AcademicsParityPanel';
 import { StudentSyllabusView } from '../components/academics/StudentSyllabusView';
 import {
-  ClassConfigurationsView,
+  ClassTeachersView,
   SubjectTeacherMatrixView,
 } from '../components/academics/AcademicsConfigAndMatrixPanel';
+import { StudentClassSectionView } from '../components/students/StudentSubViews';
+import { StudentHousesView } from '../components/students/StudentHousesView';
 
 export const Route = createFileRoute('/academics')({
   validateSearch: (search: Record<string, unknown>): { view?: string } => ({
@@ -347,7 +349,16 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
       return undefined;
     }
   }, [location.searchStr]);
-  const validDirectoryTabs = ['classes', 'class-configs', 'subject-matrix', 'masters', 'optional'] as const;
+  const validDirectoryTabs = [
+    'classes',
+    'class-teachers',
+    'class-configs',
+    'subject-matrix',
+    'houses',
+    'syllabus',
+    'masters',
+    'optional',
+  ] as const;
   type DirectoryTab = (typeof validDirectoryTabs)[number];
   const [directoryTab, setDirectoryTab] = React.useState<DirectoryTab>(() =>
     validDirectoryTabs.includes(searchView as DirectoryTab) ? (searchView as DirectoryTab) : 'classes',
@@ -1284,7 +1295,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
            LEVEL 1: CLASSES DIRECTORY (Clean Main /academics Landing Page)
            ────────────────────────────────────────────────────────────────────────── */
         <>
-          {directoryTab === 'classes' && (
+          {((directoryTab === 'classes' && !hasAdminOrExecRole) || directoryTab === 'syllabus') && (
             <VFPageToolbar>
               <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
                 <VFSearchBar
@@ -1322,10 +1333,26 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             </VFPageToolbar>
           )}
 
-          {directoryTab === 'class-configs' && hasAdminOrExecRole ? (
-            <ClassConfigurationsView />
+          {(directoryTab === 'classes' || directoryTab === 'class-configs') && hasAdminOrExecRole ? (
+            <StudentClassSectionView
+              students={[]}
+              onOpenSyllabus={(clsId) => {
+                const match = classOptions.find((opt) => {
+                  const p = classesData[opt.value];
+                  return p && (p.serverId === clsId || p.classId === clsId || p.classCode === clsId);
+                });
+                setDirectoryTab('syllabus');
+                if (match) {
+                  openClassCard(match.value, 'subjects');
+                }
+              }}
+            />
+          ) : directoryTab === 'class-teachers' && hasAdminOrExecRole ? (
+            <ClassTeachersView />
           ) : directoryTab === 'subject-matrix' && hasAdminOrExecRole ? (
             <SubjectTeacherMatrixView />
+          ) : directoryTab === 'houses' && hasAdminOrExecRole ? (
+            <StudentHousesView />
           ) : directoryTab === 'masters' && hasAdminOrExecRole ? (
             <AcademicsParityPanel mode="masters" />
           ) : directoryTab === 'optional' && hasAdminOrExecRole ? (

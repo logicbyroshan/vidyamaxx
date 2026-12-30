@@ -145,9 +145,11 @@ const CLASS_CARD_ACCENTS = [
 export function StudentClassSectionView({
   students,
   onUpdated,
+  onOpenSyllabus,
 }: {
   students: BasicStudentRow[];
   onUpdated?: () => void;
+  onOpenSyllabus?: (classId: string) => void;
 }) {
   const navigate = useNavigate();
   const { lang } = useTranslation();
@@ -771,6 +773,17 @@ export function StudentClassSectionView({
                       {hi ? 'कक्षा / शिक्षक' : 'Edit Class'}
                     </VFButton>
                   ) : null}
+                  {onOpenSyllabus && (
+                    <VFButton
+                      size="sm"
+                      variant="outline"
+                      className="h-8"
+                      leftIcon={<FileText className="h-3.5 w-3.5" />}
+                      onClick={() => onOpenSyllabus(activeFilterClass.id)}
+                    >
+                      {hi ? 'पाठ्यक्रम' : 'Syllabus'}
+                    </VFButton>
+                  )}
                   <VFButton
                     size="sm"
                     className="h-8"
