@@ -12,14 +12,17 @@ import {
 } from '@vidyafloww/ui';
 import {
   ArrowUpRight,
+  CalendarCheck,
   FileSpreadsheet,
   GraduationCap,
   Home,
   IdCard,
   Layers,
   ListChecks,
+  PhoneCall,
   SlidersHorizontal,
   UserCheck,
+  UserPlus,
   UserX,
   Users,
 } from 'lucide-react';
@@ -108,6 +111,18 @@ export function StudentsOverviewView({
     ...(canManageStudents
       ? [
           {
+            id: 'enroll',
+            label: hi ? 'छात्र नामांकन' : 'Enroll Student',
+            icon: UserPlus,
+            onClick: () => navigate({ to: '/admissions', search: { view: 'applications' } as never }),
+          },
+          {
+            id: 'enquiries',
+            label: hi ? 'पूछताछ' : 'Enquiries',
+            icon: PhoneCall,
+            onClick: () => navigate({ to: '/admissions', search: { view: 'enquiries' } as never }),
+          },
+          {
             id: 'classes',
             label: hi ? 'कक्षाएँ' : 'Classes',
             icon: Layers,
@@ -132,16 +147,16 @@ export function StudentsOverviewView({
             onClick: () => navigate({ to: '/students', search: { view: 'transfer' } as never }),
           },
           {
+            id: 'gate-pass',
+            label: hi ? 'गेट पास जारी करें' : 'Issue Gate Pass',
+            icon: IdCard,
+            onClick: () => navigate({ to: '/students', search: { view: 'gate-pass' } as never }),
+          },
+          {
             id: 'roll-numbers',
             label: hi ? 'रोल नंबर' : 'Roll Numbers',
             icon: ListChecks,
             onClick: () => navigate({ to: '/students', search: { view: 'roll-numbers' } as never }),
-          },
-          {
-            id: 'gate-pass',
-            label: hi ? 'गेट पास' : 'Gate Pass',
-            icon: IdCard,
-            onClick: () => navigate({ to: '/students', search: { view: 'gate-pass' } as never }),
           },
           ...(canBulkUpdate
             ? [
@@ -154,8 +169,14 @@ export function StudentsOverviewView({
               ]
             : []),
           {
+            id: 'att-reports',
+            label: hi ? 'उपस्थिति रिपोर्ट' : 'Attendance Report',
+            icon: CalendarCheck,
+            onClick: () => navigate({ to: '/reports', search: { view: 'attendance-reports' } as never }),
+          },
+          {
             id: 'reports',
-            label: hi ? 'रिपोर्ट' : 'Reports',
+            label: hi ? 'छात्र रिपोर्ट' : 'Student Reports',
             icon: FileSpreadsheet,
             onClick: () => navigate({ to: '/students', search: { view: 'reports' } as never }),
           },
@@ -230,54 +251,23 @@ export function StudentsOverviewView({
               {hi ? 'अभी कोई कक्षा डेटा उपलब्ध नहीं है।' : 'No class breakdown data available yet.'}
             </div>
           ) : (
-            <>
-              <div className="flex-1 min-h-[220px] w-full">
-                <VFBarChart
-                  data={classBreakdown.map((c) => ({
-                    cls: c.name
-                      .replace(/^Class\s+/i, 'C')
-                      .replace(/^Nursery$/i, 'Nur'),
-                    students: c.total,
-                    active: c.active,
-                  }))}
-                  xKey="cls"
-                  dataKeys={[
-                    { key: 'students', name: hi ? 'कुल छात्र' : 'Total', color: '#2563eb' },
-                    { key: 'active', name: hi ? 'सक्रिय' : 'Active', color: '#059669' },
-                  ]}
-                  height="100%"
-                />
-              </div>
-
-              <div className="shrink-0 max-h-[156px] overflow-y-auto border-t border-border pt-2.5">
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                  {classBreakdown.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() =>
-                        canManageStudents
-                          ? navigate({ to: '/students', search: { view: 'classes' } as never })
-                          : onOpenRoster()
-                      }
-                      className="text-left rounded-[4px] border border-border bg-slate-50/70 hover:bg-orange-50/40 hover:border-primary/50 px-2.5 py-1.5 transition-colors cursor-pointer"
-                    >
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-xs font-bold text-slate-950 truncate">{c.name}</span>
-                        <span className="font-mono text-xs font-black text-primary shrink-0">
-                          {c.total.toLocaleString('en-IN')}
-                        </span>
-                      </div>
-                      <p className="text-[10.5px] text-muted-foreground font-mono truncate mt-0.5">
-                        {c.sections.length > 0
-                          ? c.sections.map((s) => `${s.name}:${s.total}`).join(' · ')
-                          : `${hi ? 'सक्रिय' : 'Active'}: ${c.active}`}
-                      </p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </>
+            <div className="flex-1 min-h-[260px] w-full">
+              <VFBarChart
+                data={classBreakdown.map((c) => ({
+                  cls: c.name
+                    .replace(/^Class\s+/i, 'C')
+                    .replace(/^Nursery$/i, 'Nur'),
+                  students: c.total,
+                  active: c.active,
+                }))}
+                xKey="cls"
+                dataKeys={[
+                  { key: 'students', name: hi ? 'कुल छात्र' : 'Total', color: '#2563eb' },
+                  { key: 'active', name: hi ? 'सक्रिय' : 'Active', color: '#059669' },
+                ]}
+                height="100%"
+              />
+            </div>
           )}
         </VFCard>
 
@@ -291,16 +281,27 @@ export function StudentsOverviewView({
             {quickActions.map((action) => {
               const Icon = action.icon;
               return (
-                <VFButton
+                <button
                   key={action.id}
-                  size="sm"
-                  variant={action.primary ? 'primary' : 'outline'}
-                  className="w-full justify-between h-8 px-2.5 text-xs"
+                  type="button"
                   onClick={action.onClick}
+                  className={
+                    action.primary
+                      ? 'flex items-center gap-2 h-9 px-2.5 rounded-[4px] border border-orange-800/70 bg-primary hover:bg-orange-800 text-white text-xs font-bold transition-colors cursor-pointer'
+                      : 'flex items-center gap-2 h-9 px-2.5 rounded-[4px] border border-border bg-white hover:bg-orange-50/50 hover:border-primary/60 text-slate-900 text-xs font-semibold transition-colors cursor-pointer'
+                  }
                 >
+                  <span
+                    className={
+                      action.primary
+                        ? 'h-6 w-6 rounded-[4px] bg-white/15 flex items-center justify-center shrink-0'
+                        : 'h-6 w-6 rounded-[4px] bg-slate-100 text-primary flex items-center justify-center shrink-0'
+                    }
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </span>
                   <span className="truncate">{action.label}</span>
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                </VFButton>
+                </button>
               );
             })}
           </VFCard>
