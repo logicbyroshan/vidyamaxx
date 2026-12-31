@@ -359,7 +359,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         icon: Wallet,
         children: [
           { id: 'fee-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/finance', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'finance' },
-          { id: 'fee-structure', labelEn: 'Fee Structure', labelHi: 'शुल्क संरचना', route: '/finance', search: { view: 'structure' }, icon: Layers, moduleId: 'finance', roles: PRINCIPAL_ONLY_ROLES },
+          { id: 'fee-structure', labelEn: 'Fee Structure', labelHi: 'शुल्क संरचना', route: '/finance', search: { view: 'structure' }, icon: Layers, moduleId: 'finance', roles: ADMIN_EXEC_ROLES },
           { id: 'fee-collection', labelEn: 'Fee Collection', labelHi: 'शुल्क संग्रह', route: '/finance', search: { view: 'collection' }, icon: Receipt, moduleId: 'finance', roles: ADMIN_EXEC_ROLES },
           { id: 'fee-invoices', labelEn: 'All Invoices', labelHi: 'सभी बिल', route: '/finance', search: { view: 'invoices' }, icon: ClipboardList, moduleId: 'finance', roles: ADMIN_EXEC_ROLES },
           { id: 'fee-history', labelEn: 'Payment History', labelHi: 'भुगतान इतिहास', route: '/finance', search: { view: 'history' }, icon: History, moduleId: 'finance', roles: ADMIN_EXEC_ROLES },
