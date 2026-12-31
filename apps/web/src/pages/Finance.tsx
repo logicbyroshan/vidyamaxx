@@ -1355,10 +1355,12 @@ function FinanceWorkspace({
   // Auto-open/select the matching student or invoice when navigating from Student Profile / Global Search
   useEffect(() => {
     if (!initialAutoOpenInvoice || !initialSearch || didAutoOpenAdm) return;
+    const needle = initialSearch.replace(/^["']+|["']+$/g, '').trim();
+    if (!needle) return;
     if (activeView === 'collection') {
       let cancelled = false;
-      const needle = initialSearch.trim();
       setStudentLookupText(needle);
+      setLookupDropdownOpen(false);
       setCollectionFormOpen(true);
       apiClient
         .get(`${BASE}students/lookup/`, { params: { search: needle, limit: 10 } })
@@ -1370,12 +1372,18 @@ function FinanceWorkspace({
             rows[0];
           if (exact) {
             setSelectedStudent(exact);
+            setStudentLookupText(exact.admission_number || exact.full_name);
+            setLookupDropdownOpen(false);
             setCollectReceiptInput(makeSuggestedReceiptNo(receiptPrefix));
             setCollectIdempotencyKey(makeIdempotencyKey(exact.admission_number || 'stu'));
             setDidAutoOpenAdm(true);
             return;
           }
-          const matchInv = visibleInvoices.find((inv) => Number(inv.due_amount_inr || 0) > 0) ?? visibleInvoices[0];
+          const matchInv =
+            visibleInvoices.find((inv) => inv.admission_number?.toLowerCase() === needle.toLowerCase() && Number(inv.due_amount_inr || 0) > 0) ??
+            visibleInvoices.find((inv) => inv.admission_number?.toLowerCase() === needle.toLowerCase()) ??
+            visibleInvoices.find((inv) => Number(inv.due_amount_inr || 0) > 0) ??
+            visibleInvoices[0];
           if (matchInv) {
             setSelectedStudent({
               id: matchInv.student ? String(matchInv.student) : `local:${matchInv.admission_number}`,
@@ -1399,6 +1407,8 @@ function FinanceWorkspace({
                 active_waiver_inr: '0.00',
               },
             });
+            setStudentLookupText(matchInv.admission_number || matchInv.student_name);
+            setLookupDropdownOpen(false);
             setDidAutoOpenAdm(true);
           }
         })
@@ -2723,9 +2733,9 @@ function FinanceWorkspace({
             )}
 
             {/* Two-Column Split: LEFT = Student Selector + Pending Dues + Payment History | RIGHT = Payment Details */}
-            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-2.5 w-full min-w-0 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 w-full min-w-0 items-start">
               {/* LEFT SIDE: Student Search & Pending Dues + Payment History */}
-              <div className="min-w-0 w-full flex flex-col gap-2.5">
+              <div className="lg:col-span-6 min-w-0 w-full flex flex-col gap-2.5">
                 <VFCard
                   className="w-full min-w-0 overflow-visible"
                   title={
@@ -3126,7 +3136,7 @@ function FinanceWorkspace({
               </div>
 
               {/* RIGHT SIDE: Payment Form */}
-              <div id="collect-fee-form" className="min-w-0 w-full">
+              <div id="collect-fee-form" className="lg:col-span-6 min-w-0 w-full">
                 <VFCard
                   className="w-full min-w-0 overflow-hidden"
                   title={t('Payment Details', 'भुगतान विवरण')}
@@ -3163,7 +3173,7 @@ function FinanceWorkspace({
                       </div>
                     )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2.5 min-w-0">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0 [&>*]:min-w-0">
                       <VFInput
                         name="receipt_number"
                         label={
