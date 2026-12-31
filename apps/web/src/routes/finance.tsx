@@ -24,6 +24,7 @@ function FinanceRoute() {
         v === 'invoices' ||
         v === 'history' ||
         v === 'refunds' ||
+        v === 'receipt-design' ||
         v === 'reports'
       ) {
         return v;

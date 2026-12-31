@@ -153,6 +153,7 @@ export const SUBVIEW_ROLE_RULES: Record<string, Role[]> = {
   '/finance?view=refunds': PRINCIPAL_ONLY_ROLES,
   '/finance?view=invoices': SCHOOL_ONLY_ROLES,
   '/finance?view=history': SCHOOL_ONLY_ROLES,
+  '/finance?view=receipt-design': SCHOOL_ONLY_ROLES,
   '/accounting?view=accounts': PRINCIPAL_ONLY_ROLES,
   '/accounting?view=periods': PRINCIPAL_ONLY_ROLES,
 
