@@ -440,7 +440,6 @@ describe('Simption-inspired module workspaces & access alignment', () => {
 
   it('blocks unauthorized direct URL + view navigation for School Executive, Teacher, Family, and Principal', () => {
     const execDenied: Array<[string, string | null]> = [
-      ['/finance', 'structure'],
       ['/finance', 'refunds'],
       ['/admissions', 'configure'],
       ['/admissions', 'designer'],
