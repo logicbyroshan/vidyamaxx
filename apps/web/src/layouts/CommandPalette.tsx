@@ -153,9 +153,9 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
   const canOpenPayroll = React.useMemo(
     () =>
       isWorkspaceTargetAllowed(
-        '/teachers',
+        '/payroll',
         { effectiveRoles, responsibilities, disabledModules, teacherModules, executiveAccess, moduleAccessKnown },
-        { view: 'payroll', moduleId: 'payroll' },
+        { view: 'runs', moduleId: 'payroll' },
       ),
     [effectiveRoles, responsibilities, disabledModules, teacherModules, executiveAccess, moduleAccessKnown],
   );
@@ -689,8 +689,8 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
                           onClick={(e) => {
                             e.stopPropagation();
                             navigate({
-                              to: '/teachers' as never,
-                              search: { view: 'payroll' } as never,
+                              to: '/payroll' as never,
+                              search: { view: 'runs' } as never,
                             });
                             onClose();
                           }}

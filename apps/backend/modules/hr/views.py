@@ -43,6 +43,7 @@ from .services import (
     add_staff_history_event,
     create_payroll_run,
     create_staff_member,
+    delete_draft_payroll_run,
     delete_payslip_line_item,
     finalize_payroll_run,
     record_staff_exit,
@@ -888,6 +889,13 @@ class PayrollRunDetailView(APIView):
                 "eligible_unadded_staff": eligible_unadded_staff,
             }
         )
+
+    @extend_schema(operation_id="v1_payroll_runs_delete")
+    def delete(self, request, run_id):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        payroll_run = get_object_or_404(_scope_payroll_queryset(PayrollRun.objects, request), id=run_id)
+        result = delete_draft_payroll_run(payroll_run=payroll_run, actor_membership=membership)
+        return Response({"success": True, "data": result}, status=status.HTTP_200_OK)
 
 
 class PayrollRunAddPayslipView(APIView):

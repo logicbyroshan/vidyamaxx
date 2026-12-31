@@ -990,7 +990,7 @@ function StaffProfilePage() {
                     variant="outline"
                     className="h-7 px-2.5 text-xs"
                     rightIcon={<ExternalLink className="h-3 w-3" />}
-                    onClick={() => navigate({ to: '/teachers', search: { view: 'payroll' } as never })}
+                    onClick={() => navigate({ to: '/payroll', search: { view: 'runs' } as never })}
                   >
                     {isHindi ? 'पेरोल खोलें' : 'Open Payroll'}
                   </VFButton>

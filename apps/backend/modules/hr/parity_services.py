@@ -408,9 +408,18 @@ def build_bank_payout_report(*, school, branch, run_id=None, period_year=None, p
     if run_id:
         runs_qs = runs_qs.filter(id=run_id)
     if period_year:
-        runs_qs = runs_qs.filter(period_year=int(period_year))
+        try:
+            runs_qs = runs_qs.filter(period_year=int(period_year))
+        except (TypeError, ValueError) as exc:
+            raise VidyaFlowError(message="Invalid year.", code="INVALID_PERIOD", status_code=status.HTTP_400_BAD_REQUEST) from exc
     if period_month:
-        runs_qs = runs_qs.filter(period_month=int(period_month))
+        try:
+            month_int = int(period_month)
+            if not (1 <= month_int <= 12):
+                raise ValueError
+            runs_qs = runs_qs.filter(period_month=month_int)
+        except (TypeError, ValueError) as exc:
+            raise VidyaFlowError(message="Invalid month.", code="INVALID_PERIOD", status_code=status.HTTP_400_BAD_REQUEST) from exc
 
     run_ids = list(runs_qs.values_list("id", flat=True))
     slips = list(
@@ -461,9 +470,18 @@ def build_salary_consolidation_report(*, school, branch, period_year=None, perio
         runs_qs = runs_qs.filter(branch__isnull=True)
 
     if period_year:
-        runs_qs = runs_qs.filter(period_year=int(period_year))
+        try:
+            runs_qs = runs_qs.filter(period_year=int(period_year))
+        except (TypeError, ValueError) as exc:
+            raise VidyaFlowError(message="Invalid year.", code="INVALID_PERIOD", status_code=status.HTTP_400_BAD_REQUEST) from exc
     if period_month:
-        runs_qs = runs_qs.filter(period_month=int(period_month))
+        try:
+            month_int = int(period_month)
+            if not (1 <= month_int <= 12):
+                raise ValueError
+            runs_qs = runs_qs.filter(period_month=month_int)
+        except (TypeError, ValueError) as exc:
+            raise VidyaFlowError(message="Invalid month.", code="INVALID_PERIOD", status_code=status.HTTP_400_BAD_REQUEST) from exc
 
     run_ids = list(runs_qs.values_list("id", flat=True))
     slips_qs = Payslip.objects.for_school(school.id).filter(payroll_run_id__in=run_ids)

@@ -10,6 +10,7 @@ import {
   type DepartmentRecord,
 } from '../components/staff/StaffDepartmentsAndSubjectsView';
 import LeavePage from '../pages/Leave';
+import PayrollPage from '../pages/Payroll';
 import {
   StaffReportsView,
   StaffRoleAccessView,
@@ -644,6 +645,10 @@ function StaffPage() {
 
   if (activeStaffView === 'leave') {
     return <LeavePage />;
+  }
+
+  if (activeStaffView === 'payroll') {
+    return <PayrollPage />;
   }
 
   return (

@@ -15,6 +15,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { ApiError, apiClient, extractApiList } from '@vidyafloww/api';
+import { escapeHtml } from '@vidyafloww/utils';
 import {
   VFBadge,
   VFButton,
@@ -35,16 +36,30 @@ import {
   VFTableHead,
   VFTableHeaderCell,
   VFTableRow,
-  VFTabs,
 } from '@vidyafloww/ui';
 import {
+  LoansAdvancesPanel,
+  MonthlyAmountsPanel,
+  PAYROLL_MONTHS,
   PayrollReportsPanel,
-  PayrollSetupPanel,
+  SalaryHeadsPanel,
+  SalaryStructuresPanel,
   StatutoryTaxPanel,
 } from '../components/staff/PayrollParityPanels';
 import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
+import { showToast } from '../layouts/ToastContainer';
+import { printHtmlViaIframe } from '../components/profile/types';
+
+export type PayrollView =
+  | 'runs'
+  | 'heads'
+  | 'structures'
+  | 'loans'
+  | 'monthly'
+  | 'statutory'
+  | 'reports';
 
 type LineItem = {
   id: string;
@@ -120,21 +135,6 @@ type PayrollRunDetailResponse = {
 
 const PAYROLL_BASE = '/api/v1/staff/payroll/';
 
-const MONTHS: Array<{ value: number; en: string; hi: string }> = [
-  { value: 1, en: 'January', hi: 'जनवरी' },
-  { value: 2, en: 'February', hi: 'फरवरी' },
-  { value: 3, en: 'March', hi: 'मार्च' },
-  { value: 4, en: 'April', hi: 'अप्रैल' },
-  { value: 5, en: 'May', hi: 'मई' },
-  { value: 6, en: 'June', hi: 'जून' },
-  { value: 7, en: 'July', hi: 'जुलाई' },
-  { value: 8, en: 'August', hi: 'अगस्त' },
-  { value: 9, en: 'September', hi: 'सितंबर' },
-  { value: 10, en: 'October', hi: 'अक्टूबर' },
-  { value: 11, en: 'November', hi: 'नवंबर' },
-  { value: 12, en: 'December', hi: 'दिसंबर' },
-];
-
 function formatInr(value: string | number | null | undefined): string {
   const num = Number(value ?? 0);
   if (!Number.isFinite(num)) return '₹0.00';
@@ -166,7 +166,92 @@ function buildSafeCsvFilename(periodLabel: string, branchName?: string): string 
   return `${parts.join('-') || 'payroll-run'}.csv`;
 }
 
-export default function Payroll() {
+function buildPrintablePayslipHtml(slip: Payslip): string {
+  const earningsRows = [
+    `<tr><td>Base Salary</td><td style="text-align:right;font-family:monospace;">${escapeHtml(formatInr(slip.base_salary_inr))}</td></tr>`,
+    ...slip.line_items
+      .filter((i) => i.item_type === 'EARNING')
+      .map(
+        (i) =>
+          `<tr><td>${escapeHtml(i.label)}${i.notes ? ` <span style="color:#64748b;font-size:11px;">(${escapeHtml(i.notes)})</span>` : ''}</td><td style="text-align:right;font-family:monospace;">${escapeHtml(formatInr(i.amount_inr))}</td></tr>`,
+      ),
+  ].join('');
+  const deductionRows = slip.line_items
+    .filter((i) => i.item_type === 'DEDUCTION')
+    .map(
+      (i) =>
+        `<tr><td>${escapeHtml(i.label)}${i.notes ? ` <span style="color:#64748b;font-size:11px;">(${escapeHtml(i.notes)})</span>` : ''}</td><td style="text-align:right;font-family:monospace;">${escapeHtml(formatInr(i.amount_inr))}</td></tr>`,
+    )
+    .join('');
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Payslip ${escapeHtml(slip.payslip_number)}</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; }
+    .box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 20px; max-width: 760px; margin: 0 auto; }
+    .hdr { display: flex; justify-content: space-between; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 16px; }
+    .title { font-size: 18px; font-weight: 800; }
+    .sub { font-size: 12px; color: #475569; margin-top: 2px; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; font-size: 12px; margin-bottom: 16px; }
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border: 1px solid #cbd5e1; padding: 7px 10px; text-align: left; }
+    th { background: #f1f5f9; font-weight: 700; text-transform: uppercase; font-size: 11px; }
+    .totals { margin-top: 16px; display: flex; justify-content: space-between; background: #f8fafc; border: 1px solid #cbd5e1; padding: 12px 16px; font-size: 13px; }
+    .net { font-size: 16px; font-weight: 800; color: #065f46; }
+    .sign { display: flex; justify-content: space-between; margin-top: 40px; font-size: 11px; color: #475569; }
+    .sign div { border-top: 1px solid #94a3b8; width: 180px; text-align: center; padding-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="hdr">
+      <div>
+        <div class="title">${escapeHtml(slip.school_name || 'School Payroll')}</div>
+        <div class="sub">${escapeHtml(slip.branch_name || '')}</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:14px;font-weight:800;">SALARY SLIP</div>
+        <div class="sub">${escapeHtml(slip.period_label)} · ${escapeHtml(slip.status)}</div>
+      </div>
+    </div>
+    <div class="meta">
+      <div><strong>Payslip #:</strong> ${escapeHtml(slip.payslip_number)}</div>
+      <div><strong>Employee Code:</strong> ${escapeHtml(slip.employee_code)}</div>
+      <div><strong>Staff Name:</strong> ${escapeHtml(slip.staff_name)}</div>
+      <div><strong>Designation:</strong> ${escapeHtml(slip.designation_title || '—')}</div>
+      <div><strong>Department:</strong> ${escapeHtml(slip.department_name || '—')}</div>
+      <div><strong>Bank Account:</strong> ${escapeHtml(slip.bank_account_masked || '—')}</div>
+    </div>
+    <div class="cols">
+      <table>
+        <thead><tr><th>Earnings</th><th style="text-align:right;">Amount</th></tr></thead>
+        <tbody>${earningsRows}</tbody>
+      </table>
+      <table>
+        <thead><tr><th>Deductions</th><th style="text-align:right;">Amount</th></tr></thead>
+        <tbody>${deductionRows || '<tr><td colspan="2" style="color:#64748b;">No deductions</td></tr>'}</tbody>
+      </table>
+    </div>
+    <div class="totals">
+      <div><strong>Total Earnings:</strong> ${escapeHtml(formatInr(slip.total_earnings_inr))}</div>
+      <div><strong>Total Deductions:</strong> ${escapeHtml(formatInr(slip.total_deductions_inr))}</div>
+      <div class="net">Net Pay: ${escapeHtml(formatInr(slip.net_pay_inr))}</div>
+    </div>
+    ${slip.remarks ? `<p style="font-size:11px;color:#475569;margin-top:10px;"><strong>Remarks:</strong> ${escapeHtml(slip.remarks)}</p>` : ''}
+    <div class="sign">
+      <div>Employee Signature</div>
+      <div>Authorized Signatory</div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+export default function Payroll({ activeView = 'runs' }: { activeView?: PayrollView }) {
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const membership = useGlobalStore((s) => s.activeMembership);
@@ -175,6 +260,7 @@ export default function Payroll() {
   const branch = useGlobalStore((s) => s.activeBranchId);
   const effectiveRoles = getEffectiveRoles(membership, memberships);
   const canViewPayroll =
+    effectiveRoles.includes(ROLES.DEMO) ||
     effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
     effectiveRoles.includes(ROLES.PRINCIPAL) ||
     (effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) && hasDivisionAccess('payroll', 'view'));
@@ -218,15 +304,35 @@ export default function Payroll() {
   }
 
   return (
-    <PayrollLedger
+    <PayrollWorkspace
       key={JSON.stringify([
         membership.tenant_id,
         membership.school_id,
         membership.id,
         branch,
       ])}
+      activeView={activeView}
     />
   );
+}
+
+function PayrollWorkspace({ activeView }: { activeView: PayrollView }) {
+  if (activeView !== 'runs') {
+    return (
+      <VFPageContainer className="overflow-hidden">
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-3">
+          {activeView === 'heads' && <SalaryHeadsPanel />}
+          {activeView === 'structures' && <SalaryStructuresPanel />}
+          {activeView === 'loans' && <LoansAdvancesPanel />}
+          {activeView === 'monthly' && <MonthlyAmountsPanel />}
+          {activeView === 'statutory' && <StatutoryTaxPanel />}
+          {activeView === 'reports' && <PayrollReportsPanel />}
+        </div>
+      </VFPageContainer>
+    );
+  }
+
+  return <PayrollLedger />;
 }
 
 function PayrollLedger() {
@@ -238,7 +344,10 @@ function PayrollLedger() {
   const hasDivisionAccess = useGlobalStore((s) => s.hasDivisionAccess);
   const branch = useGlobalStore((s) => s.activeBranchId);
   const effRoles = getEffectiveRoles(scope, memberships);
-  const isFullPayrollAdmin = effRoles.includes(ROLES.SCHOOL_ADMIN) || effRoles.includes(ROLES.PRINCIPAL);
+  const isFullPayrollAdmin =
+    effRoles.includes(ROLES.DEMO) ||
+    effRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effRoles.includes(ROLES.PRINCIPAL);
   const canCreate = isFullPayrollAdmin || hasDivisionAccess('payroll', 'create');
   const canEdit = isFullPayrollAdmin || hasDivisionAccess('payroll', 'edit');
   const canDelete = isFullPayrollAdmin || hasDivisionAccess('payroll', 'delete');
@@ -251,17 +360,14 @@ function PayrollLedger() {
   const [createOpen, setCreateOpen] = useState(false);
   const [confirmation, setConfirmation] = useState<
     | { type: 'finalize'; run: PayrollRunSummary }
+    | { type: 'delete-run'; run: PayrollRunSummary }
     | { type: 'remove'; payslipId: string; item: LineItem }
     | null
   >(null);
   const [selectedRunId, setSelectedRunId] = useState<string>('');
-  const [payrollTab, setPayrollTab] = useState<'runs' | 'setup' | 'statutory' | 'reports'>('runs');
   const [selectedPayslipId, setSelectedPayslipId] = useState<string>('');
   const [staffSearch, setStaffSearch] = useState('');
   const [addStaffId, setAddStaffId] = useState('');
-  const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(
-    null,
-  );
 
   // Manual line item form state
   const [itemType, setItemType] = useState<'EARNING' | 'DEDUCTION'>('EARNING');
@@ -309,7 +415,6 @@ function PayrollLedger() {
       ),
   });
 
-  // Auto-select first run when runs load
   useEffect(() => {
     const runs = runsQuery.data ?? [];
     if (!selectedRunId && runs.length > 0) {
@@ -356,7 +461,6 @@ function PayrollLedger() {
     [payslips, selectedPayslipId],
   );
 
-  // Keep payslip edit inputs synchronized with selected payslip
   useEffect(() => {
     if (selectedPayslip) {
       setEditBaseSalary(selectedPayslip.base_salary_inr);
@@ -367,7 +471,6 @@ function PayrollLedger() {
     }
   }, [selectedPayslip]);
 
-  // Clear selected payslip if switching runs
   useEffect(() => {
     if (selectedPayslipId && !payslips.some((p) => p.id === selectedPayslipId)) {
       setSelectedPayslipId(payslips[0]?.id ?? '');
@@ -395,21 +498,40 @@ function PayrollLedger() {
       setRunNotes('');
       await invalidatePayroll();
       setSelectedRunId(created.id);
-      setFeedback({
+      showToast({
         type: 'success',
-        message: t(
+        title: t(
           `Draft payroll run created for ${created.period_label} (${created.total_staff_count} payslips).`,
           `${created.period_label} के लिए ड्राफ्ट वेतन रन बनाया गया (${created.total_staff_count} पेस्लिप)।`,
         ),
       });
     },
     onError: (err) => {
-      setFeedback({
+      showToast({
         type: 'error',
-        message: getErrorMessage(
-          err,
-          t('Failed to create payroll run.', 'वेतन रन बनाने में विफल।'),
-        ),
+        title: getErrorMessage(err, t('Failed to create payroll run.', 'वेतन रन बनाने में विफल।')),
+      });
+    },
+  });
+
+  const deleteRunMutation = useMutation({
+    retry: false,
+    mutationFn: async (runId: string) => {
+      await apiClient.delete(`${PAYROLL_BASE}runs/${runId}/`);
+    },
+    onSuccess: async () => {
+      setSelectedRunId('');
+      setSelectedPayslipId('');
+      showToast({
+        type: 'success',
+        title: t('Draft payroll run deleted.', 'ड्राफ्ट वेतन रन हटाया गया।'),
+      });
+      await invalidatePayroll();
+    },
+    onError: (err) => {
+      showToast({
+        type: 'error',
+        title: getErrorMessage(err, t('Failed to delete draft run.', 'ड्राफ्ट रन हटाने में विफल।')),
       });
     },
   });
@@ -423,16 +545,16 @@ function PayrollLedger() {
     },
     onSuccess: async () => {
       setAddStaffId('');
-      setFeedback({
+      showToast({
         type: 'success',
-        message: t('Staff payslip added to draft run.', 'स्टाफ पेस्लिप ड्राफ्ट रन में जोड़ी गई।'),
+        title: t('Staff payslip added to draft run.', 'स्टाफ पेस्लिप ड्राफ्ट रन में जोड़ी गई।'),
       });
       await invalidatePayroll();
     },
     onError: (err) => {
-      setFeedback({
+      showToast({
         type: 'error',
-        message: getErrorMessage(err, t('Could not add payslip.', 'पेस्लिप जोड़ने में विफल।')),
+        title: getErrorMessage(err, t('Could not add payslip.', 'पेस्लिप जोड़ने में विफल।')),
       });
     },
   });
@@ -453,16 +575,16 @@ function PayrollLedger() {
       });
     },
     onSuccess: async () => {
-      setFeedback({
+      showToast({
         type: 'success',
-        message: t('Payslip updated.', 'पेस्लिप अपडेट हो गई।'),
+        title: t('Payslip updated.', 'पेस्लिप अपडेट हो गई।'),
       });
       await invalidatePayroll();
     },
     onError: (err) => {
-      setFeedback({
+      showToast({
         type: 'error',
-        message: getErrorMessage(err, t('Failed to update payslip.', 'पेस्लिप अपडेट करने में विफल।')),
+        title: getErrorMessage(err, t('Failed to update payslip.', 'पेस्लिप अपडेट करने में विफल।')),
       });
     },
   });
@@ -477,9 +599,7 @@ function PayrollLedger() {
         throw new Error(t('Enter a line item label.', 'विवरण (लेबल) दर्ज करें।'));
       }
       if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-        throw new Error(
-          t('Amount must be greater than zero.', 'राशि शून्य से अधिक होनी चाहिए।'),
-        );
+        throw new Error(t('Amount must be greater than zero.', 'राशि शून्य से अधिक होनी चाहिए।'));
       }
       await apiClient.post(`${PAYROLL_BASE}payslips/${selectedPayslip.id}/line-items/`, {
         item_type: itemType,
@@ -492,19 +612,16 @@ function PayrollLedger() {
       setItemLabel('');
       setItemAmount('');
       setItemNotes('');
-      setFeedback({
+      showToast({
         type: 'success',
-        message: t('Manual adjustment added to payslip.', 'मैनुअल समायोजन पेस्लिप में जोड़ा गया।'),
+        title: t('Manual adjustment added to payslip.', 'मैनुअल समायोजन पेस्लिप में जोड़ा गया।'),
       });
       await invalidatePayroll();
     },
     onError: (err) => {
-      setFeedback({
+      showToast({
         type: 'error',
-        message: getErrorMessage(
-          err,
-          t('Failed to add line item.', 'समायोजन जोड़ने में विफल।'),
-        ),
+        title: getErrorMessage(err, t('Failed to add line item.', 'समायोजन जोड़ने में विफल।')),
       });
     },
   });
@@ -515,16 +632,16 @@ function PayrollLedger() {
       await apiClient.delete(`${PAYROLL_BASE}payslips/${payslipId}/line-items/${itemId}/`);
     },
     onSuccess: async () => {
-      setFeedback({
+      showToast({
         type: 'success',
-        message: t('Line item removed.', 'आइटम हटा दिया गया।'),
+        title: t('Line item removed.', 'आइटम हटा दिया गया।'),
       });
       await invalidatePayroll();
     },
     onError: (err) => {
-      setFeedback({
+      showToast({
         type: 'error',
-        message: getErrorMessage(err, t('Failed to remove line item.', 'आइटम हटाने में विफल।')),
+        title: getErrorMessage(err, t('Failed to remove line item.', 'आइटम हटाने में विफल।')),
       });
     },
   });
@@ -535,9 +652,9 @@ function PayrollLedger() {
       await apiClient.post(`${PAYROLL_BASE}runs/${runId}/finalize/`, {});
     },
     onSuccess: async () => {
-      setFeedback({
+      showToast({
         type: 'success',
-        message: t(
+        title: t(
           'Payroll run finalized and locked. No money transfers were initiated.',
           'वेतन रन अंतिम रूप से लॉक हो गया। कोई धन हस्तांतरण शुरू नहीं किया गया।',
         ),
@@ -545,12 +662,9 @@ function PayrollLedger() {
       await invalidatePayroll();
     },
     onError: (err) => {
-      setFeedback({
+      showToast({
         type: 'error',
-        message: getErrorMessage(
-          err,
-          t('Failed to finalize payroll run.', 'वेतन रन को अंतिम रूप देने में विफल।'),
-        ),
+        title: getErrorMessage(err, t('Failed to finalize payroll run.', 'वेतन रन को अंतिम रूप देने में विफल।')),
       });
     },
   });
@@ -558,56 +672,57 @@ function PayrollLedger() {
   const handleCreateRun = (e: FormEvent) => {
     e.preventDefault();
     if (createRunMutation.isPending) return;
-    setFeedback(null);
     createRunMutation.mutate();
   };
 
   const handleAddLineItem = (e: FormEvent) => {
     e.preventDefault();
-    setFeedback(null);
     addLineItemMutation.mutate();
   };
 
   const handleUpdatePayslip = (e: FormEvent) => {
     e.preventDefault();
-    setFeedback(null);
     updatePayslipMutation.mutate();
   };
 
-  const handleFinalize = () => {
-    if (!activeRun || activeRun.status !== 'DRAFT') return;
-    setConfirmation({ type: 'finalize', run: activeRun });
-  };
-
   const confirmAction = () => {
-    if (!confirmation || finalizeRunMutation.isPending || deleteLineItemMutation.isPending) return;
-    setFeedback(null);
+    if (!confirmation || finalizeRunMutation.isPending || deleteLineItemMutation.isPending || deleteRunMutation.isPending) return;
     if (confirmation.type === 'finalize') finalizeRunMutation.mutate(confirmation.run.id);
+    else if (confirmation.type === 'delete-run') deleteRunMutation.mutate(confirmation.run.id);
     else deleteLineItemMutation.mutate({ payslipId: confirmation.payslipId, itemId: confirmation.item.id });
     setConfirmation(null);
   };
 
-  const confirmationDescription = confirmation?.type === 'finalize'
-    ? t(
-        `${confirmation.run.period_label} · ${confirmation.run.total_staff_count} payslips · ${formatInr(confirmation.run.total_net_pay_inr)} net payable. Finalizing locks all payslips permanently.`,
-        `${confirmation.run.period_label} · ${confirmation.run.total_staff_count} पेस्लिप · ${formatInr(confirmation.run.total_net_pay_inr)} शुद्ध देय। अंतिम रूप देने पर सभी पेस्लिप स्थायी रूप से लॉक होंगी।`,
-      )
-    : confirmation?.type === 'remove'
-      ? t(`Remove “${confirmation.item.label}” and recalculate this payslip?`, `“${confirmation.item.label}” हटाकर पेस्लिप की पुनर्गणना करें?`)
-      : '';
-  const closeCreateDrawer = () => {
-    if (createRunMutation.isPending) return;
-    setCreateOpen(false);
-    setFeedback(null);
-  };
+  const confirmationTitle =
+    confirmation?.type === 'finalize'
+      ? t('Finalize payroll run', 'वेतन रन अंतिम करें')
+      : confirmation?.type === 'delete-run'
+        ? t('Delete draft payroll run', 'ड्राफ्ट वेतन रन हटाएं')
+        : t('Remove adjustment', 'समायोजन हटाएं');
+
+  const confirmationDescription =
+    confirmation?.type === 'finalize'
+      ? t(
+          `${confirmation.run.period_label} · ${confirmation.run.total_staff_count} payslips · ${formatInr(confirmation.run.total_net_pay_inr)} net payable. Finalizing locks all payslips permanently.`,
+          `${confirmation.run.period_label} · ${confirmation.run.total_staff_count} पेस्लिप · ${formatInr(confirmation.run.total_net_pay_inr)} शुद्ध देय। अंतिम रूप देने पर सभी पेस्लिप स्थायी रूप से लॉक होंगी।`,
+        )
+      : confirmation?.type === 'delete-run'
+        ? t(
+            `Delete draft run "${confirmation.run.period_label}" and all its ${confirmation.run.total_staff_count} draft payslips?`,
+            `ड्राफ्ट रन "${confirmation.run.period_label}" और इसकी सभी ${confirmation.run.total_staff_count} ड्राफ्ट पेस्लिप हटाएं?`,
+          )
+        : confirmation?.type === 'remove'
+          ? t(
+              `Remove “${confirmation.item.label}” and recalculate this payslip?`,
+              `“${confirmation.item.label}” हटाकर पेस्लिप की पुनर्गणना करें?`,
+            )
+          : '';
 
   const isDraftRun = activeRun?.status === 'DRAFT';
   const canExportCsv = Boolean(activeRun && activeRun.status === 'FINALIZED' && payslips.length > 0);
 
   const handleExportCsv = () => {
-    if (!activeRun || activeRun.status !== 'FINALIZED' || payslips.length === 0) {
-      return;
-    }
+    if (!activeRun || activeRun.status !== 'FINALIZED' || payslips.length === 0) return;
 
     const headers = [
       t('Payslip Number', 'पेस्लिप संख्या'),
@@ -658,9 +773,9 @@ function PayrollLedger() {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
 
-    setFeedback({
+    showToast({
       type: 'success',
-      message: t(
+      title: t(
         `Exported ${payslips.length} finalized payslips to UTF-8 CSV.`,
         `${payslips.length} अंतिम पेस्लिप UTF-8 CSV में निर्यात की गईं।`,
       ),
@@ -669,74 +784,27 @@ function PayrollLedger() {
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <div className="shrink-0 flex items-center justify-between gap-2 flex-wrap pb-2">
-        <VFTabs
-          variant="pills"
-          activeTabId={payrollTab}
-          onTabChange={(id) => setPayrollTab(id as typeof payrollTab)}
-          items={[
-            { id: 'runs', label: t('Payroll Runs & Payslips', 'वेतन रन व पेस्लिप') },
-            { id: 'setup', label: t('Payroll Setup', 'वेतन सेटअप') },
-            { id: 'statutory', label: t('Statutory & Tax', 'वैधानिक व कर') },
-            { id: 'reports', label: t('Reports & CSV', 'रिपोर्ट व CSV') },
-          ]}
-        />
-      </div>
-
-      {payrollTab !== 'runs' ? (
-        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
-          {payrollTab === 'setup' && <PayrollSetupPanel />}
-          {payrollTab === 'statutory' && <StatutoryTaxPanel />}
-          {payrollTab === 'reports' && <PayrollReportsPanel />}
-        </div>
-      ) : (
-        <>
       <VFPageToolbar>
         <span className="text-xs text-muted-foreground">
-          {runsQuery.isSuccess && t(
-            `${runsQuery.data.length} branch payroll runs`,
-            `${runsQuery.data.length} शाखा वेतन रन`,
-          )}
+          {runsQuery.isSuccess &&
+            t(
+              `${runsQuery.data.length} branch payroll runs`,
+              `${runsQuery.data.length} शाखा वेतन रन`,
+            )}
         </span>
         {canCreate && (
           <VFButton
             size="sm"
             className="h-8"
             leftIcon={<Plus className="h-3.5 w-3.5" />}
-            onClick={() => {
-              setFeedback(null);
-              setCreateOpen(true);
-            }}
+            onClick={() => setCreateOpen(true)}
           >
             {t('Create Draft Run', 'ड्राफ्ट रन बनाएं')}
           </VFButton>
         )}
       </VFPageToolbar>
 
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
-        {/* Status Feedback Banner */}
-        {feedback && !createOpen && (
-          <div
-            className={`flex items-center justify-between gap-3 rounded-[4px] border px-4 py-2.5 text-sm ${
-              feedback.type === 'error'
-                ? 'border-destructive/40 bg-destructive/10 text-destructive'
-                : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-            }`}
-          >
-            <span>{feedback.message}</span>
-            <VFButton
-              type="button"
-              variant="link"
-              size="sm"
-              onClick={() => setFeedback(null)}
-              className="text-xs font-semibold shrink-0"
-            >
-              {t('Dismiss', 'बंद करें')}
-            </VFButton>
-          </div>
-        )}
-
-        {/* Query Error */}
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-3">
         {runsQuery.isError && (
           <VFCard className="p-4 border border-destructive/40 rounded-[4px] flex items-center justify-between gap-3">
             <p className="text-sm text-destructive">
@@ -757,7 +825,6 @@ function PayrollLedger() {
           </VFCard>
         )}
 
-        {/* Run Detail Error */}
         {runDetailQuery.isError && (
           <VFCard className="p-4 border border-destructive/40 rounded-[4px] flex items-center justify-between gap-3">
             <p className="text-sm text-destructive">
@@ -778,47 +845,55 @@ function PayrollLedger() {
           </VFCard>
         )}
 
-        {/* KPI Strip for Selected Run */}
         {activeRun && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <VFStatCard
               title={t('Staff Payslips', 'स्टाफ पेस्लिप')}
               value={activeRun.total_staff_count}
               icon={<Users className="h-4 w-4" />}
-              accentColor="none"
+              accentColor="blue"
             />
             <VFStatCard
               title={t('Total Gross Earnings', 'कुल सकल आय')}
               value={formatInr(activeRun.total_gross_inr)}
               icon={<Wallet className="h-4 w-4" />}
-              accentColor="none"
+              accentColor="emerald"
             />
             <VFStatCard
               title={t('Total Deductions', 'कुल कटौती')}
               value={formatInr(activeRun.total_deductions_inr)}
               icon={<FileText className="h-4 w-4" />}
-              accentColor="none"
+              accentColor="amber"
             />
             <VFStatCard
               title={t('Total Net Payable', 'कुल शुद्ध देय')}
               value={formatInr(activeRun.total_net_pay_inr)}
               icon={<CheckCircle2 className="h-4 w-4" />}
-              accentColor="none"
+              accentColor="purple"
             />
           </div>
         )}
 
-        {/* Payroll Runs Table */}
         {runsQuery.isLoading ? (
-          <VFLoadingTable rows={4} cols={7} />
+          <VFLoadingTable rows={4} cols={8} />
         ) : (runsQuery.data ?? []).length === 0 ? (
-          <VFEmptyState
-            title={t('No payroll runs yet', 'अभी तक कोई वेतन रन नहीं')}
-            description={t(
-              'Create a monthly draft run to generate payslips for active branch staff.',
-              'सक्रिय शाखा स्टाफ के लिए पेस्लिप बनाने हेतु मासिक ड्राफ्ट रन बनाएं।',
-            )}
-          />
+          <VFCard className="p-6">
+            <VFEmptyState
+              title={t('No payroll runs yet', 'अभी तक कोई वेतन रन नहीं')}
+              description={t(
+                'Create a monthly draft run to automatically generate payslips for all active branch staff.',
+                'सभी सक्रिय शाखा स्टाफ के लिए पेस्लिप बनाने हेतु मासिक ड्राफ्ट रन बनाएं।',
+              )}
+              primaryAction={
+                canCreate
+                  ? {
+                      label: t('Create Draft Run', 'ड्राफ्ट रन बनाएं'),
+                      onClick: () => setCreateOpen(true),
+                    }
+                  : undefined
+              }
+            />
+          </VFCard>
         ) : (
           <VFTable>
             <VFTableHead>
@@ -826,11 +901,12 @@ function PayrollLedger() {
                 <VFTableHeaderCell>{t('Period', 'अवधि')}</VFTableHeaderCell>
                 <VFTableHeaderCell>{t('Branch', 'शाखा')}</VFTableHeaderCell>
                 <VFTableHeaderCell>{t('Status', 'स्थिति')}</VFTableHeaderCell>
-                <VFTableHeaderCell>{t('Staff', 'स्टाफ')}</VFTableHeaderCell>
-                <VFTableHeaderCell>{t('Gross', 'सकल')}</VFTableHeaderCell>
-                <VFTableHeaderCell>{t('Deductions', 'कटौती')}</VFTableHeaderCell>
-                <VFTableHeaderCell>{t('Net Payable', 'शुद्ध देय')}</VFTableHeaderCell>
+                <VFTableHeaderCell align="center">{t('Staff', 'स्टाफ')}</VFTableHeaderCell>
+                <VFTableHeaderCell align="right">{t('Gross', 'सकल')}</VFTableHeaderCell>
+                <VFTableHeaderCell align="right">{t('Deductions', 'कटौती')}</VFTableHeaderCell>
+                <VFTableHeaderCell align="right">{t('Net Payable', 'शुद्ध देय')}</VFTableHeaderCell>
                 <VFTableHeaderCell>{t('Finalized By', 'अंतिम स्वीकृति')}</VFTableHeaderCell>
+                <VFTableHeaderCell align="right">{t('Action', 'कार्रवाई')}</VFTableHeaderCell>
               </VFTableRow>
             </VFTableHead>
             <VFTableBody>
@@ -853,12 +929,30 @@ function PayrollLedger() {
                           : t('Draft', 'ड्राफ्ट')}
                       </VFBadge>
                     </VFTableCell>
-                    <VFTableCell>{run.total_staff_count}</VFTableCell>
-                    <VFTableCell>{formatInr(run.total_gross_inr)}</VFTableCell>
-                    <VFTableCell>{formatInr(run.total_deductions_inr)}</VFTableCell>
-                    <VFTableCell className="font-bold">{formatInr(run.total_net_pay_inr)}</VFTableCell>
+                    <VFTableCell align="center">{run.total_staff_count}</VFTableCell>
+                    <VFTableCell align="right" className="font-mono text-xs">{formatInr(run.total_gross_inr)}</VFTableCell>
+                    <VFTableCell align="right" className="font-mono text-xs">{formatInr(run.total_deductions_inr)}</VFTableCell>
+                    <VFTableCell align="right" className="font-mono font-bold">{formatInr(run.total_net_pay_inr)}</VFTableCell>
                     <VFTableCell className="text-xs text-muted-foreground">
                       {run.finalized_by_name || '—'}
+                    </VFTableCell>
+                    <VFTableCell align="right">
+                      {run.status === 'DRAFT' && canDelete ? (
+                        <VFButton
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-destructive"
+                          aria-label={t('Delete draft run', 'ड्राफ्ट रन हटाएं')}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setConfirmation({ type: 'delete-run', run });
+                          }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </VFButton>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
                     </VFTableCell>
                   </VFTableRow>
                 );
@@ -867,439 +961,410 @@ function PayrollLedger() {
           </VFTable>
         )}
 
-        {/* Selected Run Workspace: Payslips List + Payslip Detail / Adjustments */}
         {activeRun && (
           <div className="grid grid-cols-12 gap-4 items-start">
-            {/* Left: Payslips Table */}
             <VFCard className="col-span-12 lg:col-span-7 p-4 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-              <div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-base font-bold text-foreground">
+                      {activeRun.period_label} — {t('Payslips', 'पेस्लिप')}
+                    </h2>
+                    <VFBadge variant={isDraftRun ? 'warning' : 'success'}>
+                      {isDraftRun ? t('Draft', 'ड्राफ्ट') : t('Finalized', 'अंतिम')}
+                    </VFBadge>
+                  </div>
+                  {activeRun.notes ? (
+                    <p className="text-xs text-muted-foreground mt-0.5">{activeRun.notes}</p>
+                  ) : null}
+                </div>
+
                 <div className="flex items-center gap-2">
-                  <h2 className="text-base font-bold text-foreground">
-                    {activeRun.period_label} — {t('Payslips', 'पेस्लिप')}
-                  </h2>
-                  <VFBadge variant={isDraftRun ? 'warning' : 'success'}>
-                    {isDraftRun ? t('Draft', 'ड्राफ्ट') : t('Finalized', 'अंतिम')}
-                  </VFBadge>
-                </div>
-                {activeRun.notes ? (
-                  <p className="text-xs text-muted-foreground mt-0.5">{activeRun.notes}</p>
-                ) : null}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <VFButton
-                  variant="outline"
-                  size="sm"
-                  onClick={handleExportCsv}
-                  disabled={!canExportCsv}
-                  title={
-                    isDraftRun
-                      ? t(
-                          'Finalize the payroll run to export CSV.',
-                          'CSV निर्यात करने के लिए वेतन रन को अंतिम रूप दें।',
-                        )
-                      : t(
-                          'Export finalized payroll run as UTF-8 CSV.',
-                          'अंतिम वेतन रन को UTF-8 CSV के रूप में निर्यात करें।',
-                        )
-                  }
-                  leftIcon={<Download className="h-3.5 w-3.5" />}
-                >
-                  {t('Export CSV', 'CSV निर्यात')}
-                </VFButton>
-                {isDraftRun && canApprove ? (
-                  <VFButton
-                    variant="success"
-                    size="sm"
-                    className="h-8"
-                    onClick={handleFinalize}
-                    isLoading={finalizeRunMutation.isPending}
-                    disabled={payslips.length === 0}
-                    leftIcon={<Lock className="h-3.5 w-3.5" />}
-                  >
-                    {t('Finalize Run', 'रन अंतिम करें')}
-                  </VFButton>
-                ) : !isDraftRun ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                    <Lock className="h-3.5 w-3.5" />
-                    {t('Locked Ledger', 'लॉक लेजर')}
-                  </span>
-                ) : null}
-              </div>
-            </div>
-
-            {/* Search & Add Missing Staff (Draft only) */}
-            <div className="flex flex-wrap items-center gap-2">
-              <VFSearchBar
-                value={staffSearch}
-                onSearch={setStaffSearch}
-                showShortcut={false}
-                aria-label={t('Filter staff', 'स्टाफ खोजें')}
-                placeholder={t('Filter staff by name, code, or dept...', 'नाम, कोड या विभाग से खोजें...')}
-                className="max-w-xs"
-              />
-
-              {isDraftRun && canCreate && unaddedStaff.length > 0 && (
-                <div className="flex items-center gap-2 ml-auto">
-                  <VFSelect
-                    size="sm"
-                    value={addStaffId}
-                    onChange={(e) => setAddStaffId(String(e.target.value))}
-                    className="w-52"
-                    placeholder={t('Add branch staff...', 'शाखा स्टाफ जोड़ें...')}
-                    options={[
-                      {
-                        value: '',
-                        label: t('Add branch staff...', 'शाखा स्टाफ जोड़ें...'),
-                      },
-                      ...unaddedStaff.map((s) => ({
-                        value: s.id,
-                        label: `${s.employee_code} · ${s.full_name}`,
-                      })),
-                    ]}
-                  />
                   <VFButton
                     variant="outline"
                     size="sm"
-                    disabled={!addStaffId}
-                    isLoading={addPayslipMutation.isPending}
-                    onClick={() => addStaffId && addPayslipMutation.mutate(addStaffId)}
-                    leftIcon={<UserPlus className="h-3.5 w-3.5" />}
+                    onClick={handleExportCsv}
+                    disabled={!canExportCsv}
+                    title={
+                      isDraftRun
+                        ? t('Finalize the payroll run to export CSV.', 'CSV निर्यात करने के लिए वेतन रन को अंतिम रूप दें।')
+                        : t('Export finalized payroll run as UTF-8 CSV.', 'अंतिम वेतन रन को UTF-8 CSV के रूप में निर्यात करें।')
+                    }
+                    leftIcon={<Download className="h-3.5 w-3.5" />}
                   >
-                    {t('Add', 'जोड़ें')}
+                    {t('Export CSV', 'CSV निर्यात')}
                   </VFButton>
-                </div>
-              )}
-            </div>
-
-            {filteredPayslips.length === 0 ? (
-              <VFEmptyState
-                title={t('No payslips in this run', 'इस रन में कोई पेस्लिप नहीं')}
-                description={t(
-                  'Ensure active staff exist in this branch or add an eligible staff member above.',
-                  'सुनिश्चित करें कि इस शाखा में सक्रिय स्टाफ मौजूद हैं या ऊपर से स्टाफ जोड़ें।',
-                )}
-              />
-            ) : (
-              <VFTable>
-                <VFTableHead>
-                  <VFTableRow>
-                    <VFTableHeaderCell>{t('Emp ID', 'कोड')}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{t('Staff Name', 'स्टाफ')}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{t('Designation', 'पद')}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{t('Base', 'मूल वेतन')}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{t('Earnings', 'आय')}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{t('Deductions', 'कटौती')}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{t('Net Pay', 'शुद्ध वेतन')}</VFTableHeaderCell>
-                  </VFTableRow>
-                </VFTableHead>
-                <VFTableBody>
-                  {filteredPayslips.map((slip) => {
-                    const active = slip.id === selectedPayslipId;
-                    return (
-                      <VFTableRow
-                        key={slip.id}
-                        onClick={() => setSelectedPayslipId(slip.id)}
-                        className={`cursor-pointer ${
-                          active ? 'bg-primary/10' : 'hover:bg-muted/40'
-                        }`}
-                      >
-                        <VFTableCell className="font-mono text-xs text-muted-foreground">{slip.employee_code}</VFTableCell>
-                        <VFTableCell className="font-semibold text-foreground">{slip.staff_name}</VFTableCell>
-                        <VFTableCell className="text-xs text-muted-foreground">{slip.designation_title || slip.department_name || '—'}</VFTableCell>
-                        <VFTableCell>{formatInr(slip.base_salary_inr)}</VFTableCell>
-                        <VFTableCell className="text-emerald-600 dark:text-emerald-400">
-                          {formatInr(slip.total_earnings_inr)}
-                        </VFTableCell>
-                        <VFTableCell className="text-amber-600 dark:text-amber-400">
-                          {formatInr(slip.total_deductions_inr)}
-                        </VFTableCell>
-                        <VFTableCell className="font-bold">
-                          {formatInr(slip.net_pay_inr)}
-                        </VFTableCell>
-                      </VFTableRow>
-                    );
-                  })}
-                </VFTableBody>
-              </VFTable>
-            )}
-          </VFCard>
-
-          {/* Right: Selected Payslip Breakdown & Manual Earnings/Deductions */}
-          <VFCard className="col-span-12 lg:col-span-5 p-4 space-y-4">
-            {!selectedPayslip ? (
-              <VFEmptyState
-                title={t('Select a payslip', 'एक पेस्लिप चुनें')}
-                description={t(
-                  'Click any staff row on the left to inspect breakdown or add manual earnings and deductions.',
-                  'विवरण देखने या मैनुअल आय/कटौती जोड़ने के लिए बाईं ओर किसी भी स्टाफ पंक्ति पर क्लिक करें।',
-                )}
-              />
-            ) : (
-              <>
-                {/* Payslip Header */}
-                <div className="flex items-start justify-between gap-2 border-b border-border pb-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-base font-bold text-foreground">
-                        {selectedPayslip.staff_name}
-                      </h3>
-                      <VFBadge
-                        variant={selectedPayslip.status === 'FINALIZED' ? 'success' : 'warning'}
-                      >
-                        {selectedPayslip.status === 'FINALIZED'
-                          ? t('Finalized', 'अंतिम')
-                          : t('Draft', 'ड्राफ्ट')}
-                      </VFBadge>
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {selectedPayslip.payslip_number} · {selectedPayslip.employee_code}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {selectedPayslip.designation_title}
-                      {selectedPayslip.department_name
-                        ? ` · ${selectedPayslip.department_name}`
-                        : ''}
-                      {selectedPayslip.bank_account_masked
-                        ? ` · ${t('A/C', 'खाता')}: ${selectedPayslip.bank_account_masked}`
-                        : ''}
-                    </p>
-                  </div>
-                  <VFButton
-                    variant="outline"
-                    size="sm"
-                    onClick={() => window.print()}
-                    leftIcon={<Printer className="h-3.5 w-3.5" />}
-                  >
-                    {t('Print', 'प्रिंट')}
-                  </VFButton>
-                </div>
-
-                {/* Summary Box */}
-                <div className="grid grid-cols-3 gap-2 rounded-[4px] border border-border bg-muted/20 p-3 text-center">
-                  <div>
-                    <div className="text-[11px] text-muted-foreground">
-                      {t('Total Earnings', 'कुल आय')}
-                    </div>
-                    <div className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                      {formatInr(selectedPayslip.total_earnings_inr)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-muted-foreground">
-                      {t('Deductions', 'कटौती')}
-                    </div>
-                    <div className="text-sm font-bold text-amber-600 dark:text-amber-400">
-                      {formatInr(selectedPayslip.total_deductions_inr)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-muted-foreground">
-                      {t('Net Pay', 'शुद्ध वेतन')}
-                    </div>
-                    <div className="text-sm font-bold text-foreground">
-                      {formatInr(selectedPayslip.net_pay_inr)}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Base Salary & Remarks Editor (Draft) or Read-Only Summary (Finalized) */}
-                {isDraftRun && canEdit ? (
-                  <form
-                    onSubmit={handleUpdatePayslip}
-                    className="space-y-2.5 rounded-[4px] border border-border p-3"
-                  >
-                    <div className="text-xs font-bold text-foreground">
-                      {t('Base Salary & Remarks', 'मूल वेतन एवं टिप्पणी')}
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <VFInput
-                        label={t('Base Salary (INR)', 'मूल वेतन (₹)')}
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={editBaseSalary}
-                        onChange={(e) => setEditBaseSalary(e.target.value)}
-                        required
-                      />
-                      <VFInput
-                        label={t('Remarks', 'टिप्पणी')}
-                        type="text"
-                        value={editRemarks}
-                        onChange={(e) => setEditRemarks(e.target.value)}
-                        placeholder={t('Optional ledger note', 'वैकल्पिक टिप्पणी')}
-                      />
-                    </div>
-                    <div className="flex justify-end">
-                      <VFButton
-                        type="submit"
-                        variant="outline"
-                        size="sm"
-                        isLoading={updatePayslipMutation.isPending}
-                      >
-                        {t('Save Payslip Base', 'मूल वेतन सहेजें')}
-                      </VFButton>
-                    </div>
-                  </form>
-                ) : (
-                  <div className="rounded-[4px] border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs space-y-1">
-                    <div className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                  {isDraftRun && canApprove ? (
+                    <VFButton
+                      variant="success"
+                      size="sm"
+                      className="h-8"
+                      onClick={() => setConfirmation({ type: 'finalize', run: activeRun })}
+                      isLoading={finalizeRunMutation.isPending}
+                      disabled={payslips.length === 0}
+                      leftIcon={<Lock className="h-3.5 w-3.5" />}
+                    >
+                      {t('Finalize Run', 'रन अंतिम करें')}
+                    </VFButton>
+                  ) : !isDraftRun ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                       <Lock className="h-3.5 w-3.5" />
-                      {t(
-                        'Finalized payslip — locked against edits.',
-                        'अंतिम पेस्लिप — बदलाव के लिए लॉक है।',
-                      )}
-                    </div>
-                    <div className="text-muted-foreground">
-                      {t('Base Salary', 'मूल वेतन')}: {formatInr(selectedPayslip.base_salary_inr)}
-                      {selectedPayslip.remarks ? ` · ${selectedPayslip.remarks}` : ''}
-                    </div>
-                  </div>
-                )}
-
-                {/* Manual Earnings & Deductions List */}
-                <div className="space-y-2">
-                  <div className="text-xs font-bold text-foreground">
-                    {t('Manual Earnings & Deductions', 'मैनुअल आय एवं कटौती')}
-                  </div>
-
-                  {selectedPayslip.line_items.length === 0 ? (
-                    <p className="text-xs text-muted-foreground rounded-[4px] border border-dashed border-border p-3">
-                      {t(
-                        'No manual earnings or deductions recorded on this payslip.',
-                        'इस पेस्लिप पर कोई मैनुअल आय या कटौती दर्ज नहीं है।',
-                      )}
-                    </p>
-                  ) : (
-                    <div className="divide-y divide-border rounded-[4px] border border-border">
-                      {selectedPayslip.line_items.map((item) => (
-                        <div
-                          key={item.id}
-                          className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <VFBadge
-                                variant={item.item_type === 'EARNING' ? 'success' : 'warning'}
-                              >
-                                {item.item_type === 'EARNING'
-                                  ? t('Earning', 'आय')
-                                  : t('Deduction', 'कटौती')}
-                              </VFBadge>
-                              <span className="font-semibold text-foreground truncate">
-                                {item.label}
-                              </span>
-                            </div>
-                            {item.notes ? (
-                              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
-                                {item.notes}
-                              </p>
-                            ) : null}
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span
-                              className={`font-bold ${
-                                item.item_type === 'EARNING'
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-amber-600 dark:text-amber-400'
-                              }`}
-                            >
-                              {item.item_type === 'EARNING' ? '+' : '-'}
-                              {formatInr(item.amount_inr)}
-                            </span>
-                            {isDraftRun && canDelete && (
-                              <VFButton
-                                variant="ghost"
-                                size="icon"
-                                aria-label={t('Remove item', 'आइटम हटाएं')}
-                                disabled={deleteLineItemMutation.isPending}
-                                onClick={() =>
-                                  setConfirmation({ type: 'remove', payslipId: selectedPayslip.id, item })
-                                }
-                              >
-                                <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                              </VFButton>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                      {t('Locked Ledger', 'लॉक लेजर')}
+                    </span>
+                  ) : null}
                 </div>
+              </div>
 
-                {/* Add Manual Earning / Deduction Form (Draft Only) */}
-                {isDraftRun && canCreate && (
-                  <form
-                    onSubmit={handleAddLineItem}
-                    className="space-y-2.5 rounded-[4px] border border-border p-3 bg-muted/10"
-                  >
-                    <div className="text-xs font-bold text-foreground">
-                      {t('Add Manual Adjustment', 'मैनुअल समायोजन जोड़ें')}
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <VFSelect
-                        label={t('Type', 'प्रकार')}
-                        value={itemType}
-                        onChange={(e) =>
-                          setItemType(String(e.target.value) as 'EARNING' | 'DEDUCTION')
-                        }
-                        options={[
-                          { value: 'EARNING', label: t('Earning (+)', 'आय (+)') },
-                          { value: 'DEDUCTION', label: t('Deduction (-)', 'कटौती (-)') },
-                        ]}
-                      />
-                      <VFInput
-                        label={t('Amount (INR)', 'राशि (₹)')}
-                        type="number"
-                        step="0.01"
-                        min="0.01"
-                        value={itemAmount}
-                        onChange={(e) => setItemAmount(e.target.value)}
-                        placeholder="0.00"
-                        required
-                      />
-                    </div>
-                    <VFInput
-                      label={t('Label', 'विवरण')}
-                      type="text"
-                      value={itemLabel}
-                      onChange={(e) => setItemLabel(e.target.value)}
-                      placeholder={t(
-                        'e.g. HRA Allowance, PF, Leave Deduction',
-                        'उदा. आवास भत्ता, पीएफ, अवकाश कटौती',
-                      )}
-                      required
-                    />
-                    <VFInput
-                      label={t('Notes (Optional)', 'टिप्पणी (वैकल्पिक)')}
-                      type="text"
-                      value={itemNotes}
-                      onChange={(e) => setItemNotes(e.target.value)}
-                      placeholder={t('Reference or reason', 'संदर्भ या कारण')}
+              <div className="flex flex-wrap items-center gap-2">
+                <VFSearchBar
+                  value={staffSearch}
+                  onSearch={setStaffSearch}
+                  showShortcut={false}
+                  aria-label={t('Filter staff', 'स्टाफ खोजें')}
+                  placeholder={t('Filter staff by name, code, or dept...', 'नाम, कोड या विभाग से खोजें...')}
+                  className="max-w-xs"
+                />
+
+                {isDraftRun && canCreate && unaddedStaff.length > 0 && (
+                  <div className="flex items-center gap-2 ml-auto">
+                    <VFSelect
+                      size="sm"
+                      value={addStaffId}
+                      onChange={(e) => setAddStaffId(String(e.target.value))}
+                      className="w-52"
+                      placeholder={t('Add branch staff...', 'शाखा स्टाफ जोड़ें...')}
+                      options={[
+                        { value: '', label: t('Add branch staff...', 'शाखा स्टाफ जोड़ें...') },
+                        ...unaddedStaff.map((s) => ({
+                          value: s.id,
+                          label: `${s.employee_code} · ${s.full_name}`,
+                        })),
+                      ]}
                     />
                     <VFButton
-                      type="submit"
-                      variant="primary"
+                      variant="outline"
                       size="sm"
-                      isLoading={addLineItemMutation.isPending}
-                      leftIcon={<Plus className="h-3.5 w-3.5" />}
-                      className="w-full"
+                      disabled={!addStaffId}
+                      isLoading={addPayslipMutation.isPending}
+                      onClick={() => addStaffId && addPayslipMutation.mutate(addStaffId)}
+                      leftIcon={<UserPlus className="h-3.5 w-3.5" />}
                     >
-                      {t('Add to Payslip', 'पेस्लिप में जोड़ें')}
+                      {t('Add', 'जोड़ें')}
                     </VFButton>
-                  </form>
+                  </div>
                 )}
-              </>
-            )}
-          </VFCard>
-        </div>
-      )}
+              </div>
+
+              {filteredPayslips.length === 0 ? (
+                <VFEmptyState
+                  title={t('No payslips in this run', 'इस रन में कोई पेस्लिप नहीं')}
+                  description={t(
+                    'Ensure active staff exist in this branch or add an eligible staff member above.',
+                    'सुनिश्चित करें कि इस शाखा में सक्रिय स्टाफ मौजूद हैं या ऊपर से स्टाफ जोड़ें।',
+                  )}
+                />
+              ) : (
+                <VFTable>
+                  <VFTableHead>
+                    <VFTableRow>
+                      <VFTableHeaderCell>{t('Emp ID', 'कोड')}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{t('Staff Name', 'स्टाफ')}</VFTableHeaderCell>
+                      <VFTableHeaderCell>{t('Designation', 'पद')}</VFTableHeaderCell>
+                      <VFTableHeaderCell align="right">{t('Base', 'मूल वेतन')}</VFTableHeaderCell>
+                      <VFTableHeaderCell align="right">{t('Earnings', 'आय')}</VFTableHeaderCell>
+                      <VFTableHeaderCell align="right">{t('Deductions', 'कटौती')}</VFTableHeaderCell>
+                      <VFTableHeaderCell align="right">{t('Net Pay', 'शुद्ध वेतन')}</VFTableHeaderCell>
+                    </VFTableRow>
+                  </VFTableHead>
+                  <VFTableBody>
+                    {filteredPayslips.map((slip) => {
+                      const active = slip.id === selectedPayslipId;
+                      return (
+                        <VFTableRow
+                          key={slip.id}
+                          onClick={() => setSelectedPayslipId(slip.id)}
+                          className={`cursor-pointer ${
+                            active ? 'bg-primary/10' : 'hover:bg-muted/40'
+                          }`}
+                        >
+                          <VFTableCell className="font-mono text-xs text-muted-foreground">{slip.employee_code}</VFTableCell>
+                          <VFTableCell className="font-semibold text-foreground">{slip.staff_name}</VFTableCell>
+                          <VFTableCell className="text-xs text-muted-foreground">{slip.designation_title || slip.department_name || '—'}</VFTableCell>
+                          <VFTableCell align="right" className="font-mono text-xs">{formatInr(slip.base_salary_inr)}</VFTableCell>
+                          <VFTableCell align="right" className="font-mono text-xs text-emerald-600 dark:text-emerald-400">
+                            {formatInr(slip.total_earnings_inr)}
+                          </VFTableCell>
+                          <VFTableCell align="right" className="font-mono text-xs text-amber-600 dark:text-amber-400">
+                            {formatInr(slip.total_deductions_inr)}
+                          </VFTableCell>
+                          <VFTableCell align="right" className="font-mono font-bold">
+                            {formatInr(slip.net_pay_inr)}
+                          </VFTableCell>
+                        </VFTableRow>
+                      );
+                    })}
+                  </VFTableBody>
+                </VFTable>
+              )}
+            </VFCard>
+
+            <VFCard className="col-span-12 lg:col-span-5 p-4 space-y-4">
+              {!selectedPayslip ? (
+                <VFEmptyState
+                  title={t('Select a payslip', 'एक पेस्लिप चुनें')}
+                  description={t(
+                    'Click any staff row on the left to inspect breakdown or add manual earnings and deductions.',
+                    'विवरण देखने या मैनुअल आय/कटौती जोड़ने के लिए बाईं ओर किसी भी स्टाफ पंक्ति पर क्लिक करें।',
+                  )}
+                />
+              ) : (
+                <>
+                  <div className="flex items-start justify-between gap-2 border-b border-border pb-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-base font-bold text-foreground">
+                          {selectedPayslip.staff_name}
+                        </h3>
+                        <VFBadge
+                          variant={selectedPayslip.status === 'FINALIZED' ? 'success' : 'warning'}
+                        >
+                          {selectedPayslip.status === 'FINALIZED'
+                            ? t('Finalized', 'अंतिम')
+                            : t('Draft', 'ड्राफ्ट')}
+                        </VFBadge>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {selectedPayslip.payslip_number} · {selectedPayslip.employee_code}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {selectedPayslip.designation_title}
+                        {selectedPayslip.department_name
+                          ? ` · ${selectedPayslip.department_name}`
+                          : ''}
+                        {selectedPayslip.bank_account_masked
+                          ? ` · ${t('A/C', 'खाता')}: ${selectedPayslip.bank_account_masked}`
+                          : ''}
+                      </p>
+                    </div>
+                    <VFButton
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        printHtmlViaIframe(
+                          buildPrintablePayslipHtml(selectedPayslip),
+                          `Payslip ${selectedPayslip.payslip_number}`,
+                        )
+                      }
+                      leftIcon={<Printer className="h-3.5 w-3.5" />}
+                    >
+                      {t('Print', 'प्रिंट')}
+                    </VFButton>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 rounded-[4px] border border-border bg-muted/20 p-3 text-center">
+                    <div>
+                      <div className="text-[11px] text-muted-foreground">{t('Total Earnings', 'कुल आय')}</div>
+                      <div className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                        {formatInr(selectedPayslip.total_earnings_inr)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-muted-foreground">{t('Deductions', 'कटौती')}</div>
+                      <div className="text-sm font-bold text-amber-600 dark:text-amber-400">
+                        {formatInr(selectedPayslip.total_deductions_inr)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-muted-foreground">{t('Net Pay', 'शुद्ध वेतन')}</div>
+                      <div className="text-sm font-bold text-foreground">
+                        {formatInr(selectedPayslip.net_pay_inr)}
+                      </div>
+                    </div>
+                  </div>
+
+                  {isDraftRun && canEdit ? (
+                    <form
+                      onSubmit={handleUpdatePayslip}
+                      className="space-y-2.5 rounded-[4px] border border-border p-3"
+                    >
+                      <div className="text-xs font-bold text-foreground">
+                        {t('Base Salary & Remarks', 'मूल वेतन एवं टिप्पणी')}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <VFInput
+                          label={t('Base Salary (₹)', 'मूल वेतन (₹)')}
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={editBaseSalary}
+                          onChange={(e) => setEditBaseSalary(e.target.value)}
+                          required
+                        />
+                        <VFInput
+                          label={t('Remarks', 'टिप्पणी')}
+                          type="text"
+                          value={editRemarks}
+                          onChange={(e) => setEditRemarks(e.target.value)}
+                          placeholder={t('Optional ledger note', 'वैकल्पिक टिप्पणी')}
+                        />
+                      </div>
+                      <div className="flex justify-end">
+                        <VFButton
+                          type="submit"
+                          variant="outline"
+                          size="sm"
+                          isLoading={updatePayslipMutation.isPending}
+                        >
+                          {t('Save Payslip Base', 'मूल वेतन सहेजें')}
+                        </VFButton>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="rounded-[4px] border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs space-y-1">
+                      <div className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                        <Lock className="h-3.5 w-3.5" />
+                        {t('Finalized payslip — locked against edits.', 'अंतिम पेस्लिप — बदलाव के लिए लॉक है।')}
+                      </div>
+                      <div className="text-muted-foreground">
+                        {t('Base Salary', 'मूल वेतन')}: {formatInr(selectedPayslip.base_salary_inr)}
+                        {selectedPayslip.remarks ? ` · ${selectedPayslip.remarks}` : ''}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <div className="text-xs font-bold text-foreground">
+                      {t('Manual Earnings & Deductions', 'मैनुअल आय एवं कटौती')}
+                    </div>
+
+                    {selectedPayslip.line_items.length === 0 ? (
+                      <p className="text-xs text-muted-foreground rounded-[4px] border border-dashed border-border p-3">
+                        {t(
+                          'No manual earnings or deductions recorded on this payslip.',
+                          'इस पेस्लिप पर कोई मैनुअल आय या कटौती दर्ज नहीं है।',
+                        )}
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-border rounded-[4px] border border-border">
+                        {selectedPayslip.line_items.map((item) => (
+                          <div
+                            key={item.id}
+                            className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <VFBadge variant={item.item_type === 'EARNING' ? 'success' : 'warning'}>
+                                  {item.item_type === 'EARNING' ? t('Earning', 'आय') : t('Deduction', 'कटौती')}
+                                </VFBadge>
+                                <span className="font-semibold text-foreground truncate">
+                                  {item.label}
+                                </span>
+                              </div>
+                              {item.notes ? (
+                                <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                                  {item.notes}
+                                </p>
+                              ) : null}
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span
+                                className={`font-bold ${
+                                  item.item_type === 'EARNING'
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : 'text-amber-600 dark:text-amber-400'
+                                }`}
+                              >
+                                {item.item_type === 'EARNING' ? '+' : '-'}
+                                {formatInr(item.amount_inr)}
+                              </span>
+                              {isDraftRun && canDelete && (
+                                <VFButton
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={t('Remove item', 'आइटम हटाएं')}
+                                  disabled={deleteLineItemMutation.isPending}
+                                  onClick={() =>
+                                    setConfirmation({ type: 'remove', payslipId: selectedPayslip.id, item })
+                                  }
+                                >
+                                  <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                                </VFButton>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {isDraftRun && canCreate && (
+                    <form
+                      onSubmit={handleAddLineItem}
+                      className="space-y-2.5 rounded-[4px] border border-border p-3 bg-muted/10"
+                    >
+                      <div className="text-xs font-bold text-foreground">
+                        {t('Add Manual Adjustment', 'मैनुअल समायोजन जोड़ें')}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <VFSelect
+                          label={t('Type', 'प्रकार')}
+                          value={itemType}
+                          onChange={(e) =>
+                            setItemType(String(e.target.value) as 'EARNING' | 'DEDUCTION')
+                          }
+                          options={[
+                            { value: 'EARNING', label: t('Earning (+)', 'आय (+)') },
+                            { value: 'DEDUCTION', label: t('Deduction (-)', 'कटौती (-)') },
+                          ]}
+                        />
+                        <VFInput
+                          label={t('Amount (₹)', 'राशि (₹)')}
+                          type="number"
+                          step="0.01"
+                          min="0.01"
+                          value={itemAmount}
+                          onChange={(e) => setItemAmount(e.target.value)}
+                          placeholder="0.00"
+                          required
+                        />
+                      </div>
+                      <VFInput
+                        label={t('Label', 'विवरण')}
+                        type="text"
+                        value={itemLabel}
+                        onChange={(e) => setItemLabel(e.target.value)}
+                        placeholder={t('e.g. HRA Allowance, PF, Leave Deduction', 'उदा. आवास भत्ता, पीएफ, अवकाश कटौती')}
+                        required
+                      />
+                      <VFInput
+                        label={t('Notes (Optional)', 'टिप्पणी (वैकल्पिक)')}
+                        type="text"
+                        value={itemNotes}
+                        onChange={(e) => setItemNotes(e.target.value)}
+                        placeholder={t('Reference or reason', 'संदर्भ या कारण')}
+                      />
+                      <VFButton
+                        type="submit"
+                        variant="primary"
+                        size="sm"
+                        isLoading={addLineItemMutation.isPending}
+                        leftIcon={<Plus className="h-3.5 w-3.5" />}
+                        className="w-full"
+                      >
+                        {t('Add to Payslip', 'पेस्लिप में जोड़ें')}
+                      </VFButton>
+                    </form>
+                  )}
+                </>
+              )}
+            </VFCard>
+          </div>
+        )}
       </div>
 
       <VFDrawer
         isOpen={createOpen}
-        onClose={closeCreateDrawer}
+        onClose={() => !createRunMutation.isPending && setCreateOpen(false)}
         title={t('Create Draft Run', 'ड्राफ्ट रन बनाएं')}
         footerActions={
           <>
@@ -1307,7 +1372,7 @@ function PayrollLedger() {
               size="sm"
               variant="outline"
               disabled={createRunMutation.isPending}
-              onClick={closeCreateDrawer}
+              onClick={() => setCreateOpen(false)}
             >
               {t('Cancel', 'रद्द करें')}
             </VFButton>
@@ -1317,12 +1382,12 @@ function PayrollLedger() {
           </>
         }
       >
-        <form id="payroll-run-form" onSubmit={handleCreateRun} className="space-y-2">
+        <form id="payroll-run-form" onSubmit={handleCreateRun} className="space-y-3">
           <VFSelect
             label={t('Payroll month', 'वेतन माह')}
             value={String(periodMonth)}
             onChange={(e) => setPeriodMonth(Number(e.target.value))}
-            options={MONTHS.map((month) => ({ value: String(month.value), label: lang === 'hi' ? month.hi : month.en }))}
+            options={PAYROLL_MONTHS.map((m) => ({ value: String(m.value), label: lang === 'hi' ? m.hi : m.en }))}
           />
           <VFInput
             label={t('Year', 'वर्ष')}
@@ -1337,23 +1402,25 @@ function PayrollLedger() {
             value={runNotes}
             onChange={(e) => setRunNotes(e.target.value)}
           />
-          {feedback?.type === 'error' && <p role="alert" className="text-sm text-destructive">{feedback.message}</p>}
         </form>
       </VFDrawer>
+
       <VFConfirmDialog
         isOpen={Boolean(confirmation)}
-        title={confirmation?.type === 'finalize'
-          ? t('Finalize payroll run', 'वेतन रन अंतिम करें')
-          : t('Remove adjustment', 'समायोजन हटाएं')}
+        title={confirmationTitle}
         description={confirmationDescription}
-        confirmLabel={confirmation?.type === 'finalize' ? t('Finalize', 'अंतिम करें') : t('Remove', 'हटाएं')}
+        confirmLabel={
+          confirmation?.type === 'finalize'
+            ? t('Finalize', 'अंतिम करें')
+            : confirmation?.type === 'delete-run'
+              ? t('Delete Run', 'रन हटाएं')
+              : t('Remove', 'हटाएं')
+        }
         cancelLabel={t('Cancel', 'रद्द करें')}
         variant={confirmation?.type === 'finalize' ? 'warning' : 'danger'}
         onClose={() => setConfirmation(null)}
         onConfirm={confirmAction}
       />
-        </>
-      )}
     </VFPageContainer>
   );
 }
