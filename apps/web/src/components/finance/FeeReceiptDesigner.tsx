@@ -13,7 +13,14 @@ import { printHtmlViaIframe } from '../profile/types';
 import { useTranslation } from '../../hooks/useTranslation';
 import { showToast } from '../../layouts/ToastContainer';
 
-export type ReceiptLayoutStyle = 'classic' | 'compact' | 'modern';
+export type ReceiptLayoutStyle =
+  | 'royal-blue'
+  | 'amber-wave'
+  | 'vertical-violet'
+  | 'minimal-academy'
+  | 'classic'
+  | 'compact'
+  | 'modern';
 export type ReceiptCopyMode = 'student' | 'office' | 'dual';
 export type ReceiptDesignMode = 'builtin' | 'template';
 
@@ -21,7 +28,6 @@ export interface ReceiptTemplateField {
   id: string;
   key: string;
   label: string;
-  /** Optional static value for custom keys (used when key is not one of the dynamic receipt tokens) */
   customValue?: string;
   xPct: number;
   yPct: number;
@@ -36,6 +42,10 @@ export interface FeeReceiptDesignConfig {
   customTemplateImage: string;
   customTemplateName: string;
   templateFields: ReceiptTemplateField[];
+  logoImage: string;
+  bannerPhotoImage: string;
+  primaryColor: string;
+  accentColor: string;
   schoolTitle: string;
   subtitle: string;
   address: string;
@@ -43,9 +53,12 @@ export interface FeeReceiptDesignConfig {
   affiliationNo: string;
   receiptTitle: string;
   receiptPrefix: string;
+  thankYouText: string;
+  taxRatePct: string;
   layoutStyle: ReceiptLayoutStyle;
   copyMode: ReceiptCopyMode;
   showEmblem: boolean;
+  showBannerPhoto: boolean;
   showAdmissionNo: boolean;
   showRollNo: boolean;
   showClassSection: boolean;
@@ -76,6 +89,53 @@ export interface PrintableReceiptItem {
   cashier_name?: string;
   period_label?: string;
 }
+
+export const TEMPLATE_PRESETS: Array<{
+  id: ReceiptLayoutStyle;
+  name: string;
+  nameHi: string;
+  primaryColor: string;
+  accentColor: string;
+  receiptTitle: string;
+  description: string;
+}> = [
+  {
+    id: 'royal-blue',
+    name: 'Royal Blue',
+    nameHi: 'रॉयल ब्लू',
+    primaryColor: '#0072CE',
+    accentColor: '#FFE600',
+    receiptTitle: 'INVOICE',
+    description: 'Bold blue canvas, yellow table bar & arch footer',
+  },
+  {
+    id: 'amber-wave',
+    name: 'Amber Wave',
+    nameHi: 'एम्बर वेव',
+    primaryColor: '#6D28D9',
+    accentColor: '#FFC72C',
+    receiptTitle: 'INVOICE',
+    description: 'Top curved banner, golden table card & Thank You',
+  },
+  {
+    id: 'vertical-violet',
+    name: 'Vertical Violet',
+    nameHi: 'वर्टिकल वायलेट',
+    primaryColor: '#6D28D9',
+    accentColor: '#0EA5E9',
+    receiptTitle: 'INVOICE',
+    description: 'Vertical side title, outlined card & arch bottom',
+  },
+  {
+    id: 'minimal-academy',
+    name: 'Minimal Academy',
+    nameHi: 'मिनिमल एकेडमी',
+    primaryColor: '#0F172A',
+    accentColor: '#64748B',
+    receiptTitle: 'SCHOOL FEE RECEIPT',
+    description: 'Ultra-clean black & white receipt with payment info',
+  },
+];
 
 export const RECEIPT_TEMPLATE_TOKENS: Array<{
   key: string;
@@ -136,16 +196,23 @@ export const DEFAULT_RECEIPT_DESIGN: FeeReceiptDesignConfig = {
   customTemplateImage: '',
   customTemplateName: '',
   templateFields: DEFAULT_TEMPLATE_FIELDS,
+  logoImage: '',
+  bannerPhotoImage: '',
+  primaryColor: '#0072CE',
+  accentColor: '#FFE600',
   schoolTitle: 'Trinity Convent Senior Secondary School',
   subtitle: 'CBSE Affiliated Co-Educational Institution',
   address: 'Vidisha, Madhya Pradesh',
-  contact: 'Accounts Office',
+  contact: 'accounts@school.edu.in',
   affiliationNo: '',
-  receiptTitle: 'FEE PAYMENT RECEIPT',
+  receiptTitle: 'INVOICE',
   receiptPrefix: 'RCP',
-  layoutStyle: 'classic',
-  copyMode: 'dual',
+  thankYouText: 'THANK YOU',
+  taxRatePct: '0',
+  layoutStyle: 'royal-blue',
+  copyMode: 'student',
   showEmblem: true,
+  showBannerPhoto: true,
   showAdmissionNo: true,
   showRollNo: true,
   showClassSection: true,
@@ -158,7 +225,7 @@ export const DEFAULT_RECEIPT_DESIGN: FeeReceiptDesignConfig = {
   showAuthorizedSign: true,
   signatureLabel: 'Authorized Signatory',
   showFooterNote: true,
-  footerNote: 'This is a computer-generated fee receipt. Fees once paid are subject to school refund rules.',
+  footerNote: 'This receipt confirms fee payment received. Fees once paid are subject to school refund rules.',
 };
 
 function storageKey(schoolId?: string | null) {
@@ -169,6 +236,10 @@ export function extractDepositAccount(periodLabel?: string | null): string {
   if (!periodLabel) return '';
   const match = periodLabel.match(/Account:\s*([^·|]+)/i);
   return match ? match[1].trim() : '';
+}
+
+function cleanParticulars(periodLabel?: string | null): string {
+  return (periodLabel || 'Tuition Fee').replace(/\s*·\s*Account:[^·|]+/i, '').trim() || 'Tuition Fee';
 }
 
 export function loadFeeReceiptDesign(
@@ -246,13 +317,18 @@ export function amountToWordsInr(amount: number): string {
   return `${parts.join(' ')} Rupees Only`;
 }
 
+function fmtInr(val: number): string {
+  return `₹${Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 function schoolInitials(name: string): string {
-  const words = (name || 'AF')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
+  const words = (name || 'AF').trim().split(/\s+/).filter(Boolean);
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
   return `${words[0][0] || ''}${words[1][0] || ''}`.toUpperCase();
+}
+
+function safeHex(val: string | undefined, fallback: string): string {
+  return val && /^#[0-9a-fA-F]{3,8}$/.test(val.trim()) ? val.trim() : fallback;
 }
 
 export function resolveReceiptTokenMap(
@@ -263,9 +339,6 @@ export function resolveReceiptTokenMap(
   const totalPaid = items.reduce((s, i) => s + Number(i.amount_inr || 0), 0);
   const totalRem = items.reduce((s, i) => s + Number(i.remaining_due_inr || 0), 0);
   const depositAccount = first.deposit_account || extractDepositAccount(first.period_label);
-  const cleanParticulars = items
-    .map((i) => (i.period_label || 'Tuition Fee').replace(/\s*·\s*Account:[^·|]+/i, '').trim() || 'Tuition Fee')
-    .join(', ');
 
   return {
     receipt_number: items.map((i) => i.receipt_number).join(', '),
@@ -275,12 +348,12 @@ export function resolveReceiptTokenMap(
     admission_number: first.admission_number || '',
     roll_number: first.roll_number || '',
     class_section: first.class_section_label || '',
-    period_label: cleanParticulars,
+    period_label: items.map((i) => cleanParticulars(i.period_label)).join(', '),
     payment_mode: first.payment_mode || '',
     deposit_account: depositAccount || '',
-    amount_inr: `₹${totalPaid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+    amount_inr: fmtInr(totalPaid),
     amount_words: amountToWordsInr(totalPaid),
-    remaining_due: `₹${totalRem.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+    remaining_due: fmtInr(totalRem),
     cashier_name: first.cashier_name || 'Accounts Desk',
     school_name: design.schoolTitle || '',
     receiver_signature: design.receiverSignatureLabel || 'Receiver / Parent Signature',
@@ -288,11 +361,409 @@ export function resolveReceiptTokenMap(
   };
 }
 
-function buildCustomTemplateCopyHtml(
-  items: PrintableReceiptItem[],
-  design: FeeReceiptDesignConfig,
-  copyLabel: string,
-): string {
+function renderLogoHtml(design: FeeReceiptDesignConfig, bg: string, fg: string, size = 40, outlined = false): string {
+  if (!design.showEmblem) return '';
+  if (design.logoImage) {
+    return `<img src="${escapeHtml(design.logoImage)}" alt="Logo" style="width:${size}px;height:${size}px;object-fit:contain;border-radius:4px;background:#ffffff;padding:2px;flex-shrink:0" />`;
+  }
+  const init = escapeHtml(schoolInitials(design.schoolTitle));
+  if (outlined) {
+    return `<div style="width:${size}px;height:${size}px;border:2.5px solid ${fg};border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:${Math.round(size * 0.34)}px;line-height:0.95;letter-spacing:0.5px;color:${fg};text-align:center;flex-shrink:0">${init}</div>`;
+  }
+  return `<div style="width:${size}px;height:${size}px;border-radius:6px;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:${Math.round(size * 0.36)}px;letter-spacing:0.5px;flex-shrink:0">${init}</div>`;
+}
+
+function renderSignaturesHtml(design: FeeReceiptDesignConfig, color = '#334155', lineColor = '#334155', marginTop = 26): string {
+  if (!design.showReceiverSign && !design.showAuthorizedSign) return '';
+  return `
+    <div style="margin-top:${marginTop}px;display:flex;justify-content:space-between;align-items:flex-end;gap:24px;position:relative;z-index:2">
+      ${design.showReceiverSign ? `<div style="text-align:center;min-width:155px;border-top:1px solid ${lineColor};padding-top:4px;font-size:10.5px;font-weight:700;color:${color}">${escapeHtml(design.receiverSignatureLabel || 'Receiver / Parent Signature')}</div>` : '<div></div>'}
+      ${design.showAuthorizedSign ? `<div style="text-align:center;min-width:155px;border-top:1px solid ${lineColor};padding-top:4px;font-size:10.5px;font-weight:700;color:${color}">${escapeHtml(design.signatureLabel || 'Authorized Signatory')}</div>` : '<div></div>'}
+    </div>`;
+}
+
+// ─── TEMPLATE 1: ROYAL BLUE (Bold Blue + Yellow Table Bar + Curved Bottom Arch) ───
+function buildRoyalBlueHtml(items: PrintableReceiptItem[], design: FeeReceiptDesignConfig, copyLabel: string): string {
+  const first = items[0];
+  const primary = safeHex(design.primaryColor, '#0072CE');
+  const accent = safeHex(design.accentColor, '#FFE600');
+  const totalPaid = items.reduce((s, i) => s + Number(i.amount_inr || 0), 0);
+  const totalRem = items.reduce((s, i) => s + Number(i.remaining_due_inr || 0), 0);
+  const depositAccount = first.deposit_account || extractDepositAccount(first.period_label);
+  const dateStr = (first.paid_at || new Date().toISOString()).slice(0, 10);
+
+  const rowsHtml = items
+    .map(
+      (item) => `
+        <tr>
+          <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.22);font-size:12px;color:#ffffff">${escapeHtml(cleanParticulars(item.period_label))} <span style="opacity:0.78;font-family:monospace;font-size:10px">(${escapeHtml(item.invoice_number)})</span></td>
+          <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.22);text-align:right;font-family:monospace;font-size:12px;color:#ffffff">${escapeHtml(fmtInr(Number(item.amount_inr || 0)))}</td>
+          <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.22);text-align:center;font-family:monospace;font-size:12px;color:#ffffff">1</td>
+          <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.22);text-align:right;font-family:monospace;font-size:12px;font-weight:700;color:#ffffff">${escapeHtml(fmtInr(Number(item.amount_inr || 0)))}</td>
+        </tr>`,
+    )
+    .join('');
+
+  const studentMeta = [
+    design.showAdmissionNo && first.admission_number ? `Adm: ${escapeHtml(first.admission_number)}` : '',
+    design.showRollNo && first.roll_number ? `Roll: ${escapeHtml(first.roll_number)}` : '',
+    design.showClassSection && first.class_section_label ? escapeHtml(first.class_section_label) : '',
+  ].filter(Boolean).join(' · ');
+
+  return `
+    <div style="font-family:ui-sans-serif,system-ui,sans-serif;background:${primary};color:#ffffff;position:relative;overflow:hidden;border:1px solid #cbd5e1">
+      <div style="padding:28px 30px 18px 30px;position:relative;z-index:2">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0">
+            ${renderLogoHtml(design, '#ffffff', primary, 40)}
+            <div style="min-width:0">
+              <div style="font-size:14px;font-weight:900;letter-spacing:0.3px;line-height:1.15;color:#ffffff">${escapeHtml(design.schoolTitle)}</div>
+              ${design.subtitle ? `<div style="font-size:10px;opacity:0.86;margin-top:2px">${escapeHtml(design.subtitle)}</div>` : ''}
+            </div>
+          </div>
+          <div style="text-align:right;flex-shrink:0">
+            <div style="font-size:32px;font-weight:900;letter-spacing:1.2px;color:${accent};line-height:0.95">${escapeHtml(design.receiptTitle || 'INVOICE')}</div>
+            <div style="font-size:9px;font-weight:800;letter-spacing:0.8px;opacity:0.9;margin-top:4px">${escapeHtml(copyLabel)}</div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;gap:16px;margin-top:22px;font-size:11.5px;line-height:1.5">
+          <div>
+            <div style="font-weight:700;opacity:0.9">Receipt To:</div>
+            <div style="font-size:13.5px;font-weight:900">${escapeHtml(first.student_name)}</div>
+            ${studentMeta ? `<div style="font-size:10.5px;opacity:0.88;font-family:monospace">${studentMeta}</div>` : ''}
+          </div>
+          <div style="text-align:right;font-family:monospace;font-size:11px">
+            <div><span style="opacity:0.8">Date:</span> <strong>${escapeHtml(dateStr)}</strong></div>
+            <div><span style="opacity:0.8">Receipt No:</span> <strong>${escapeHtml(first.receipt_number)}</strong></div>
+            ${design.showPaymentMode ? `<div><span style="opacity:0.8">Mode:</span> <strong>${escapeHtml(first.payment_mode)}</strong></div>` : ''}
+            ${design.showDepositAccount && depositAccount ? `<div><span style="opacity:0.8">Account:</span> <strong>${escapeHtml(depositAccount)}</strong></div>` : ''}
+          </div>
+        </div>
+
+        <table style="width:100%;border-collapse:collapse;margin-top:20px">
+          <thead>
+            <tr style="background:${accent};color:#0f172a">
+              <th style="padding:8px 10px;text-align:left;font-size:11px;font-weight:900;letter-spacing:0.6px">PARTICULARS</th>
+              <th style="padding:8px 10px;text-align:right;font-size:11px;font-weight:900;letter-spacing:0.6px">AMOUNT</th>
+              <th style="padding:8px 10px;text-align:center;font-size:11px;font-weight:900;letter-spacing:0.6px">QTY</th>
+              <th style="padding:8px 10px;text-align:right;font-size:11px;font-weight:900;letter-spacing:0.6px">TOTAL</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-top:18px">
+          <div style="max-width:52%;font-size:10px;line-height:1.45">
+            ${design.showFooterNote ? `<div style="font-size:11.5px;font-weight:800;color:${accent};margin-bottom:3px">Term &amp; Condition</div><div style="opacity:0.9">${escapeHtml(design.footerNote)}</div>` : ''}
+            ${design.showAmountInWords ? `<div style="margin-top:6px;opacity:0.95"><strong>In Words:</strong> ${escapeHtml(amountToWordsInr(totalPaid))}</div>` : ''}
+            ${design.contact || design.address ? `<div style="margin-top:8px;opacity:0.88">${escapeHtml(design.contact || '')}${design.contact && design.address ? ' · ' : ''}${escapeHtml(design.address || '')}</div>` : ''}
+          </div>
+          <div style="min-width:210px">
+            <div style="background:${accent};color:#0f172a;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:12.5px">
+              <span>TOTAL</span>
+              <span style="font-family:monospace">${items.length}</span>
+              <span style="font-family:monospace">${escapeHtml(fmtInr(totalPaid))}</span>
+            </div>
+            ${totalRem > 0 ? `<div style="margin-top:6px;text-align:right;font-size:10.5px;font-family:monospace;color:${accent};font-weight:700">Balance Due: ${escapeHtml(fmtInr(totalRem))}</div>` : ''}
+          </div>
+        </div>
+
+        ${renderSignaturesHtml(design, '#ffffff', 'rgba(255,255,255,0.65)', 24)}
+      </div>
+
+      <div style="position:relative;height:${design.showBannerPhoto && design.bannerPhotoImage ? '125px' : '54px'};margin-top:8px;overflow:hidden">
+        <div style="position:absolute;left:-10%;right:-10%;bottom:-12px;height:140px;background:${accent};border-radius:50% 50% 0 0"></div>
+        ${design.showBannerPhoto && design.bannerPhotoImage ? `<img src="${escapeHtml(design.bannerPhotoImage)}" alt="Campus" style="position:relative;z-index:2;display:block;height:118px;margin:7px auto 0 auto;object-fit:contain;border-radius:4px" />` : `<div style="position:relative;z-index:2;text-align:center;padding-top:24px;font-size:10px;font-weight:800;color:#0f172a;letter-spacing:0.6px">${escapeHtml(design.thankYouText || 'THANK YOU')}</div>`}
+      </div>
+    </div>`;
+}
+
+// ─── TEMPLATE 2: AMBER WAVE (Top Curved Photo Banner + Golden Rounded Table + Thank You) ───
+function buildAmberWaveHtml(items: PrintableReceiptItem[], design: FeeReceiptDesignConfig, copyLabel: string): string {
+  const first = items[0];
+  const primary = safeHex(design.primaryColor, '#6D28D9');
+  const accent = safeHex(design.accentColor, '#FFC72C');
+  const totalPaid = items.reduce((s, i) => s + Number(i.amount_inr || 0), 0);
+  const totalRem = items.reduce((s, i) => s + Number(i.remaining_due_inr || 0), 0);
+  const depositAccount = first.deposit_account || extractDepositAccount(first.period_label);
+  const dateStr = (first.paid_at || new Date().toISOString()).slice(0, 10);
+
+  const rowsHtml = items
+    .map(
+      (item, idx) => `
+        <tr>
+          <td style="padding:11px 10px;border-bottom:1px solid rgba(15,23,42,0.45);text-align:center;font-family:monospace;font-size:12px;font-weight:700">${String(idx + 1).padStart(2, '0')}</td>
+          <td style="padding:11px 10px;border-bottom:1px solid rgba(15,23,42,0.45);text-align:center;font-size:12px;font-weight:600">${escapeHtml(cleanParticulars(item.period_label))}</td>
+          <td style="padding:11px 10px;border-bottom:1px solid rgba(15,23,42,0.45);text-align:right;font-family:monospace;font-size:12px;font-weight:700">${escapeHtml(fmtInr(Number(item.amount_inr || 0)))}</td>
+        </tr>`,
+    )
+    .join('');
+
+  return `
+    <div style="font-family:ui-sans-serif,system-ui,sans-serif;background:#ffffff;color:#0f172a;position:relative;overflow:hidden;border:1px solid #cbd5e1">
+      <!-- Top curved banner -->
+      <div style="position:relative;height:${design.showBannerPhoto && design.bannerPhotoImage ? '145px' : '74px'};overflow:hidden;background:#e2e8f0">
+        ${design.showBannerPhoto && design.bannerPhotoImage ? `<img src="${escapeHtml(design.bannerPhotoImage)}" alt="Banner" style="width:100%;height:100%;object-fit:cover;display:block" />` : `<div style="width:100%;height:100%;background:linear-gradient(120deg, ${primary}22, ${accent}55)"></div>`}
+        <div style="position:absolute;left:-12%;right:-12%;bottom:-56px;height:86px;background:#ffffff;border-radius:50%"></div>
+      </div>
+
+      <div style="padding:6px 32px 26px 32px;position:relative;z-index:2">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+          ${renderLogoHtml(design, primary, '#ffffff', 30)}
+          <div style="font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:0.4px;color:#0f172a">${escapeHtml(design.schoolTitle)}</div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:18px">
+          <div>
+            <div style="font-size:34px;font-weight:900;letter-spacing:1.2px;color:${primary};line-height:0.95">${escapeHtml(design.receiptTitle || 'INVOICE')}</div>
+            <div style="font-size:9.5px;font-weight:700;color:#64748b;margin-top:4px">${escapeHtml(copyLabel)} · ${escapeHtml(first.receipt_number)} · ${escapeHtml(dateStr)}</div>
+          </div>
+          <div style="text-align:right;font-size:11px;line-height:1.45;color:#334155">
+            <div style="font-weight:700;color:#0f172a">Billing To:</div>
+            <div style="font-weight:800;color:#0f172a">${escapeHtml(first.student_name)}</div>
+            ${design.showAdmissionNo && first.admission_number ? `<div style="font-family:monospace;font-size:10.5px">Adm: ${escapeHtml(first.admission_number)}${design.showClassSection && first.class_section_label ? ` · ${escapeHtml(first.class_section_label)}` : ''}</div>` : ''}
+            ${design.showPaymentMode ? `<div style="font-size:10px">${escapeHtml(first.payment_mode)}${design.showDepositAccount && depositAccount ? ` · ${escapeHtml(depositAccount)}` : ''}</div>` : ''}
+          </div>
+        </div>
+
+        <!-- Golden Amber Rounded Card -->
+        <div style="background:${accent};border-radius:12px;padding:18px 22px">
+          <table style="width:100%;border-collapse:collapse;color:#0f172a">
+            <thead>
+              <tr>
+                <th style="padding:6px 10px 10px 10px;border-bottom:1.5px solid #0f172a;text-align:center;font-size:11px;font-weight:800;letter-spacing:1px;width:72px">QTY.</th>
+                <th style="padding:6px 10px 10px 10px;border-bottom:1.5px solid #0f172a;text-align:center;font-size:11px;font-weight:800;letter-spacing:1px">DESCRIPTION</th>
+                <th style="padding:6px 10px 10px 10px;border-bottom:1.5px solid #0f172a;text-align:right;font-size:11px;font-weight:800;letter-spacing:1px;width:130px">PRICE</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+          <div style="display:flex;justify-content:flex-end;margin-top:12px">
+            <div style="min-width:210px;font-size:12px">
+              <div style="display:flex;justify-content:space-between;padding:5px 10px;border-bottom:1px solid rgba(15,23,42,0.5)">
+                <span style="font-weight:700">Subtotal</span>
+                <span style="font-family:monospace;font-weight:700">${escapeHtml(fmtInr(totalPaid))}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;padding:7px 10px;font-size:13.5px;font-weight:900">
+                <span>Total</span>
+                <span style="font-family:monospace">${escapeHtml(fmtInr(totalPaid))}</span>
+              </div>
+              ${totalRem > 0 ? `<div style="display:flex;justify-content:space-between;padding:2px 10px;font-size:10.5px;font-weight:700;color:#78350f"><span>Remaining</span><span style="font-family:monospace">${escapeHtml(fmtInr(totalRem))}</span></div>` : ''}
+            </div>
+          </div>
+        </div>
+
+        ${design.showAmountInWords ? `<div style="margin-top:10px;font-size:10.5px;color:#334155"><strong>Amount in words:</strong> ${escapeHtml(amountToWordsInr(totalPaid))}</div>` : ''}
+
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-top:20px">
+          <div style="font-size:24px;font-weight:900;color:${primary};opacity:0.85;line-height:1;letter-spacing:0.8px;max-width:45%">
+            ${escapeHtml(design.thankYouText || 'THANK YOU')}
+          </div>
+          ${design.showFooterNote ? `<div style="max-width:52%;font-size:9.5px;color:#475569;line-height:1.45;text-align:right"><div style="font-weight:800;color:#0f172a;letter-spacing:0.5px;margin-bottom:2px">TERMS &amp; CONDITIONS:</div>${escapeHtml(design.footerNote)}</div>` : ''}
+        </div>
+
+        ${renderSignaturesHtml(design, '#334155', '#475569', 22)}
+      </div>
+    </div>`;
+}
+
+// ─── TEMPLATE 3: VERTICAL VIOLET (Rotated Left Title + Outlined Rounded Table + Bottom Arch) ───
+function buildVerticalVioletHtml(items: PrintableReceiptItem[], design: FeeReceiptDesignConfig, copyLabel: string): string {
+  const first = items[0];
+  const primary = safeHex(design.primaryColor, '#6D28D9');
+  const accent = safeHex(design.accentColor, '#0EA5E9');
+  const totalPaid = items.reduce((s, i) => s + Number(i.amount_inr || 0), 0);
+  const totalRem = items.reduce((s, i) => s + Number(i.remaining_due_inr || 0), 0);
+  const depositAccount = first.deposit_account || extractDepositAccount(first.period_label);
+  const dateStr = (first.paid_at || new Date().toISOString()).slice(0, 10);
+
+  const rowsHtml = items
+    .map(
+      (item, idx) => `
+        <tr>
+          <td style="padding:11px 10px;border-bottom:1px solid #cbd5e1;text-align:center;font-family:monospace;font-size:12px">${String(idx + 1).padStart(2, '0')}</td>
+          <td style="padding:11px 10px;border-bottom:1px solid #cbd5e1;text-align:center;font-size:12px">${escapeHtml(cleanParticulars(item.period_label))}</td>
+          <td style="padding:11px 10px;border-bottom:1px solid #cbd5e1;text-align:right;font-family:monospace;font-size:12px;font-weight:700">${escapeHtml(fmtInr(Number(item.amount_inr || 0)))}</td>
+        </tr>`,
+    )
+    .join('');
+
+  return `
+    <div style="font-family:ui-sans-serif,system-ui,sans-serif;background:#ffffff;color:#0f172a;position:relative;overflow:hidden;border:1px solid #cbd5e1">
+      <div style="padding:22px 28px 16px 28px">
+        <!-- Centered school brand -->
+        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;margin-bottom:16px">
+          <div style="display:flex;align-items:center;gap:8px">
+            ${renderLogoHtml(design, primary, '#ffffff', 30)}
+            <div style="font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:0.5px">${escapeHtml(design.schoolTitle)}</div>
+          </div>
+          <div style="font-size:9.5px;color:#64748b;font-family:monospace">${escapeHtml(copyLabel)} · ${escapeHtml(first.receipt_number)} · ${escapeHtml(dateStr)}</div>
+        </div>
+
+        <!-- Vertical rotated heading + Rounded Outlined Box -->
+        <div style="display:flex;align-items:stretch;gap:14px">
+          <div style="display:flex;align-items:center;justify-content:center;width:44px;flex-shrink:0">
+            <div style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:34px;font-weight:900;letter-spacing:2px;color:${primary};line-height:1">${escapeHtml(design.receiptTitle || 'INVOICE')}</div>
+          </div>
+          <div style="flex:1;min-width:0;border:1.5px solid #475569;border-radius:12px;padding:14px 18px;background:#ffffff">
+            <table style="width:100%;border-collapse:collapse">
+              <thead>
+                <tr>
+                  <th style="padding:6px 10px 10px 10px;border-bottom:1px solid #64748b;text-align:center;font-size:10.5px;font-weight:800;letter-spacing:1px;width:62px">QTY.</th>
+                  <th style="padding:6px 10px 10px 10px;border-bottom:1px solid #64748b;text-align:center;font-size:10.5px;font-weight:800;letter-spacing:1px">DESCRIPTION</th>
+                  <th style="padding:6px 10px 10px 10px;border-bottom:1px solid #64748b;text-align:right;font-size:10.5px;font-weight:800;letter-spacing:1px;width:120px">PRICE</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+            <div style="display:flex;justify-content:flex-end;margin-top:12px">
+              <div style="min-width:190px;font-size:11.5px">
+                <div style="display:flex;justify-content:space-between;padding:4px 8px;border-bottom:1px solid #64748b">
+                  <span style="font-weight:700">Subtotal</span>
+                  <span style="font-family:monospace;font-weight:700">${escapeHtml(fmtInr(totalPaid))}</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;padding:6px 8px;font-weight:900;font-size:13px">
+                  <span>Total</span>
+                  <span style="font-family:monospace">${escapeHtml(fmtInr(totalPaid))}</span>
+                </div>
+                ${totalRem > 0 ? `<div style="display:flex;justify-content:space-between;padding:2px 8px;font-size:10px;color:#b45309;font-weight:700"><span>Balance</span><span style="font-family:monospace">${escapeHtml(fmtInr(totalRem))}</span></div>` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        ${design.showAmountInWords ? `<div style="margin-top:12px;font-size:10.5px;color:#334155"><strong>Amount in words:</strong> ${escapeHtml(amountToWordsInr(totalPaid))}</div>` : ''}
+
+        <!-- Terms left, Billing To right -->
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-top:18px;font-size:10.5px;line-height:1.45">
+          <div style="max-width:52%;color:#475569">
+            ${design.showFooterNote ? `<div style="font-weight:800;color:#0f172a;letter-spacing:0.4px;margin-bottom:2px">TERMS &amp; CONDITIONS:</div>${escapeHtml(design.footerNote)}` : ''}
+          </div>
+          <div style="text-align:right;color:#334155">
+            <div style="font-weight:700;color:#0f172a">Billing To:</div>
+            <div style="font-weight:800;color:#0f172a">${escapeHtml(first.student_name)}</div>
+            ${design.showAdmissionNo && first.admission_number ? `<div style="font-family:monospace">Adm: ${escapeHtml(first.admission_number)}${design.showClassSection && first.class_section_label ? ` · ${escapeHtml(first.class_section_label)}` : ''}</div>` : ''}
+            ${design.showPaymentMode ? `<div>${escapeHtml(first.payment_mode)}${design.showDepositAccount && depositAccount ? ` · ${escapeHtml(depositAccount)}` : ''}</div>` : ''}
+          </div>
+        </div>
+
+        ${renderSignaturesHtml(design, '#334155', '#475569', 22)}
+      </div>
+
+      <!-- Bottom curved arch -->
+      <div style="position:relative;height:${design.showBannerPhoto && design.bannerPhotoImage ? '115px' : '44px'};overflow:hidden">
+        <div style="position:absolute;left:-10%;right:-10%;bottom:-56px;height:140px;background:linear-gradient(120deg, ${primary}18, ${accent}24);border-radius:50%"></div>
+        ${design.showBannerPhoto && design.bannerPhotoImage ? `<img src="${escapeHtml(design.bannerPhotoImage)}" alt="Campus" style="position:relative;z-index:2;display:block;height:108px;margin:7px auto 0 auto;object-fit:contain;border-radius:6px" />` : `<div style="position:relative;z-index:2;text-align:center;padding-top:16px;font-size:10px;font-weight:800;color:${primary};letter-spacing:0.8px">${escapeHtml(design.thankYouText || 'THANK YOU')}</div>`}
+      </div>
+    </div>`;
+}
+
+// ─── TEMPLATE 4: MINIMAL ACADEMY (Ultra-clean Monochrome Swiss Receipt) ───
+function buildMinimalAcademyHtml(items: PrintableReceiptItem[], design: FeeReceiptDesignConfig, copyLabel: string): string {
+  const first = items[0];
+  const ink = safeHex(design.primaryColor, '#0F172A');
+  const subtotal = items.reduce((s, i) => s + Number(i.amount_inr || 0), 0);
+  const taxPct = Math.max(0, Number(design.taxRatePct || 0));
+  const taxAmt = Math.round(((subtotal * taxPct) / 100) * 100) / 100;
+  const totalReceived = subtotal + taxAmt;
+  const totalRem = items.reduce((s, i) => s + Number(i.remaining_due_inr || 0), 0);
+  const depositAccount = first.deposit_account || extractDepositAccount(first.period_label);
+  const dateStr = (first.paid_at || new Date().toISOString()).slice(0, 10);
+
+  const rowsHtml = items
+    .map(
+      (item) => `
+        <tr>
+          <td style="padding:14px 4px;font-size:12.5px;color:${ink}">${escapeHtml(cleanParticulars(item.period_label))} <span style="color:#64748b;font-size:10.5px;font-family:monospace">(${escapeHtml(item.invoice_number)})</span></td>
+          <td style="padding:14px 4px;text-align:right;font-family:monospace;font-size:12.5px;color:${ink}">${escapeHtml(fmtInr(Number(item.amount_inr || 0)))}</td>
+          <td style="padding:14px 4px;text-align:right;font-family:monospace;font-size:12.5px;color:${ink}">${escapeHtml(fmtInr(Number(item.amount_inr || 0)))}</td>
+        </tr>`,
+    )
+    .join('');
+
+  return `
+    <div style="font-family:ui-sans-serif,system-ui,-apple-system,sans-serif;background:#ffffff;color:${ink};padding:30px 34px;border:1px solid #cbd5e1">
+      <!-- Top Header -->
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;padding-bottom:14px;border-bottom:1.5px solid ${ink}">
+        <div style="display:flex;align-items:center;gap:12px;min-width:0">
+          ${renderLogoHtml(design, ink, '#ffffff', 42, true)}
+          <div style="font-size:14px;font-weight:800;letter-spacing:0.1px;color:${ink};truncate">${escapeHtml(design.schoolTitle)}</div>
+        </div>
+        <div style="text-align:right;font-size:11.5px;color:#334155;flex-shrink:0">
+          ${escapeHtml(design.contact || '')}
+          ${design.affiliationNo ? `<div style="font-size:10px;color:#64748b;font-family:monospace">Aff. No: ${escapeHtml(design.affiliationNo)}</div>` : ''}
+        </div>
+      </div>
+
+      <!-- Title & Meta -->
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin:24px 0 26px 0">
+        <div>
+          <div style="font-size:21px;font-weight:900;letter-spacing:0.5px;text-transform:uppercase;color:${ink}">${escapeHtml(design.receiptTitle || 'SCHOOL FEE RECEIPT')}</div>
+          <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:0.6px;margin-top:4px">${escapeHtml(copyLabel)}</div>
+        </div>
+        <div style="text-align:right;font-size:11.5px;line-height:1.85;color:#1e293b">
+          <div><span style="color:#475569">Receipt No:</span> <strong style="font-family:monospace">${escapeHtml(first.receipt_number)}</strong></div>
+          <div><span style="color:#475569">Student:</span> <strong>${escapeHtml(first.student_name)}</strong></div>
+          ${design.showAdmissionNo && first.admission_number ? `<div><span style="color:#475569">Adm / Class:</span> <strong style="font-family:monospace">${escapeHtml(first.admission_number)}${design.showClassSection && first.class_section_label ? ` · ${escapeHtml(first.class_section_label)}` : ''}</strong></div>` : ''}
+          <div><span style="color:#475569">Date:</span> <strong style="font-family:monospace">${escapeHtml(dateStr)}</strong></div>
+        </div>
+      </div>
+
+      <!-- Minimalist Rule-only Table -->
+      <table style="width:100%;border-collapse:collapse">
+        <thead>
+          <tr style="border-top:1.5px solid ${ink}">
+            <th style="padding:12px 4px 10px 4px;text-align:left;font-size:10.5px;font-weight:900;letter-spacing:0.5px">ITEM DESCRIPTION</th>
+            <th style="padding:12px 4px 10px 4px;text-align:right;font-size:10.5px;font-weight:900;letter-spacing:0.5px;width:130px">UNIT PRICE</th>
+            <th style="padding:12px 4px 10px 4px;text-align:right;font-size:10.5px;font-weight:900;letter-spacing:0.5px;width:130px">TOTAL</th>
+          </tr>
+        </thead>
+        <tbody style="border-bottom:1.5px solid ${ink}">${rowsHtml}</tbody>
+      </table>
+
+      <!-- Payment Info left + Totals right -->
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-top:22px;font-size:11.5px;line-height:1.65">
+        <div style="color:#334155">
+          <div style="font-weight:800;color:${ink};margin-bottom:6px">Payment Information:</div>
+          ${design.showPaymentMode ? `<div>Payment Method: ${escapeHtml(first.payment_mode)}</div>` : ''}
+          <div style="font-family:monospace">Ref: ${escapeHtml(first.receipt_number)}</div>
+          ${design.showDepositAccount && depositAccount ? `<div>Account: ${escapeHtml(depositAccount)}</div>` : ''}
+          ${design.showCashierName ? `<div>Cashier: ${escapeHtml(first.cashier_name || 'Accounts Desk')}</div>` : ''}
+        </div>
+        <div style="min-width:230px;text-align:right">
+          <div style="display:flex;justify-content:space-between;padding:4px 0">
+            <span style="color:#334155;letter-spacing:0.4px">SUBTOTAL</span>
+            <span style="font-family:monospace">${escapeHtml(fmtInr(subtotal))}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:4px 0 10px 0;border-bottom:1px solid #94a3b8">
+            <span style="color:#334155;letter-spacing:0.4px">TAX (${taxPct}%)</span>
+            <span style="font-family:monospace">${escapeHtml(fmtInr(taxAmt))}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:10px 0 2px 0;font-size:13px;font-weight:900;color:${ink}">
+            <span style="letter-spacing:0.4px">TOTAL RECEIVED</span>
+            <span style="font-family:monospace">${escapeHtml(fmtInr(totalReceived))}</span>
+          </div>
+          ${totalRem > 0 ? `<div style="display:flex;justify-content:space-between;padding-top:4px;font-size:11px;color:#b45309;font-weight:700"><span>BALANCE DUE</span><span style="font-family:monospace">${escapeHtml(fmtInr(totalRem))}</span></div>` : ''}
+        </div>
+      </div>
+
+      ${design.showAmountInWords ? `<div style="margin-top:16px;font-size:10.5px;color:#475569"><strong>Amount in words:</strong> ${escapeHtml(amountToWordsInr(totalReceived))}</div>` : ''}
+
+      ${renderSignaturesHtml(design, '#334155', '#475569', 30)}
+
+      <!-- Footer -->
+      <div style="margin-top:26px;padding-top:12px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:flex-end;gap:20px;font-size:10.5px;color:#475569;line-height:1.45">
+        <div style="max-width:58%">${design.showFooterNote ? escapeHtml(design.footerNote) : ''}</div>
+        <div style="text-align:right">
+          <div style="font-weight:700;color:${ink}">${escapeHtml(design.schoolTitle)}</div>
+          <div>${escapeHtml(design.address || '')}</div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function buildCustomTemplateCopyHtml(items: PrintableReceiptItem[], design: FeeReceiptDesignConfig, copyLabel: string): string {
   const tokenMap = resolveReceiptTokenMap(items, design);
   const overlays = (design.templateFields || [])
     .filter((f) => f.visible)
@@ -319,108 +790,20 @@ export function buildReceiptCopyHtml(
   if (design.designMode === 'template' && design.customTemplateImage) {
     return buildCustomTemplateCopyHtml(items, design, copyLabel);
   }
-  const first = items[0];
-  const totalPaid = items.reduce((s, i) => s + Number(i.amount_inr || 0), 0);
-  const totalRem = items.reduce((s, i) => s + Number(i.remaining_due_inr || 0), 0);
-  const depositAccount = first.deposit_account || extractDepositAccount(first.period_label);
-  const isCompact = design.layoutStyle === 'compact';
-  const isModern = design.layoutStyle === 'modern';
-  const pad = isCompact ? '14px 16px' : '22px 24px';
-  const headerStyles = isModern
-    ? 'background:#0f172a;color:#ffffff;padding:14px 16px;margin:-22px -24px 14px -24px;'
-    : 'border-bottom:2px solid #0f172a;padding-bottom:12px;margin-bottom:14px;';
-  const compactHeaderAdjust = isModern && isCompact ? 'margin:-14px -16px 12px -16px;padding:12px 14px;' : headerStyles;
-  const metaColor = isModern ? '#cbd5e1' : '#475569';
-  const emblemBg = isModern ? 'background:#ffffff;color:#0f172a;' : 'background:#0f172a;color:#ffffff;';
-
-  const rowsHtml = items
-    .map(
-      (item, index) => `
-        <tr>
-          <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:center;color:#475569;font-family:monospace">${index + 1}</td>
-          <td style="padding:7px 8px;border:1px solid #cbd5e1;font-family:monospace;font-weight:700">${escapeHtml(item.receipt_number)}</td>
-          <td style="padding:7px 8px;border:1px solid #cbd5e1;font-family:monospace">${escapeHtml(item.invoice_number)}</td>
-          <td style="padding:7px 8px;border:1px solid #cbd5e1">${escapeHtml((item.period_label || 'Tuition Fee').replace(/\s*·\s*Account:[^·|]+/i, '').trim() || 'Tuition Fee')}</td>
-          ${design.showPaymentMode ? `<td style="padding:7px 8px;border:1px solid #cbd5e1">${escapeHtml(item.payment_mode)}</td>` : ''}
-          <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;font-family:monospace;font-weight:700">₹${escapeHtml(Number(item.amount_inr || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }))}</td>
-        </tr>`,
-    )
-    .join('');
-
-  const studentBits: string[] = [];
-  if (design.showAdmissionNo && first.admission_number) studentBits.push(`<div><span style="color:#64748b">Adm No:</span> <strong>${escapeHtml(first.admission_number)}</strong></div>`);
-  if (design.showRollNo && first.roll_number) studentBits.push(`<div><span style="color:#64748b">Roll No:</span> <strong>${escapeHtml(first.roll_number)}</strong></div>`);
-  if (design.showClassSection && first.class_section_label) studentBits.push(`<div><span style="color:#64748b">Class:</span> <strong>${escapeHtml(first.class_section_label)}</strong></div>`);
-
-  const receiptBits: string[] = [
-    `<div><span style="color:#64748b">Date:</span> <strong>${escapeHtml((first.paid_at || new Date().toISOString()).slice(0, 10))}</strong></div>`,
-  ];
-  if (design.showCashierName) {
-    receiptBits.push(`<div><span style="color:#64748b">Cashier:</span> <strong>${escapeHtml(first.cashier_name || 'Accounts Desk')}</strong></div>`);
+  switch (design.layoutStyle) {
+    case 'royal-blue':
+      return buildRoyalBlueHtml(items, design, copyLabel);
+    case 'amber-wave':
+      return buildAmberWaveHtml(items, design, copyLabel);
+    case 'vertical-violet':
+      return buildVerticalVioletHtml(items, design, copyLabel);
+    case 'minimal-academy':
+    case 'classic':
+    case 'compact':
+    case 'modern':
+    default:
+      return buildMinimalAcademyHtml(items, design, copyLabel);
   }
-  if (design.showDepositAccount && depositAccount) {
-    receiptBits.push(`<div><span style="color:#64748b">Account:</span> <strong>${escapeHtml(depositAccount)}</strong></div>`);
-  }
-
-  return `
-    <div style="font-family:ui-sans-serif,system-ui,-apple-system,sans-serif;border:1.5px solid #334155;padding:${pad};background:#ffffff;color:#0f172a;overflow:hidden">
-      <div style="${compactHeaderAdjust}display:flex;justify-content:space-between;align-items:flex-start;gap:14px">
-        <div style="display:flex;align-items:center;gap:12px;min-width:0">
-          ${design.showEmblem ? `<div style="width:42px;height:42px;border-radius:4px;${emblemBg}display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;letter-spacing:1px;flex-shrink:0">${escapeHtml(schoolInitials(design.schoolTitle))}</div>` : ''}
-          <div style="min-width:0">
-            <div style="font-size:${isCompact ? '15px' : '18px'};font-weight:900;letter-spacing:0.2px;line-height:1.2">${escapeHtml(design.schoolTitle)}</div>
-            ${design.subtitle ? `<div style="font-size:11px;color:${metaColor};margin-top:2px">${escapeHtml(design.subtitle)}</div>` : ''}
-            <div style="font-size:10.5px;color:${metaColor};margin-top:2px">
-              ${escapeHtml(design.address)}${design.contact ? ` · ${escapeHtml(design.contact)}` : ''}${design.affiliationNo ? ` · Aff. No.: ${escapeHtml(design.affiliationNo)}` : ''}
-            </div>
-          </div>
-        </div>
-        <div style="text-align:right;flex-shrink:0">
-          <div style="font-size:10.5px;font-weight:800;letter-spacing:0.8px;border:1px solid ${isModern ? '#64748b' : '#0f172a'};padding:3px 9px;display:inline-block">${escapeHtml(design.receiptTitle)}</div>
-          <div style="font-size:10px;color:${metaColor};margin-top:5px;font-weight:700;letter-spacing:0.4px">${escapeHtml(copyLabel)}</div>
-        </div>
-      </div>
-
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;border:1px solid #cbd5e1;background:#f8fafc;padding:9px 12px;margin-bottom:12px;font-size:11.5px;line-height:1.55">
-        <div>
-          <div style="font-size:13px;font-weight:900;color:#0f172a;margin-bottom:2px">${escapeHtml(first.student_name)}</div>
-          ${studentBits.join('')}
-        </div>
-        <div style="text-align:right;font-family:ui-monospace,monospace;font-size:11px">
-          ${receiptBits.join('')}
-        </div>
-      </div>
-
-      <table style="width:100%;border-collapse:collapse;font-size:11.5px">
-        <thead>
-          <tr style="background:#f1f5f9">
-            <th style="padding:7px 8px;border:1px solid #cbd5e1;text-align:center;width:36px">#</th>
-            <th style="padding:7px 8px;border:1px solid #cbd5e1;text-align:left">Receipt #</th>
-            <th style="padding:7px 8px;border:1px solid #cbd5e1;text-align:left">Invoice #</th>
-            <th style="padding:7px 8px;border:1px solid #cbd5e1;text-align:left">Particulars</th>
-            ${design.showPaymentMode ? '<th style="padding:7px 8px;border:1px solid #cbd5e1;text-align:left">Mode</th>' : ''}
-            <th style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right">Amount (₹)</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-        <tfoot>
-          <tr style="background:#f0fdf4">
-            <td colspan="${design.showPaymentMode ? 5 : 4}" style="padding:8px 8px;border:1px solid #cbd5e1;font-weight:800;text-align:right;color:#065f46">Total Collected</td>
-            <td style="padding:8px 8px;border:1px solid #cbd5e1;text-align:right;font-family:monospace;font-weight:900;font-size:13.5px;color:#065f46">₹${totalPaid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-          </tr>
-          ${totalRem > 0 ? `<tr style="background:#fffbeb"><td colspan="${design.showPaymentMode ? 5 : 4}" style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;font-size:11px;font-weight:700;color:#92400e">Remaining Balance</td><td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;font-family:monospace;font-size:11.5px;color:#92400e;font-weight:800">₹${totalRem.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td></tr>` : ''}
-        </tfoot>
-      </table>
-
-      ${design.showAmountInWords ? `<div style="margin-top:10px;padding:7px 10px;border:1px solid #e2e8f0;background:#f8fafc;font-size:11px;color:#334155"><strong>Amount in words:</strong> ${escapeHtml(amountToWordsInr(totalPaid))}</div>` : ''}
-
-      <div style="margin-top:30px;display:flex;justify-content:space-between;align-items:flex-end;gap:24px">
-        ${design.showReceiverSign ? `<div style="text-align:center;min-width:170px;border-top:1px solid #334155;padding-top:5px;font-size:11px;font-weight:700;color:#334155">${escapeHtml(design.receiverSignatureLabel || 'Receiver / Parent Signature')}</div>` : '<div></div>'}
-        ${design.showAuthorizedSign ? `<div style="text-align:center;min-width:170px;border-top:1px solid #334155;padding-top:5px;font-size:11px;font-weight:700;color:#334155">${escapeHtml(design.signatureLabel || 'Authorized Signatory')}</div>` : '<div></div>'}
-      </div>
-
-      ${design.showFooterNote && design.footerNote ? `<div style="margin-top:14px;padding-top:8px;border-top:1px dashed #cbd5e1;font-size:10px;color:#64748b;text-align:center">${escapeHtml(design.footerNote)}</div>` : ''}
-    </div>`;
 }
 
 export function buildReceiptDocumentHtml(items: PrintableReceiptItem[], design: FeeReceiptDesignConfig): string {
@@ -428,7 +811,7 @@ export function buildReceiptDocumentHtml(items: PrintableReceiptItem[], design: 
   if (design.copyMode === 'dual') {
     return `<div style="max-width:780px;margin:0 auto;padding:16px">
       ${buildReceiptCopyHtml(items, design, 'STUDENT / PARENT COPY')}
-      <div style="border-top:1px dashed #64748b;margin:18px 0;text-align:center;font-size:9.5px;color:#64748b;letter-spacing:1px"></div>
+      <div style="border-top:1px dashed #64748b;margin:18px 0"></div>
       ${buildReceiptCopyHtml(items, design, 'SCHOOL / OFFICE COPY')}
     </div>`;
   }
@@ -448,6 +831,8 @@ export function FeeReceiptDesigner({
   const { lang } = useTranslation();
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const logoInputRef = React.useRef<HTMLInputElement | null>(null);
+  const bannerInputRef = React.useRef<HTMLInputElement | null>(null);
   const canvasRef = React.useRef<HTMLDivElement | null>(null);
   const dragStateRef = React.useRef<{ id: string; offsetX: number; offsetY: number } | null>(null);
 
@@ -473,23 +858,96 @@ export function FeeReceiptDesigner({
         class_section_label: 'Class 10-A',
         payment_mode: 'UPI / QR Code',
         deposit_account: 'HDFC Institutional Current Account',
-        amount_inr: '15000.00',
-        remaining_due_inr: '8200.00',
+        amount_inr: '16500.00',
+        remaining_due_inr: '0.00',
         paid_at: new Date().toISOString(),
         cashier_name: 'Accounts Desk',
-        period_label: 'Quarterly Fee (Q2)',
+        period_label: 'Class 10 Tuition Fee (Q2)',
+      },
+      {
+        receipt_number: `${(config.receiptPrefix || 'RCP').toUpperCase()}-2026-0043`,
+        invoice_number: 'INV-2026-0119',
+        student_name: 'Aarav Sharma',
+        admission_number: 'ADM-2026-089',
+        roll_number: '14',
+        class_section_label: 'Class 10-A',
+        payment_mode: 'UPI / QR Code',
+        deposit_account: 'HDFC Institutional Current Account',
+        amount_inr: '1500.00',
+        remaining_due_inr: '0.00',
+        paid_at: new Date().toISOString(),
+        cashier_name: 'Accounts Desk',
+        period_label: 'Laboratory Fees',
+      },
+      {
+        receipt_number: `${(config.receiptPrefix || 'RCP').toUpperCase()}-2026-0044`,
+        invoice_number: 'INV-2026-0120',
+        student_name: 'Aarav Sharma',
+        admission_number: 'ADM-2026-089',
+        roll_number: '14',
+        class_section_label: 'Class 10-A',
+        payment_mode: 'UPI / QR Code',
+        deposit_account: 'HDFC Institutional Current Account',
+        amount_inr: '1050.00',
+        remaining_due_inr: '0.00',
+        paid_at: new Date().toISOString(),
+        cashier_name: 'Accounts Desk',
+        period_label: 'Exam & Activity Fee',
       },
     ],
     [config.receiptPrefix],
   );
 
-  const tokenMap = React.useMemo(
-    () => resolveReceiptTokenMap(sampleItems, config),
-    [sampleItems, config],
-  );
+  const tokenMap = React.useMemo(() => resolveReceiptTokenMap(sampleItems, config), [sampleItems, config]);
 
   const update = <K extends keyof FeeReceiptDesignConfig>(key: K, value: FeeReceiptDesignConfig[K]) => {
     setConfig((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const applyTemplatePreset = (preset: (typeof TEMPLATE_PRESETS)[number]) => {
+    setConfig((prev) => ({
+      ...prev,
+      designMode: 'builtin',
+      layoutStyle: preset.id,
+      primaryColor: preset.primaryColor,
+      accentColor: preset.accentColor,
+      receiptTitle: preset.receiptTitle,
+    }));
+  };
+
+  const readImageIntoKey = (
+    event: React.ChangeEvent<HTMLInputElement>,
+    target: 'logoImage' | 'bannerPhotoImage' | 'customTemplateImage',
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showToast({ type: 'error', title: t('Upload a PNG, JPG, or WEBP image.', 'कृपया PNG, JPG या WEBP इमेज अपलोड करें।') });
+      return;
+    }
+    if (file.size > 3.5 * 1024 * 1024) {
+      showToast({ type: 'error', title: t('Image must be under 3.5 MB.', 'इमेज 3.5 MB से छोटी होनी चाहिए।') });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl) return;
+      if (target === 'customTemplateImage') {
+        setConfig((prev) => ({
+          ...prev,
+          designMode: 'template',
+          customTemplateImage: dataUrl,
+          customTemplateName: file.name,
+        }));
+        showToast({ type: 'success', title: t('Template uploaded. Drag keys on the preview.', 'टेम्पलेट अपलोड हुआ।') });
+      } else {
+        setConfig((prev) => ({ ...prev, [target]: dataUrl }));
+        showToast({ type: 'success', title: t('Image updated.', 'इमेज अपडेट हुई।') });
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const updateField = (id: string, patch: Partial<ReceiptTemplateField>) => {
@@ -505,42 +963,6 @@ export function FeeReceiptDesigner({
       templateFields: prev.templateFields.filter((f) => f.id !== id),
     }));
     if (selectedFieldId === id) setSelectedFieldId(null);
-  };
-
-  const handleUploadTemplate = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      showToast({
-        type: 'error',
-        title: t('Upload a PNG, JPG, or WEBP template image.', 'कृपया PNG, JPG या WEBP इमेज अपलोड करें।'),
-      });
-      return;
-    }
-    if (file.size > 3.5 * 1024 * 1024) {
-      showToast({
-        type: 'error',
-        title: t('Template image must be under 3.5 MB.', 'टेम्पलेट इमेज 3.5 MB से छोटी होनी चाहिए।'),
-      });
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      if (!dataUrl) return;
-      setConfig((prev) => ({
-        ...prev,
-        designMode: 'template',
-        customTemplateImage: dataUrl,
-        customTemplateName: file.name,
-      }));
-      showToast({
-        type: 'success',
-        title: t('Receipt template uploaded. Drag fields into place and save.', 'टेम्पलेट अपलोड हुआ। फ़ील्ड सेट करें और सहेजें।'),
-      });
-    };
-    reader.readAsDataURL(file);
   };
 
   const handleAddBuiltInToken = (tok: (typeof RECEIPT_TEMPLATE_TOKENS)[number]) => {
@@ -567,7 +989,6 @@ export function FeeReceiptDesigner({
 
   const handleAddCustomKeyValue = () => {
     const cleanKey = newKeyInput.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_');
-    const cleanVal = newValInput.trim();
     if (!cleanKey) {
       showToast({ type: 'error', title: t('Enter a key name first.', 'पहले कुंजी नाम दर्ज करें।') });
       return;
@@ -576,7 +997,7 @@ export function FeeReceiptDesigner({
       id: `custom:${cleanKey}:${Date.now()}`,
       key: cleanKey,
       label: newKeyInput.trim(),
-      customValue: cleanVal || `{{${cleanKey}}}`,
+      customValue: newValInput.trim() || `{{${cleanKey}}}`,
       xPct: 20,
       yPct: 50,
       fontSize: 12,
@@ -592,17 +1013,11 @@ export function FeeReceiptDesigner({
 
   const handleSave = () => {
     const ok = saveFeeReceiptDesign(schoolId, config);
-    if (ok) {
-      showToast({
-        type: 'success',
-        title: t('Receipt design saved.', 'रसीद डिज़ाइन सहेजा गया।'),
-      });
-    } else {
-      showToast({
-        type: 'error',
-        title: t('Could not save (template image may be too large for browser storage).', 'सहेज नहीं सके (इमेज बहुत बड़ी हो सकती है)।'),
-      });
-    }
+    showToast(
+      ok
+        ? { type: 'success', title: t('Receipt design saved.', 'रसीद डिज़ाइन सहेजा गया।') }
+        : { type: 'error', title: t('Could not save (images may be too large).', 'सहेज नहीं सके।') },
+    );
   };
 
   const handleReset = () => {
@@ -614,17 +1029,11 @@ export function FeeReceiptDesigner({
     setConfig(fresh);
     saveFeeReceiptDesign(schoolId, fresh);
     setSelectedFieldId(null);
-    showToast({
-      type: 'info',
-      title: t('Receipt design reset to defaults.', 'रसीद डिज़ाइन डिफ़ॉल्ट पर रीसेट हुआ।'),
-    });
+    showToast({ type: 'info', title: t('Receipt design reset to defaults.', 'रसीद डिज़ाइन रीसेट हुआ।') });
   };
 
   const handlePrintSample = () => {
-    printHtmlViaIframe(
-      buildReceiptDocumentHtml(sampleItems, config),
-      `Sample Receipt ${sampleItems[0].receipt_number}`,
-    );
+    printHtmlViaIframe(buildReceiptDocumentHtml(sampleItems, config), `Sample Receipt ${sampleItems[0].receipt_number}`);
   };
 
   const startDrag = (e: React.PointerEvent<HTMLDivElement>, field: ReceiptTemplateField) => {
@@ -633,11 +1042,7 @@ export function FeeReceiptDesigner({
     const rect = canvasRef.current.getBoundingClientRect();
     const curX = (field.xPct / 100) * rect.width;
     const curY = (field.yPct / 100) * rect.height;
-    dragStateRef.current = {
-      id: field.id,
-      offsetX: e.clientX - rect.left - curX,
-      offsetY: e.clientY - rect.top - curY,
-    };
+    dragStateRef.current = { id: field.id, offsetX: e.clientX - rect.left - curX, offsetY: e.clientY - rect.top - curY };
     setSelectedFieldId(field.id);
   };
 
@@ -652,219 +1057,239 @@ export function FeeReceiptDesigner({
     });
   };
 
-  const endDrag = () => {
-    dragStateRef.current = null;
-  };
-
   const selectedField = config.templateFields.find((f) => f.id === selectedFieldId) ?? null;
 
   return (
     <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-3 overflow-hidden w-full">
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        className="hidden"
-        onChange={handleUploadTemplate}
-      />
+      <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => readImageIntoKey(e, 'customTemplateImage')} />
+      <input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => readImageIntoKey(e, 'logoImage')} />
+      <input ref={bannerInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => readImageIntoKey(e, 'bannerPhotoImage')} />
 
-      {/* LEFT: Mode Switch + Template Upload & Keys OR Built-in Settings */}
+      {/* LEFT: Controls */}
       <VFCard
         className="min-h-0 flex flex-col min-w-0"
         title={t('Receipt Design', 'रसीद डिज़ाइन')}
         actions={
           <div className="flex items-center gap-1.5">
-            <VFButton
-              size="sm"
-              variant="outline"
-              className="h-7 px-2 rounded-[4px]"
-              leftIcon={<RotateCcw className="h-3 w-3" />}
-              onClick={handleReset}
-            >
+            <VFButton size="sm" variant="outline" className="h-7 px-2 rounded-[4px]" leftIcon={<RotateCcw className="h-3 w-3" />} onClick={handleReset}>
               {t('Reset', 'रीसेट')}
             </VFButton>
-            <VFButton
-              size="sm"
-              variant="primary"
-              className="h-7 px-2.5 rounded-[4px] font-bold"
-              leftIcon={<Save className="h-3 w-3" />}
-              onClick={handleSave}
-            >
+            <VFButton size="sm" variant="primary" className="h-7 px-2.5 rounded-[4px] font-bold" leftIcon={<Save className="h-3 w-3" />} onClick={handleSave}>
               {t('Save', 'सहेजें')}
             </VFButton>
           </div>
         }
         bodyClassName="p-3 overflow-y-auto flex-1 min-h-0 space-y-3"
       >
-        {/* Design Mode Toggle */}
+        {/* Mode Switch */}
         <div className="grid grid-cols-2 gap-1.5 rounded-[4px] border border-slate-200 bg-slate-100 p-1">
-          <button
-            type="button"
-            onClick={() => update('designMode', 'template')}
-            className={cn(
-              'h-7 rounded-[3px] text-xs font-bold transition-colors cursor-pointer',
-              config.designMode === 'template'
-                ? 'bg-white border border-slate-300 text-slate-950'
-                : 'text-slate-600 hover:text-slate-900',
-            )}
-          >
-            {t('Upload Template', 'टेम्पलेट अपलोड')}
-          </button>
           <button
             type="button"
             onClick={() => update('designMode', 'builtin')}
             className={cn(
               'h-7 rounded-[3px] text-xs font-bold transition-colors cursor-pointer',
-              config.designMode === 'builtin'
-                ? 'bg-white border border-slate-300 text-slate-950'
-                : 'text-slate-600 hover:text-slate-900',
+              config.designMode === 'builtin' ? 'bg-white border border-slate-300 text-slate-950' : 'text-slate-600 hover:text-slate-900',
             )}
           >
-            {t('Built-in Design', 'बिल्ट-इन डिज़ाइन')}
+            {t('4 Ready Templates', '4 तैयार टेम्पलेट')}
+          </button>
+          <button
+            type="button"
+            onClick={() => update('designMode', 'template')}
+            className={cn(
+              'h-7 rounded-[3px] text-xs font-bold transition-colors cursor-pointer',
+              config.designMode === 'template' ? 'bg-white border border-slate-300 text-slate-950' : 'text-slate-600 hover:text-slate-900',
+            )}
+          >
+            {t('Upload Custom', 'कस्टम अपलोड')}
           </button>
         </div>
 
-        {/* Copy Mode (applies to both) */}
         <VFSelect
           label={t('Copy Mode', 'कॉपी प्रकार')}
           value={config.copyMode}
           onChange={(e) => update('copyMode', String(e.target.value) as ReceiptCopyMode)}
           className="h-8 rounded-[4px]"
           options={[
-            { label: t('Dual Copy (Student + Office)', 'दोहरी प्रति (दोनों)'), value: 'dual' },
             { label: t('Student / Parent Copy', 'विद्यार्थी प्रति'), value: 'student' },
             { label: t('School / Office Copy', 'कार्यालय प्रति'), value: 'office' },
+            { label: t('Dual Copy (Student + Office)', 'दोहरी प्रति (दोनों)'), value: 'dual' },
           ]}
         />
 
-        {config.designMode === 'template' ? (
+        {config.designMode === 'builtin' ? (
           <div className="space-y-3">
-            {/* Upload Box */}
+            {/* 4 Editable Template Gallery */}
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                {t('Choose Template', 'टेम्पलेट चुनें')}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {TEMPLATE_PRESETS.map((preset) => {
+                  const active = config.layoutStyle === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => applyTemplatePreset(preset)}
+                      className={cn(
+                        'text-left rounded-[4px] border p-2 transition-colors cursor-pointer space-y-1.5',
+                        active ? 'border-primary bg-orange-50/50 ring-1 ring-primary' : 'border-slate-200 bg-white hover:border-slate-400',
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-black text-slate-950 truncate">{lang === 'hi' ? preset.nameHi : preset.name}</span>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <span className="h-3 w-3 rounded-[2px] border border-slate-300" style={{ background: preset.primaryColor }} />
+                          <span className="h-3 w-3 rounded-[2px] border border-slate-300" style={{ background: preset.accentColor }} />
+                        </div>
+                      </div>
+                      <p className="text-[10px] text-slate-500 leading-tight line-clamp-2">{preset.description}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Brand Colors */}
+            <div className="grid grid-cols-2 gap-2">
+              <div className="flex items-center gap-2 rounded-[4px] border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                <input
+                  type="color"
+                  value={config.primaryColor}
+                  onChange={(e) => update('primaryColor', e.target.value)}
+                  className="h-6 w-7 rounded-[2px] border border-slate-300 bg-white cursor-pointer shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold text-slate-700 leading-tight">{t('Primary Color', 'मुख्य रंग')}</p>
+                  <p className="text-[10px] font-mono text-slate-500">{config.primaryColor}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 rounded-[4px] border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                <input
+                  type="color"
+                  value={config.accentColor}
+                  onChange={(e) => update('accentColor', e.target.value)}
+                  className="h-6 w-7 rounded-[2px] border border-slate-300 bg-white cursor-pointer shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold text-slate-700 leading-tight">{t('Accent Color', 'हाइलाइट रंग')}</p>
+                  <p className="text-[10px] font-mono text-slate-500">{config.accentColor}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Optional Logo & Banner Photo Uploads */}
+            <div className="grid grid-cols-2 gap-2">
+              <div className="flex items-center gap-1">
+                <VFButton size="sm" variant="outline" className="h-8 flex-1 rounded-[4px] text-xs" leftIcon={<Upload className="h-3 w-3" />} onClick={() => logoInputRef.current?.click()}>
+                  {config.logoImage ? t('Change Logo', 'लोगो बदलें') : t('Upload Logo', 'लोगो')}
+                </VFButton>
+                {config.logoImage && (
+                  <VFButton size="sm" variant="outline" className="h-8 px-2 rounded-[4px] text-rose-700" onClick={() => update('logoImage', '')}>
+                    <Trash2 className="h-3 w-3" />
+                  </VFButton>
+                )}
+              </div>
+              <div className="flex items-center gap-1">
+                <VFButton size="sm" variant="outline" className="h-8 flex-1 rounded-[4px] text-xs" leftIcon={<ImagePlus className="h-3 w-3" />} onClick={() => bannerInputRef.current?.click()}>
+                  {config.bannerPhotoImage ? t('Change Photo', 'फ़ोटो बदलें') : t('Upload Photo', 'फ़ोटो')}
+                </VFButton>
+                {config.bannerPhotoImage && (
+                  <VFButton size="sm" variant="outline" className="h-8 px-2 rounded-[4px] text-rose-700" onClick={() => update('bannerPhotoImage', '')}>
+                    <Trash2 className="h-3 w-3" />
+                  </VFButton>
+                )}
+              </div>
+            </div>
+
+            {/* Editable Fields */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="sm:col-span-2">
+                <VFInput label={t('School Name', 'विद्यालय का नाम')} value={config.schoolTitle} onChange={(e) => update('schoolTitle', e.target.value)} className="h-8 rounded-[4px]" />
+              </div>
+              <div className="sm:col-span-2">
+                <VFInput label={t('Subtitle / Tagline', 'उपशीर्षक')} value={config.subtitle} onChange={(e) => update('subtitle', e.target.value)} className="h-8 rounded-[4px]" />
+              </div>
+              <VFInput label={t('Receipt Title', 'रसीद शीर्षक')} value={config.receiptTitle} onChange={(e) => update('receiptTitle', e.target.value)} className="h-8 rounded-[4px]" />
+              <VFInput label={t('Receipt Prefix', 'रसीद प्रीफ़िक्स')} value={config.receiptPrefix} onChange={(e) => update('receiptPrefix', e.target.value.toUpperCase())} className="h-8 rounded-[4px] font-mono" />
+              <VFInput label={t('Address / City', 'पता / शहर')} value={config.address} onChange={(e) => update('address', e.target.value)} className="h-8 rounded-[4px]" />
+              <VFInput label={t('Email / Contact', 'ईमेल / संपर्क')} value={config.contact} onChange={(e) => update('contact', e.target.value)} className="h-8 rounded-[4px]" />
+              <VFInput label={t('Thank You Text', 'धन्यवाद टेक्स्ट')} value={config.thankYouText} onChange={(e) => update('thankYouText', e.target.value)} className="h-8 rounded-[4px]" />
+              <VFInput label={t('Tax % (Minimal)', 'टैक्स %')} type="number" min={0} max={28} step={0.5} value={config.taxRatePct} onChange={(e) => update('taxRatePct', e.target.value)} className="h-8 rounded-[4px] font-mono" />
+              <VFInput label={t('Receiver Sign Label', 'प्राप्तकर्ता हस्ताक्षर')} value={config.receiverSignatureLabel} onChange={(e) => update('receiverSignatureLabel', e.target.value)} className="h-8 rounded-[4px]" />
+              <VFInput label={t('Authorized Sign Label', 'अधिकृत हस्ताक्षर')} value={config.signatureLabel} onChange={(e) => update('signatureLabel', e.target.value)} className="h-8 rounded-[4px]" />
+              <div className="sm:col-span-2">
+                <VFInput label={t('Terms / Footer Note', 'नियम / फ़ुटर टिप्पणी')} value={config.footerNote} onChange={(e) => update('footerNote', e.target.value)} className="h-8 rounded-[4px]" />
+              </div>
+            </div>
+
+            <div className="rounded-[4px] border border-slate-200 bg-slate-50/70 p-2.5 space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">{t('Visible Sections', 'दिखने वाले भाग')}</p>
+              <div className="grid grid-cols-2 gap-1.5">
+                <VFCheckbox label={t('Logo / Emblem', 'लोगो')} checked={config.showEmblem} onChange={(e) => update('showEmblem', e.target.checked)} />
+                <VFCheckbox label={t('Photo Banner', 'फ़ोटो बैनर')} checked={config.showBannerPhoto} onChange={(e) => update('showBannerPhoto', e.target.checked)} />
+                <VFCheckbox label={t('Admission No.', 'प्रवेश क्र.')} checked={config.showAdmissionNo} onChange={(e) => update('showAdmissionNo', e.target.checked)} />
+                <VFCheckbox label={t('Class & Section', 'कक्षा')} checked={config.showClassSection} onChange={(e) => update('showClassSection', e.target.checked)} />
+                <VFCheckbox label={t('Payment Mode', 'भुगतान माध्यम')} checked={config.showPaymentMode} onChange={(e) => update('showPaymentMode', e.target.checked)} />
+                <VFCheckbox label={t('Deposit Account', 'जमा खाता')} checked={config.showDepositAccount} onChange={(e) => update('showDepositAccount', e.target.checked)} />
+                <VFCheckbox label={t('Amount in Words', 'शब्दों में राशि')} checked={config.showAmountInWords} onChange={(e) => update('showAmountInWords', e.target.checked)} />
+                <VFCheckbox label={t('Receiver Sign', 'प्राप्तकर्ता हस्ताक्षर')} checked={config.showReceiverSign} onChange={(e) => update('showReceiverSign', e.target.checked)} />
+                <VFCheckbox label={t('Authorized Sign', 'अधिकृत हस्ताक्षर')} checked={config.showAuthorizedSign} onChange={(e) => update('showAuthorizedSign', e.target.checked)} />
+                <VFCheckbox label={t('Terms & Footer', 'नियम / फ़ुटर')} checked={config.showFooterNote} onChange={(e) => update('showFooterNote', e.target.checked)} />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
             <div className="rounded-[4px] border border-dashed border-slate-300 bg-slate-50 p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-slate-900">
-                    {config.customTemplateImage
-                      ? config.customTemplateName || t('Uploaded Receipt Template', 'अपलोड किया गया टेम्पलेट')
-                      : t('Upload your Fee Receipt Template', 'अपना रसीद टेम्पलेट अपलोड करें')}
+                    {config.customTemplateImage ? config.customTemplateName || t('Uploaded Template', 'अपलोड टेम्पलेट') : t('Upload blank receipt template', 'खाली रसीद टेम्पलेट अपलोड करें')}
                   </p>
-                  <p className="text-[11px] text-slate-500">
-                    {t('PNG, JPG, or WEBP (max 3.5 MB). Drag keys on the preview.', 'PNG, JPG या WEBP (अधिकतम 3.5 MB)')}
-                  </p>
+                  <p className="text-[11px] text-slate-500">{t('PNG, JPG, or WEBP (max 3.5 MB).', 'PNG, JPG या WEBP (अधिकतम 3.5 MB)')}</p>
                 </div>
                 {config.customTemplateImage && (
-                  <VFButton
-                    size="sm"
-                    variant="outline"
-                    className="h-7 px-2 rounded-[4px] text-rose-700 shrink-0"
-                    onClick={() =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        customTemplateImage: '',
-                        customTemplateName: '',
-                      }))
-                    }
-                  >
+                  <VFButton size="sm" variant="outline" className="h-7 px-2 rounded-[4px] text-rose-700" onClick={() => setConfig((prev) => ({ ...prev, customTemplateImage: '', customTemplateName: '' }))}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </VFButton>
                 )}
               </div>
-              <VFButton
-                size="sm"
-                variant="outline"
-                className="h-8 w-full rounded-[4px] bg-white font-semibold"
-                leftIcon={config.customTemplateImage ? <ImagePlus className="h-3.5 w-3.5" /> : <Upload className="h-3.5 w-3.5" />}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                {config.customTemplateImage
-                  ? t('Replace Template Image', 'टेम्पलेट बदलें')
-                  : t('Choose Template Image', 'टेम्पलेट इमेज चुनें')}
+              <VFButton size="sm" variant="outline" className="h-8 w-full rounded-[4px] bg-white font-semibold" leftIcon={<Upload className="h-3.5 w-3.5" />} onClick={() => fileInputRef.current?.click()}>
+                {config.customTemplateImage ? t('Replace Template Image', 'टेम्पलेट बदलें') : t('Choose Template Image', 'टेम्पलेट चुनें')}
               </VFButton>
             </div>
 
-            {/* Selected Field Controls */}
             {selectedField && (
               <div className="rounded-[4px] border border-primary/40 bg-orange-50/40 p-2.5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-black font-mono text-slate-950 truncate">
-                    {`{{${selectedField.key}}}`}
-                  </span>
-                  <button
-                    type="button"
-                    className="text-[11px] font-bold text-rose-700 hover:underline cursor-pointer"
-                    onClick={() => removeField(selectedField.id)}
-                  >
+                  <span className="text-xs font-black font-mono text-slate-950 truncate">{`{{${selectedField.key}}}`}</span>
+                  <button type="button" className="text-[11px] font-bold text-rose-700 hover:underline cursor-pointer" onClick={() => removeField(selectedField.id)}>
                     {t('Remove', 'हटाएँ')}
                   </button>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <VFInput
-                    label="X %"
-                    type="number"
-                    min={0}
-                    max={92}
-                    step={0.5}
-                    value={String(selectedField.xPct)}
-                    onChange={(e) => updateField(selectedField.id, { xPct: Number(e.target.value) || 0 })}
-                    className="h-7 rounded-[4px] font-mono text-xs bg-white"
-                  />
-                  <VFInput
-                    label="Y %"
-                    type="number"
-                    min={0}
-                    max={95}
-                    step={0.5}
-                    value={String(selectedField.yPct)}
-                    onChange={(e) => updateField(selectedField.id, { yPct: Number(e.target.value) || 0 })}
-                    className="h-7 rounded-[4px] font-mono text-xs bg-white"
-                  />
-                  <VFInput
-                    label={t('Size', 'आकार')}
-                    type="number"
-                    min={8}
-                    max={28}
-                    value={String(selectedField.fontSize)}
-                    onChange={(e) => updateField(selectedField.id, { fontSize: Number(e.target.value) || 12 })}
-                    className="h-7 rounded-[4px] font-mono text-xs bg-white"
-                  />
+                  <VFInput label="X %" type="number" min={0} max={92} step={0.5} value={String(selectedField.xPct)} onChange={(e) => updateField(selectedField.id, { xPct: Number(e.target.value) || 0 })} className="h-7 rounded-[4px] font-mono text-xs bg-white" />
+                  <VFInput label="Y %" type="number" min={0} max={95} step={0.5} value={String(selectedField.yPct)} onChange={(e) => updateField(selectedField.id, { yPct: Number(e.target.value) || 0 })} className="h-7 rounded-[4px] font-mono text-xs bg-white" />
+                  <VFInput label={t('Size', 'आकार')} type="number" min={8} max={28} value={String(selectedField.fontSize)} onChange={(e) => updateField(selectedField.id, { fontSize: Number(e.target.value) || 12 })} className="h-7 rounded-[4px] font-mono text-xs bg-white" />
                   <div className="flex flex-col gap-1">
                     <span className="text-[11px] font-semibold text-slate-700">{t('Color', 'रंग')}</span>
-                    <input
-                      type="color"
-                      value={selectedField.color}
-                      onChange={(e) => updateField(selectedField.id, { color: e.target.value })}
-                      className="h-7 w-full rounded-[4px] border border-slate-300 bg-white cursor-pointer"
-                    />
+                    <input type="color" value={selectedField.color} onChange={(e) => updateField(selectedField.id, { color: e.target.value })} className="h-7 w-full rounded-[4px] border border-slate-300 bg-white cursor-pointer" />
                   </div>
                 </div>
-                <div className="flex items-center gap-3 flex-wrap">
-                  <VFCheckbox
-                    label={t('Bold', 'बोल्ड')}
-                    checked={selectedField.bold}
-                    onChange={(e) => updateField(selectedField.id, { bold: e.target.checked })}
-                  />
-                  <VFCheckbox
-                    label={t('Visible', 'दिखाएँ')}
-                    checked={selectedField.visible}
-                    onChange={(e) => updateField(selectedField.id, { visible: e.target.checked })}
-                  />
+                <div className="flex items-center gap-3">
+                  <VFCheckbox label={t('Bold', 'बोल्ड')} checked={selectedField.bold} onChange={(e) => updateField(selectedField.id, { bold: e.target.checked })} />
+                  <VFCheckbox label={t('Visible', 'दिखाएँ')} checked={selectedField.visible} onChange={(e) => updateField(selectedField.id, { visible: e.target.checked })} />
                 </div>
                 {selectedField.customValue !== undefined && (
-                  <VFInput
-                    label={t('Static Value', 'मान')}
-                    value={selectedField.customValue}
-                    onChange={(e) => updateField(selectedField.id, { customValue: e.target.value })}
-                    className="h-7 rounded-[4px] text-xs bg-white"
-                  />
+                  <VFInput label={t('Static Value', 'मान')} value={selectedField.customValue} onChange={(e) => updateField(selectedField.id, { customValue: e.target.value })} className="h-7 rounded-[4px] text-xs bg-white" />
                 )}
               </div>
             )}
 
-            {/* Dynamic Keys Picker */}
             <div className="rounded-[4px] border border-slate-200 bg-white p-2.5 space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                {t('Receipt Keys (Click to add / focus)', 'रसीद कुंजियाँ (जोड़ने के लिए क्लिक करें)')}
-              </p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">{t('Receipt Keys', 'रसीद कुंजियाँ')}</p>
               <div className="flex flex-wrap gap-1.5">
                 {RECEIPT_TEMPLATE_TOKENS.map((tok) => {
                   const active = config.templateFields.some((f) => f.key === tok.key && f.visible);
@@ -874,10 +1299,8 @@ export function FeeReceiptDesigner({
                       type="button"
                       onClick={() => handleAddBuiltInToken(tok)}
                       className={cn(
-                        'px-2 py-1 rounded-[3px] border text-[11px] font-mono font-semibold transition-colors cursor-pointer',
-                        active
-                          ? 'border-blue-300 bg-blue-50 text-blue-900'
-                          : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-400',
+                        'px-2 py-1 rounded-[3px] border text-[11px] font-mono font-semibold cursor-pointer',
+                        active ? 'border-blue-300 bg-blue-50 text-blue-900' : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-400',
                       )}
                     >
                       {`{{${tok.key}}}`}
@@ -887,158 +1310,26 @@ export function FeeReceiptDesigner({
               </div>
             </div>
 
-            {/* Add Custom Key-Value Pair */}
             <div className="rounded-[4px] border border-slate-200 bg-slate-50/70 p-2.5 space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                {t('Add Custom Key / Value', 'कस्टम कुंजी / मान जोड़ें')}
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <VFInput
-                  placeholder={t('Key (e.g. affiliation_no)', 'कुंजी (जैसे affiliation_no)')}
-                  value={newKeyInput}
-                  onChange={(e) => setNewKeyInput(e.target.value)}
-                  className="h-8 rounded-[4px] font-mono text-xs bg-white"
-                />
-                <VFInput
-                  placeholder={t('Value (e.g. 1030123)', 'मान (जैसे 1030123)')}
-                  value={newValInput}
-                  onChange={(e) => setNewValInput(e.target.value)}
-                  className="h-8 rounded-[4px] text-xs bg-white"
-                />
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">{t('Add Custom Key / Value', 'कस्टम कुंजी / मान')}</p>
+              <div className="grid grid-cols-2 gap-2">
+                <VFInput placeholder="key" value={newKeyInput} onChange={(e) => setNewKeyInput(e.target.value)} className="h-8 rounded-[4px] font-mono text-xs bg-white" />
+                <VFInput placeholder="value" value={newValInput} onChange={(e) => setNewValInput(e.target.value)} className="h-8 rounded-[4px] text-xs bg-white" />
               </div>
-              <VFButton
-                size="sm"
-                variant="outline"
-                className="h-7 px-3 rounded-[4px] bg-white font-semibold"
-                leftIcon={<Plus className="h-3.5 w-3.5" />}
-                onClick={handleAddCustomKeyValue}
-              >
-                {t('Add Key to Template', 'टेम्पलेट में कुंजी जोड़ें')}
+              <VFButton size="sm" variant="outline" className="h-7 px-3 rounded-[4px] bg-white font-semibold" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={handleAddCustomKeyValue}>
+                {t('Add Key to Template', 'कुंजी जोड़ें')}
               </VFButton>
             </div>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="sm:col-span-2">
-                <VFInput
-                  label={t('School / Header Title', 'विद्यालय का नाम / शीर्षक')}
-                  value={config.schoolTitle}
-                  onChange={(e) => update('schoolTitle', e.target.value)}
-                  className="h-8 rounded-[4px]"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <VFInput
-                  label={t('Subtitle / Tagline', 'उपशीर्षक')}
-                  value={config.subtitle}
-                  onChange={(e) => update('subtitle', e.target.value)}
-                  className="h-8 rounded-[4px]"
-                />
-              </div>
-              <VFInput
-                label={t('Address / City', 'पता / शहर')}
-                value={config.address}
-                onChange={(e) => update('address', e.target.value)}
-                className="h-8 rounded-[4px]"
-              />
-              <VFInput
-                label={t('Contact / Phone', 'संपर्क / फ़ोन')}
-                value={config.contact}
-                onChange={(e) => update('contact', e.target.value)}
-                className="h-8 rounded-[4px]"
-              />
-              <VFInput
-                label={t('Affiliation / Reg. No.', 'संबद्धता / पंजीयन सं.')}
-                value={config.affiliationNo}
-                onChange={(e) => update('affiliationNo', e.target.value)}
-                placeholder="e.g. 1030123"
-                className="h-8 rounded-[4px] font-mono"
-              />
-              <VFInput
-                label={t('Receipt Prefix', 'रसीद प्रीफ़िक्स')}
-                value={config.receiptPrefix}
-                onChange={(e) => update('receiptPrefix', e.target.value.toUpperCase())}
-                className="h-8 rounded-[4px] font-mono"
-              />
-              <VFInput
-                label={t('Receipt Title', 'रसीद शीर्षक')}
-                value={config.receiptTitle}
-                onChange={(e) => update('receiptTitle', e.target.value)}
-                className="h-8 rounded-[4px]"
-              />
-              <VFSelect
-                label={t('Layout Style', 'लेआउट शैली')}
-                value={config.layoutStyle}
-                onChange={(e) => update('layoutStyle', String(e.target.value) as ReceiptLayoutStyle)}
-                className="h-8 rounded-[4px]"
-                options={[
-                  { label: t('Classic (Bordered)', 'क्लासिक'), value: 'classic' },
-                  { label: t('Compact (Slip)', 'कॉम्पैक्ट'), value: 'compact' },
-                  { label: t('Modern (Dark Header)', 'मॉडर्न'), value: 'modern' },
-                ]}
-              />
-              <VFInput
-                label={t('Receiver Signature Label', 'प्राप्तकर्ता हस्ताक्षर लेबल')}
-                value={config.receiverSignatureLabel}
-                onChange={(e) => update('receiverSignatureLabel', e.target.value)}
-                className="h-8 rounded-[4px]"
-              />
-              <VFInput
-                label={t('Authorized Signature Label', 'अधिकृत हस्ताक्षर लेबल')}
-                value={config.signatureLabel}
-                onChange={(e) => update('signatureLabel', e.target.value)}
-                className="h-8 rounded-[4px]"
-              />
-            </div>
-
-            <div className="rounded-[4px] border border-slate-200 bg-slate-50/70 p-2.5 space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                {t('Visible Fields', 'दिखने वाले फ़ील्ड')}
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                <VFCheckbox label={t('School Emblem', 'संस्था प्रतीक')} checked={config.showEmblem} onChange={(e) => update('showEmblem', e.target.checked)} />
-                <VFCheckbox label={t('Admission No.', 'प्रवेश क्र.')} checked={config.showAdmissionNo} onChange={(e) => update('showAdmissionNo', e.target.checked)} />
-                <VFCheckbox label={t('Roll No.', 'रोल क्र.')} checked={config.showRollNo} onChange={(e) => update('showRollNo', e.target.checked)} />
-                <VFCheckbox label={t('Class & Section', 'कक्षा व वर्ग')} checked={config.showClassSection} onChange={(e) => update('showClassSection', e.target.checked)} />
-                <VFCheckbox label={t('Payment Mode', 'भुगतान माध्यम')} checked={config.showPaymentMode} onChange={(e) => update('showPaymentMode', e.target.checked)} />
-                <VFCheckbox label={t('Deposit Account', 'जमा खाता')} checked={config.showDepositAccount} onChange={(e) => update('showDepositAccount', e.target.checked)} />
-                <VFCheckbox label={t('Cashier Name', 'कैशियर का नाम')} checked={config.showCashierName} onChange={(e) => update('showCashierName', e.target.checked)} />
-                <VFCheckbox label={t('Amount in Words', 'शब्दों में राशि')} checked={config.showAmountInWords} onChange={(e) => update('showAmountInWords', e.target.checked)} />
-                <VFCheckbox label={t('Receiver Signature', 'प्राप्तकर्ता हस्ताक्षर')} checked={config.showReceiverSign} onChange={(e) => update('showReceiverSign', e.target.checked)} />
-                <VFCheckbox label={t('Authorized Signature', 'अधिकृत हस्ताक्षर')} checked={config.showAuthorizedSign} onChange={(e) => update('showAuthorizedSign', e.target.checked)} />
-                <VFCheckbox label={t('Footer Note / Terms', 'फ़ुटर टिप्पणी')} checked={config.showFooterNote} onChange={(e) => update('showFooterNote', e.target.checked)} />
-              </div>
-            </div>
-
-            {config.showFooterNote && (
-              <VFInput
-                label={t('Footer Declaration / Note', 'फ़ुटर घोषणा / टिप्पणी')}
-                value={config.footerNote}
-                onChange={(e) => update('footerNote', e.target.value)}
-                className="h-8 rounded-[4px]"
-              />
-            )}
           </div>
         )}
       </VFCard>
 
-      {/* RIGHT: Live Preview / Drag-and-Drop Template Canvas */}
+      {/* RIGHT: Live Preview / Canvas */}
       <VFCard
         className="min-h-0 flex flex-col min-w-0"
-        title={
-          config.designMode === 'template'
-            ? t('Template Canvas (Drag keys to position)', 'टेम्पलेट कैनवास (कुंजियाँ खींचकर सेट करें)')
-            : t('Live Receipt Preview', 'लाइव रसीद पूर्वावलोकन')
-        }
+        title={config.designMode === 'template' ? t('Template Canvas (Drag keys)', 'टेम्पलेट कैनवास') : t('Live Receipt Preview', 'लाइव रसीद पूर्वावलोकन')}
         actions={
-          <VFButton
-            size="sm"
-            variant="outline"
-            className="h-7 px-2.5 rounded-[4px]"
-            leftIcon={<Printer className="h-3.5 w-3.5" />}
-            onClick={handlePrintSample}
-          >
+          <VFButton size="sm" variant="outline" className="h-7 px-2.5 rounded-[4px]" leftIcon={<Printer className="h-3.5 w-3.5" />} onClick={handlePrintSample}>
             {t('Print Sample', 'नमूना प्रिंट')}
           </VFButton>
         }
@@ -1049,45 +1340,27 @@ export function FeeReceiptDesigner({
             <div
               ref={canvasRef}
               onPointerMove={onDragMove}
-              onPointerUp={endDrag}
-              onPointerLeave={endDrag}
+              onPointerUp={() => { dragStateRef.current = null; }}
+              onPointerLeave={() => { dragStateRef.current = null; }}
               className="relative w-full border border-slate-300 bg-white select-none overflow-hidden"
             >
-              <img
-                src={config.customTemplateImage}
-                alt="Uploaded Fee Receipt Template"
-                draggable={false}
-                className="block w-full h-auto pointer-events-none"
-              />
+              <img src={config.customTemplateImage} alt="Uploaded Fee Receipt Template" draggable={false} className="block w-full h-auto pointer-events-none" />
               {config.templateFields
                 .filter((f) => f.visible)
                 .map((field) => {
                   const isSel = field.id === selectedFieldId;
-                  const val =
-                    field.customValue !== undefined && field.customValue !== ''
-                      ? field.customValue
-                      : (tokenMap[field.key] ?? `{{${field.key}}}`);
-                  const isSig =
-                    field.key === 'receiver_signature' || field.key === 'authorized_signature';
+                  const val = field.customValue !== undefined && field.customValue !== '' ? field.customValue : (tokenMap[field.key] ?? `{{${field.key}}}`);
+                  const isSig = field.key === 'receiver_signature' || field.key === 'authorized_signature';
                   return (
                     <div
                       key={field.id}
                       onPointerDown={(e) => startDrag(e, field)}
-                      style={{
-                        left: `${field.xPct}%`,
-                        top: `${field.yPct}%`,
-                        fontSize: `${field.fontSize}px`,
-                        fontWeight: field.bold ? 800 : 500,
-                        color: field.color,
-                      }}
+                      style={{ left: `${field.xPct}%`, top: `${field.yPct}%`, fontSize: `${field.fontSize}px`, fontWeight: field.bold ? 800 : 500, color: field.color }}
                       className={cn(
                         'absolute px-1 py-0.5 cursor-move whitespace-nowrap rounded-[2px] border',
-                        isSel
-                          ? 'border-primary bg-orange-50/90 ring-1 ring-primary'
-                          : 'border-dashed border-blue-400/80 bg-white/70 hover:border-primary',
+                        isSel ? 'border-primary bg-orange-50/90 ring-1 ring-primary' : 'border-dashed border-blue-400/80 bg-white/70 hover:border-primary',
                         isSig && 'min-w-[130px] text-center border-t-2 border-t-slate-700',
                       )}
-                      title={`{{${field.key}}}`}
                     >
                       {val}
                     </div>
@@ -1097,32 +1370,16 @@ export function FeeReceiptDesigner({
           ) : (
             <div className="h-full min-h-[300px] flex flex-col items-center justify-center rounded-[4px] border border-dashed border-slate-300 bg-white p-8 text-center gap-3">
               <ImagePlus className="h-8 w-8 text-slate-400" />
-              <div>
-                <p className="text-sm font-bold text-slate-900">
-                  {t('No template image uploaded yet', 'अभी कोई टेम्पलेट इमेज अपलोड नहीं हुई')}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {t(
-                    'Upload your blank school fee receipt (PNG/JPG/WEBP), then place dynamic keys like {{student_name}}, {{amount_inr}}, and {{receiver_signature}} anywhere on it.',
-                    'अपनी खाली शुल्क रसीद अपलोड करें और उस पर {{student_name}}, {{amount_inr}}, {{receiver_signature}} जैसी कुंजियाँ रखें।',
-                  )}
-                </p>
-              </div>
-              <VFButton
-                size="sm"
-                variant="primary"
-                className="h-8 px-4 rounded-[4px] font-bold"
-                leftIcon={<Upload className="h-3.5 w-3.5" />}
-                onClick={() => fileInputRef.current?.click()}
-              >
+              <p className="text-sm font-bold text-slate-900">{t('No template image uploaded yet', 'अभी कोई टेम्पलेट इमेज अपलोड नहीं हुई')}</p>
+              <VFButton size="sm" variant="primary" className="h-8 px-4 rounded-[4px] font-bold" leftIcon={<Upload className="h-3.5 w-3.5" />} onClick={() => fileInputRef.current?.click()}>
                 {t('Upload Receipt Template', 'रसीद टेम्पलेट अपलोड करें')}
               </VFButton>
             </div>
           )
         ) : (
           <div
-            className="w-full"
-            // Rendered strictly with escapeHtml() inside buildReceiptCopyHtml
+            className="max-w-[700px] mx-auto w-full shadow-sm"
+            // Rendered strictly with escapeHtml() inside all template builders
             dangerouslySetInnerHTML={{
               __html: buildReceiptCopyHtml(
                 sampleItems,
@@ -1130,7 +1387,7 @@ export function FeeReceiptDesigner({
                 config.copyMode === 'office'
                   ? 'SCHOOL / OFFICE COPY'
                   : config.copyMode === 'dual'
-                    ? 'STUDENT / PARENT COPY (+ OFFICE COPY ON PRINT)'
+                    ? 'STUDENT / PARENT COPY'
                     : 'STUDENT / PARENT COPY',
               ),
             }}
