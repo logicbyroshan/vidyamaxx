@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import {
   useGlobalStore,
+  DEFAULT_DASHBOARD_SHORTCUTS,
   getEffectiveUserRoles,
 } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -1041,17 +1042,17 @@ function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
   const platformSections = getPlatformGovernanceSections(t, isHindi, canOpen);
 
   const metrics = isTeacher ? teacherWorkspace.metrics : [
-    { id: 'permissions', visible: platformSections.length > 0, title: isHindi ? 'उपलब्ध प्रशासनिक मॉड्यूल' : 'Governance modules', value: platformSections.length, icon: Shield, accent: 'none' },
-    { id: 'notifications', visible: true, title: isHindi ? 'अपठित सूचनाएँ' : 'Unread notifications', value: unreadNotifCount, icon: Bell, accent: 'none' },
-    { id: 'session', visible: Boolean(activeSession), title: isHindi ? 'सक्रिय सत्र' : 'Active session', value: activeSession, icon: Calendar, accent: 'none' },
+    { id: 'permissions', visible: platformSections.length > 0, title: isHindi ? 'उपलब्ध प्रशासनिक मॉड्यूल' : 'Governance modules', value: platformSections.length, icon: Shield, accent: 'blue' },
+    { id: 'notifications', visible: true, title: isHindi ? 'अपठित सूचनाएँ' : 'Unread notifications', value: unreadNotifCount, icon: Bell, accent: 'amber' },
+    { id: 'session', visible: Boolean(activeSession), title: isHindi ? 'सक्रिय सत्र' : 'Active session', value: activeSession, icon: Calendar, accent: 'emerald' },
   ] as const;
-  const statsContent = metrics.filter((metric) => metric.visible).map(({ id, title, icon: Icon, value }) => (
+  const statsContent = metrics.filter((metric) => metric.visible).map(({ id, title, icon: Icon, value, accent }) => (
     <VFStatCard
       key={id}
       title={title}
       value={teacherWorkspace.unavailable.includes(id) ? (isHindi ? 'अनुपलब्ध' : 'Unavailable') : value}
       icon={<Icon className="h-5 w-5" />}
-      accentColor="none"
+      accentColor={accent}
       isLoading={isTeacher ? teacherWorkspace.loading : false}
     />
   ));
@@ -1267,7 +1268,7 @@ function SchoolDashboard() {
         <VFStatCard
           title={t('nav.students')}
           value={data?.total_students !== undefined ? formatNumber(data.total_students) : '—'}
-          accentColor="none"
+          accentColor="blue"
           icon={<GraduationCap className="h-5 w-5" />}
           isLoading={summary.isPending}
           className="h-full transition-colors group-hover/kpi:border-primary/60"
@@ -1280,7 +1281,7 @@ function SchoolDashboard() {
         <VFStatCard
           title={tr('Total Staff', 'कुल स्टाफ')}
           value={data?.total_staff !== undefined ? formatNumber(data.total_staff) : '—'}
-          accentColor="none"
+          accentColor="cyan"
           icon={<Users className="h-5 w-5" />}
           isLoading={summary.isPending}
           className="h-full transition-colors group-hover/kpi:border-primary/60"
@@ -1297,7 +1298,7 @@ function SchoolDashboard() {
           <VFStatCard
             title={tr('Student Attendance', 'छात्र उपस्थिति')}
             value={studentAttText}
-            accentColor="none"
+            accentColor="emerald"
             icon={<CalendarCheck className="h-5 w-5" />}
             isLoading={summary.isPending}
             className="h-full transition-colors group-hover/kpi:border-primary/60"
@@ -1308,7 +1309,7 @@ function SchoolDashboard() {
           <VFStatCard
             title={tr('Student Attendance', 'छात्र उपस्थिति')}
             value={studentAttText}
-            accentColor="none"
+            accentColor="emerald"
             icon={<CalendarCheck className="h-5 w-5" />}
             isLoading={summary.isPending}
             className="h-full"
@@ -1327,7 +1328,7 @@ function SchoolDashboard() {
           <VFStatCard
             title={tr('Staff Attendance', 'स्टाफ उपस्थिति')}
             value={staffAttText}
-            accentColor="none"
+            accentColor="amber"
             icon={<Clock className="h-5 w-5" />}
             isLoading={summary.isPending}
             className="h-full transition-colors group-hover/kpi:border-primary/60"
@@ -1338,7 +1339,7 @@ function SchoolDashboard() {
           <VFStatCard
             title={tr('Staff Attendance', 'स्टाफ उपस्थिति')}
             value={staffAttText}
-            accentColor="none"
+            accentColor="amber"
             icon={<Clock className="h-5 w-5" />}
             isLoading={summary.isPending}
             className="h-full"
@@ -1402,16 +1403,21 @@ function SchoolDashboard() {
         ? SCHOOL_EXECUTIVE_QUICK_ACTIONS
         : ARCHIVED_SHORTCUTS;
 
-    // For Principal / School Executive, prefer their role-curated actions and
-    // merge any custom user-selected shortcuts that pass access checks.
+    // Respect user-saved custom shortcuts selection & exact ordering when customized.
+    const savedIds = dashboardShortcuts ?? [];
+    const matchesDefault =
+      savedIds.length === DEFAULT_DASHBOARD_SHORTCUTS.length &&
+      savedIds.every((id, idx) => id === DEFAULT_DASHBOARD_SHORTCUTS[idx]);
+
+    if (savedIds.length > 0 && !matchesDefault) {
+      const mapped = savedIds
+        .map((id) => ARCHIVED_SHORTCUTS.find((shortcut) => shortcut.id === id))
+        .filter((item): item is NonNullable<typeof item> => Boolean(item));
+      if (mapped.length > 0) return mapped;
+    }
+
     if (isPrincipal || isExecutiveOnly) {
       const merged = [...rolePreset];
-      for (const id of dashboardShortcuts ?? []) {
-        const extra = ARCHIVED_SHORTCUTS.find((shortcut) => shortcut.id === id);
-        if (extra && !merged.some((item) => item.id === extra.id)) {
-          merged.push(extra);
-        }
-      }
       if (hasDualTeacherExecutive) {
         for (const extra of TEACHER_QUICK_ACTIONS) {
           if (!merged.some((item) => item.id === extra.id)) {
@@ -1422,8 +1428,7 @@ function SchoolDashboard() {
       return merged;
     }
 
-    const ids = [...(dashboardShortcuts ?? [])];
-    const mapped = ids
+    const mapped = savedIds
       .map((id) => ARCHIVED_SHORTCUTS.find((shortcut) => shortcut.id === id))
       .filter((item): item is NonNullable<typeof item> => Boolean(item));
     return mapped.length > 0 ? mapped : ARCHIVED_SHORTCUTS;
@@ -1543,21 +1548,21 @@ function SchoolDashboard() {
                       <VFStatCard
                         title={tr('Total Assessed', 'कुल निर्धारित शुल्क')}
                         value={formatInr(feeAssessedNum)}
-                        accentColor="none"
+                        accentColor="blue"
                         icon={<Wallet className="h-[18px] w-[18px]" />}
                         isLoading={summary.isPending}
                       />
                       <VFStatCard
                         title={tr('Fee Collected', 'संग्रहीत शुल्क')}
                         value={formatInr(feePaidNum)}
-                        accentColor="none"
+                        accentColor="emerald"
                         icon={<CheckCircle2 className="h-[18px] w-[18px]" />}
                         isLoading={summary.isPending}
                       />
                       <VFStatCard
                         title={tr('Yet to Collect', 'शेष वसूली')}
                         value={formatInr(feeDueNum)}
-                        accentColor="none"
+                        accentColor="amber"
                         icon={<Clock className="h-[18px] w-[18px]" />}
                         isLoading={summary.isPending}
                       />

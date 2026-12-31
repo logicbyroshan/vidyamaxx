@@ -41,6 +41,7 @@ import { API_ENDPOINTS } from '@vidyafloww/constants';
 import { apiClient } from '@vidyafloww/api';
 import { isDashboardRouteAccessible, ARCHIVED_SHORTCUTS } from '../components/dashboard/QuickActionsCard';
 import { useSchoolModuleSettings } from '../lib/schoolModules';
+import { showToast } from '../layouts/ToastContainer';
 
 export const Route = createFileRoute('/shortcuts')({
   component: ShortcutsConfigPage,
@@ -87,7 +88,6 @@ function ShortcutsConfigPage() {
     dashboardShortcuts,
     setDashboardShortcuts,
     resetDashboardShortcuts,
-    addNotification,
     activeMembership,
     memberships,
     currentUser,
@@ -161,18 +161,24 @@ function ShortcutsConfigPage() {
     }
   }, [dashboardShortcuts]);
 
-  // Reordering handlers
+  const accessibleIdSet = React.useMemo(
+    () => new Set(accessibleShortcuts.map((a) => a.id)),
+    [accessibleShortcuts],
+  );
+  const visibleSelectedIds = React.useMemo(
+    () => selectedIds.filter((id) => accessibleIdSet.has(id)),
+    [selectedIds, accessibleIdSet],
+  );
+
+  // Reordering handlers (operate strictly on visible accessible IDs)
   const handleMove = (index: number, direction: 'up' | 'down') => {
     const targetIndex = direction === 'up' ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= selectedIds.length) return;
-
-    setSelectedIds((prev) => {
-      const next = [...prev];
-      const temp = next[index];
-      next[index] = next[targetIndex];
-      next[targetIndex] = temp;
-      return next;
-    });
+    if (targetIndex < 0 || targetIndex >= visibleSelectedIds.length) return;
+    const next = [...visibleSelectedIds];
+    const temp = next[index];
+    next[index] = next[targetIndex];
+    next[targetIndex] = temp;
+    setSelectedIds(next);
   };
 
   const handleRemove = (id: string) => {
@@ -180,26 +186,22 @@ function ShortcutsConfigPage() {
   };
 
   const handleAdd = (id: string) => {
-    if (selectedIds.length >= MAX_SHORTCUTS) {
-      addNotification({
-        title: isHindi ? 'मैक्सिमम लिमिट (12)' : 'Maximum 12 Limit',
-        description: isHindi ? 'आप मैक्सिमम 12 शॉर्टकट्स सेलेक्ट कर सकते हैं।' : 'Maximum 12 shortcuts allowed on the home workspace.',
+    if (visibleSelectedIds.length >= MAX_SHORTCUTS) {
+      showToast({
+        title: isHindi ? 'मैक्सिमम लिमिट (12)' : 'Maximum 12 shortcuts allowed.',
         type: 'warning',
       });
       return;
     }
-    if (!selectedIds.includes(id)) {
-      setSelectedIds((prev) => [...prev, id]);
+    if (!visibleSelectedIds.includes(id)) {
+      setSelectedIds([...visibleSelectedIds, id]);
     }
   };
 
   const handleSave = async () => {
-    if (selectedIds.length === 0) {
-      addNotification({
-        title: isHindi ? 'कम से कम 1 शॉर्टकट चुनें' : 'Select at Least One Shortcut',
-        description: isHindi
-          ? 'डैशबोर्ड लॉन्चपैड के लिए कम से कम एक शॉर्टकट चुनना आवश्यक है।'
-          : 'Please keep at least 1 shortcut selected for your home launchpad.',
+    if (visibleSelectedIds.length === 0) {
+      showToast({
+        title: isHindi ? 'कम से कम 1 शॉर्टकट चुनें' : 'Select at least 1 shortcut.',
         type: 'warning',
       });
       return;
@@ -208,21 +210,18 @@ function ShortcutsConfigPage() {
     setIsSaving(true);
     try {
       await apiClient.patch(API_ENDPOINTS.AUTH.ME, {
-        preferences: { dashboardShortcuts: selectedIds },
+        preferences: { dashboardShortcuts: visibleSelectedIds },
       });
-      setDashboardShortcuts(selectedIds);
+      setDashboardShortcuts(visibleSelectedIds);
+      setSelectedIds(visibleSelectedIds);
       triggerSaveToast();
-      addNotification({
-        title: isHindi ? 'शॉर्टकट्स सेव हुए' : 'Shortcuts Saved',
-        description: isHindi ? 'डैशबोर्ड क्विक एक्शंस सफलतापूर्वक अपडेट हुए।' : 'Active home workspace quick action links persisted to server.',
+      showToast({
+        title: isHindi ? 'शॉर्टकट्स सेव हुए।' : 'Quick shortcuts saved.',
         type: 'success',
       });
     } catch (err) {
-      addNotification({
-        title: 'Sync Failed',
-        description: err instanceof Error ? err.message : 'Unable to save shortcuts to server.',
-        type: 'error',
-      });
+      const msg = err instanceof Error ? err.message : 'Unable to save shortcuts to server.';
+      showToast({ title: msg, type: 'error' });
     } finally {
       setIsSaving(false);
     }
@@ -230,49 +229,46 @@ function ShortcutsConfigPage() {
 
   const handleReset = async () => {
     if (isSaving) return;
-    const defaults = DEFAULT_DASHBOARD_SHORTCUTS.slice(0, MAX_SHORTCUTS);
+    const defaults = DEFAULT_DASHBOARD_SHORTCUTS.filter((id) => accessibleIdSet.has(id)).slice(0, MAX_SHORTCUTS);
+    const nextIds = defaults.length > 0 ? defaults : accessibleShortcuts.slice(0, MAX_SHORTCUTS).map((a) => a.id);
     setIsSaving(true);
     try {
       await apiClient.patch(API_ENDPOINTS.AUTH.ME, {
-        preferences: { dashboardShortcuts: defaults },
+        preferences: { dashboardShortcuts: DEFAULT_DASHBOARD_SHORTCUTS.slice(0, MAX_SHORTCUTS) },
       });
       resetDashboardShortcuts();
-      setSelectedIds(defaults);
+      setSelectedIds(nextIds);
       triggerSaveToast();
-      addNotification({
-        title: isHindi ? 'डिफ़ॉल्ट रिस्टोर' : 'Defaults Restored',
-        description: isHindi ? 'स्टैंडर्ड 12 क्विक एक्शन शॉर्टकट्स डिफ़ॉल्ट पर रीसेट हुए।' : 'Standard 12 quick action shortcuts reset to default order.',
+      showToast({
+        title: isHindi ? 'डिफ़ॉल्ट शॉर्टकट्स रीस्टोर हुए।' : 'Default shortcuts restored.',
         type: 'info',
       });
     } catch (err) {
-      addNotification({
-        title: 'Reset Failed',
-        description: err instanceof Error ? err.message : 'Unable to persist default shortcuts.',
-        type: 'error',
-      });
+      const msg = err instanceof Error ? err.message : 'Unable to persist default shortcuts.';
+      showToast({ title: msg, type: 'error' });
     } finally {
       setIsSaving(false);
     }
   };
 
   // 1. Active items in sequence
-  const activeShortcutObjects = selectedIds
+  const activeShortcutObjects = visibleSelectedIds
     .map((id) => accessibleShortcuts.find((a) => a.id === id))
     .filter((a): a is ShortcutAction => Boolean(a));
 
   // 2. All shortcuts sorted: active ones on top, inactive ones below
   const sortedAllShortcuts = React.useMemo(() => {
     return [...accessibleShortcuts].sort((a, b) => {
-      const aActive = selectedIds.includes(a.id);
-      const bActive = selectedIds.includes(b.id);
+      const aActive = visibleSelectedIds.includes(a.id);
+      const bActive = visibleSelectedIds.includes(b.id);
       if (aActive && !bActive) return -1;
       if (!aActive && bActive) return 1;
       if (aActive && bActive) {
-        return selectedIds.indexOf(a.id) - selectedIds.indexOf(b.id);
+        return visibleSelectedIds.indexOf(a.id) - visibleSelectedIds.indexOf(b.id);
       }
       return 0;
     });
-  }, [selectedIds, accessibleShortcuts]);
+  }, [visibleSelectedIds, accessibleShortcuts]);
 
   // Filtered list for left side
   const filteredSortedShortcuts = React.useMemo(() => {
@@ -306,7 +302,7 @@ function ShortcutsConfigPage() {
             </VFButton>
           </Link>
           <VFBadge variant="primary" className="rounded-[3px] text-[10px] font-bold font-mono">
-            {selectedIds.length} / {MAX_SHORTCUTS} {isHindi ? 'एक्टिव' : 'Active'}
+            {visibleSelectedIds.length} / {MAX_SHORTCUTS} {isHindi ? 'एक्टिव' : 'Active'}
           </VFBadge>
         </div>
 
@@ -323,7 +319,7 @@ function ShortcutsConfigPage() {
           <VFButton
             size="sm"
             onClick={handleSave}
-            disabled={isSaving || !moduleAccessKnown || selectedIds.length === 0}
+            disabled={isSaving || visibleSelectedIds.length === 0}
             className="h-8 rounded-[4px] px-4 text-xs font-bold cursor-pointer"
             leftIcon={<Check className="h-3.5 w-3.5" />}
           >
@@ -395,8 +391,8 @@ function ShortcutsConfigPage() {
               ) : (
               filteredSortedShortcuts.map((action) => {
                 const Icon = action.icon;
-                const isActive = selectedIds.includes(action.id);
-                const activeIndex = selectedIds.indexOf(action.id);
+                const isActive = visibleSelectedIds.includes(action.id);
+                const activeIndex = visibleSelectedIds.indexOf(action.id);
 
                 return (
                   <div
@@ -457,10 +453,10 @@ function ShortcutsConfigPage() {
                       ) : (
                         <button
                           onClick={() => handleAdd(action.id)}
-                          disabled={selectedIds.length >= MAX_SHORTCUTS}
+                          disabled={visibleSelectedIds.length >= MAX_SHORTCUTS}
                           className={cn(
                             "h-7 px-2.5 text-[11px] font-bold rounded-md border flex items-center gap-1 transition-colors shadow-2xs",
-                            selectedIds.length >= MAX_SHORTCUTS
+                            visibleSelectedIds.length >= MAX_SHORTCUTS
                               ? "opacity-30 border-border text-muted-foreground cursor-not-allowed"
                               : "text-primary hover:bg-primary/10 border-primary/40 cursor-pointer"
                           )}
@@ -487,7 +483,7 @@ function ShortcutsConfigPage() {
                   {isHindi ? 'डैशबोर्ड क्विक एक्शंस लॉन्चपैड' : 'Dashboard Quick Actions Launchpad'}
                 </span>
                 <VFBadge variant="success" className="text-[11px] font-mono font-bold">
-                  {selectedIds.length} / {MAX_SHORTCUTS} {isHindi ? 'स्लॉट्स' : 'Slots'}
+                  {visibleSelectedIds.length} / {MAX_SHORTCUTS} {isHindi ? 'स्लॉट्स' : 'Slots'}
                 </VFBadge>
               </div>
             }
@@ -531,10 +527,10 @@ function ShortcutsConfigPage() {
                           <button
                             type="button"
                             onClick={() => handleMove(idx, 'down')}
-                            disabled={idx === selectedIds.length - 1}
+                            disabled={idx === visibleSelectedIds.length - 1}
                             className={cn(
                               "p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-slate-100 cursor-pointer",
-                              idx === selectedIds.length - 1 && "opacity-20 cursor-not-allowed"
+                              idx === visibleSelectedIds.length - 1 && "opacity-20 cursor-not-allowed"
                             )}
                             title={isHindi ? "नीचे मूव करें" : "Move right/down"}
                           >
