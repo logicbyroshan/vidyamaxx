@@ -388,7 +388,6 @@ function AdmissionsWorkspace({
   const [enquiryNotesDraft, setEnquiryNotesDraft] = useState('');
   const [enquiryNextDateDraft, setEnquiryNextDateDraft] = useState('');
   const [enquiryStatusDraft, setEnquiryStatusDraft] = useState<EnquiryStage>('OPEN');
-  const [formError, setFormError] = useState<string | null>(null);
 
   // Unified dynamic form values + photo + checked documents
   const [formValues, setFormValues] = useState<Record<string, string>>({});
@@ -401,7 +400,6 @@ function AdmissionsWorkspace({
   const [admissionNumber, setAdmissionNumber] = useState('');
   const [sectionId, setSectionId] = useState('');
   const [houseName, setHouseName] = useState('');
-  const [actionError, setActionError] = useState<string | null>(null);
 
   // Applicant document upload state (inside detail drawer)
   const [uploadDocType, setUploadDocType] = useState<string>('birth_cert');
@@ -486,7 +484,6 @@ function AdmissionsWorkspace({
     onSuccess: async () => {
       setUploadDocRemarks('');
       if (uploadDocInputRef.current) uploadDocInputRef.current.value = '';
-      setActionError(null);
       showToast({
         type: 'success',
         title: t('Document uploaded', 'दस्तावेज़ अपलोड हो गया'),
@@ -502,7 +499,6 @@ function AdmissionsWorkspace({
         t,
         t('Document upload failed. Check file type and size.', 'दस्तावेज़ अपलोड नहीं हो सका।'),
       );
-      setActionError(msg);
       showToast({
         type: 'error',
         title: t('Upload failed', 'अपलोड असफल रहा'),
@@ -527,8 +523,6 @@ function AdmissionsWorkspace({
     setReturnToMode(null);
     setConvertingEnquiryId(null);
     setConvertingEnquiryNumber(null);
-    setFormError(null);
-    setActionError(null);
   };
 
   const isCreateFormModified = useMemo(() => {
@@ -598,7 +592,6 @@ function AdmissionsWorkspace({
       return { createdId, photoWarning };
     },
     onSuccess: async (result) => {
-      setFormError(null);
       const isApp = createMode === 'application';
       const candidateName = String(formValues.candidate_name || formValues.first_name || '').trim() || '—';
       const gradeLabel =
@@ -640,7 +633,6 @@ function AdmissionsWorkspace({
     },
     onError: (err) => {
       const msg = formatApiError(err, t, t('Could not save record.', 'रिकॉर्ड सेव नहीं हो सका।'));
-      setFormError(msg);
       showToast({
         type: 'error',
         title: t('Could not save record', 'सेव नहीं हो सका'),
@@ -664,7 +656,6 @@ function AdmissionsWorkspace({
       return res.data.enquiry ?? res.data.data ?? null;
     },
     onSuccess: async (updated, vars) => {
-      setActionError(null);
       setConfirmAction(null);
       if (updated) {
         setSelectedEnquiry(updated);
@@ -695,7 +686,6 @@ function AdmissionsWorkspace({
     onError: (err) => {
       setConfirmAction(null);
       const msg = formatApiError(err, t, t('Could not update enquiry.', 'पूछताछ अपडेट नहीं हो सकी।'));
-      setActionError(msg);
       showToast({
         type: 'error',
         title: t('Enquiry update failed', 'अपडेट असफल रहा'),
@@ -712,7 +702,6 @@ function AdmissionsWorkspace({
       const targetName = confirmAction?.description || selectedCandidate?.candidate_name || '';
       const isEnroll = vars.url.endsWith('/enroll/');
       setConfirmAction(null);
-      setActionError(null);
       closeDrawer();
       showToast({
         type: 'success',
@@ -726,7 +715,6 @@ function AdmissionsWorkspace({
     onError: (err) => {
       setConfirmAction(null);
       const msg = formatApiError(err, t, t('Stage action failed.', 'यह कार्रवाई पूर्ण नहीं हो सकी।'));
-      setActionError(msg);
       showToast({
         type: 'error',
         title: t('Action failed', 'कार्रवाई पूर्ण नहीं हो सकी'),
@@ -745,7 +733,6 @@ function AdmissionsWorkspace({
     setConvertingEnquiryId(createTarget === 'application' && seed?.id ? seed.id : null);
     setConvertingEnquiryNumber(createTarget === 'application' && seed?.enquiry_number ? seed.enquiry_number : null);
     setAdmissionCategory('fresh');
-    setFormError(null);
     setReturnToMode(null);
     const defaultSession = sessions.find((s) => s.is_current)?.id ?? sessions[0]?.id ?? '';
     const matchedClassId =
@@ -767,6 +754,10 @@ function AdmissionsWorkspace({
       gender: 'female',
       blood_group: 'O+',
       category_quota: 'General',
+      nationality: 'Indian',
+      student_type: 'Day Scholar',
+      transport_required: 'Own Transport',
+      previous_board: 'Fresh / Not Applicable',
       primary_guardian_relation: 'father',
       source: 'Walk-In',
     };
@@ -790,7 +781,6 @@ function AdmissionsWorkspace({
 
   const openDetailDrawer = (row: Candidate) => {
     setSelectedCandidate(row);
-    setActionError(null);
     setReturnToMode(null);
     setAdmissionNumber('');
     setHouseName('');
@@ -811,7 +801,6 @@ function AdmissionsWorkspace({
     setEnquiryStatusDraft(normalizeEnquiryStatus(row.status));
     setEnquiryNotesDraft(row.follow_up_notes || '');
     setEnquiryNextDateDraft(row.next_follow_up_date || '');
-    setActionError(null);
     setReturnToMode(null);
     setDrawerMode('enquiry-detail');
   };
@@ -876,7 +865,6 @@ function AdmissionsWorkspace({
     e.preventDefault();
     if (createMode === 'application' && !allowFullAdmissions) return;
     if (createMode === 'enquiry' && !canTaskEnquiriesCreate) return;
-    setFormError(null);
 
     for (const f of activeFormFields) {
       const err = validateSingleField(f);
@@ -892,7 +880,12 @@ function AdmissionsWorkspace({
                   : 3;
           setApplyStep(stepIndex);
         }
-        return setFormError(err);
+        showToast({
+          type: 'error',
+          title: t('Validation error', 'सत्यापन त्रुटि'),
+          description: err,
+        });
+        return;
       }
     }
 
@@ -909,7 +902,7 @@ function AdmissionsWorkspace({
           title: t('Missing required documents', 'अनिवार्य दस्तावेज़ शेष हैं'),
           description: msg,
         });
-        return setFormError(msg);
+        return;
       }
     }
 
@@ -1116,7 +1109,6 @@ function AdmissionsWorkspace({
   const availableSections = selectedGrade?.sections ?? [];
 
   const triggerApprove = (row: Candidate) => {
-    setActionError(null);
     setConfirmAction({
       url: `/admissions/applications/${row.id}/approve/`,
       payload: {},
@@ -1127,10 +1119,10 @@ function AdmissionsWorkspace({
   };
 
   const triggerEnroll = (row: Candidate) => {
-    setActionError(null);
     const adm = admissionNumber.trim();
     if (availableSections.length > 0 && !sectionId) {
-      setActionError(t('Please select a section.', 'कृपया अनुभाग चुनें।'));
+      const msg = t('Please select a section.', 'कृपया अनुभाग चुनें।');
+      showToast({ type: 'error', title: msg });
       return;
     }
     const payload: Record<string, string> = {};
@@ -1508,11 +1500,14 @@ function AdmissionsWorkspace({
           for (const f of getStepFields(stepIdx)) {
             const err = validateSingleField(f);
             if (err) {
-              setFormError(err);
+              showToast({
+                type: 'error',
+                title: t('Please complete required details', 'कृपया आवश्यक विवरण भरें'),
+                description: err,
+              });
               return false;
             }
           }
-          setFormError(null);
           return true;
         };
 
@@ -1536,37 +1531,77 @@ function AdmissionsWorkspace({
         ).length;
 
         return (
-          <>
-            {/* Minimal Single-Row Header */}
-            <VFPageToolbar>
-              <div className="flex items-center gap-2 min-w-0">
-                <VFButton
-                  size="sm"
-                  variant="outline"
-                  className="h-8 rounded-[4px] shrink-0"
-                  leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
-                  onClick={() =>
-                    unsavedGuard.confirmAction(() => {
-                      setViewMode('pipeline');
-                      navigate({ to: '/admissions', search: { view: 'applications' } as never });
-                    })
-                  }
-                >
-                  {t('Back', 'वापस')}
-                </VFButton>
-                <h2 className="text-sm font-bold text-foreground truncate">
-                  {t('New Admission Application', 'नया प्रवेश आवेदन')}
-                </h2>
+          <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+            {/* Stepper serves directly as the single clean header (no redundant Back/title toolbar) */}
+            <div className="w-full shrink-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-[4px] border border-slate-200 bg-white px-3 py-2">
+              {applySteps.map((stepDef, idx) => {
+                const active = idx === safeStep;
+                const completed = idx < safeStep;
+                return (
+                  <div key={stepDef.key} className="flex items-center gap-1.5 shrink-0 flex-1 min-w-[120px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (idx <= safeStep) {
+                          setApplyStep(idx);
+                          return;
+                        }
+                        const firstInvalid = validateUpToStep(idx);
+                        if (firstInvalid !== null) {
+                          setApplyStep(firstInvalid);
+                          return;
+                        }
+                        setApplyStep(idx);
+                      }}
+                      className={cn(
+                        'flex items-center gap-2 px-2 py-1 rounded-[4px] border transition-colors cursor-pointer min-w-0',
+                        active
+                          ? 'bg-slate-100 border-slate-300 text-foreground'
+                          : completed
+                            ? 'border-transparent text-emerald-800 hover:bg-slate-50'
+                            : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-slate-50',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'h-5 w-5 rounded-[3px] text-[11px] font-bold font-mono inline-flex items-center justify-center shrink-0',
+                          active
+                            ? 'bg-primary text-white'
+                            : completed
+                              ? 'bg-emerald-700 text-white'
+                              : 'bg-slate-100 text-slate-600 border border-slate-300',
+                        )}
+                      >
+                        {completed ? <Check className="h-3 w-3" /> : idx + 1}
+                      </span>
+                      <span className={cn('text-xs truncate', active ? 'font-bold' : 'font-semibold')}>
+                        {stepDef.title}
+                      </span>
+                    </button>
+                    {idx < applySteps.length - 1 && (
+                      <div className="flex-1 flex items-center justify-end min-w-[12px]">
+                        <ChevronRight
+                          className={cn(
+                            'h-3.5 w-3.5 shrink-0',
+                            completed ? 'text-emerald-600' : 'text-slate-300',
+                          )}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              <div className="flex items-center gap-2 shrink-0 pl-2 border-l border-slate-200">
                 {convertingEnquiryNumber && (
-                  <VFBadge variant="primary" className="rounded-[3px] text-[10px] font-mono shrink-0">
-                    {t('From', 'स्रोत')} {convertingEnquiryNumber}
+                  <VFBadge variant="outline" className="rounded-[3px] text-[10px] font-mono shrink-0">
+                    {convertingEnquiryNumber}
                   </VFBadge>
                 )}
+                <span className="text-[11px] font-mono font-semibold text-muted-foreground shrink-0">
+                  {safeStep + 1}/{applySteps.length}
+                </span>
               </div>
-              <span className="text-[11px] font-mono text-muted-foreground shrink-0">
-                {safeStep + 1} / {applySteps.length}
-              </span>
-            </VFPageToolbar>
+            </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
               <form
@@ -1581,81 +1616,8 @@ function AdmissionsWorkspace({
                 }}
                 className="w-full space-y-2.5 pb-3"
               >
-                {/* Concise Single-Row Stepper */}
-                <div className="w-full flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-[4px] border border-border bg-white px-3 py-2">
-                  {applySteps.map((stepDef, idx) => {
-                    const active = idx === safeStep;
-                    const completed = idx < safeStep;
-                    return (
-                      <div key={stepDef.key} className="flex items-center gap-1.5 shrink-0 flex-1 min-w-[120px]">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (idx <= safeStep) {
-                              setFormError(null);
-                              setApplyStep(idx);
-                              return;
-                            }
-                            const firstInvalid = validateUpToStep(idx);
-                            if (firstInvalid !== null) {
-                              setApplyStep(firstInvalid);
-                              return;
-                            }
-                            setFormError(null);
-                            setApplyStep(idx);
-                          }}
-                          className={cn(
-                            'flex items-center gap-2 px-2 py-1 rounded-[4px] border transition-colors cursor-pointer min-w-0',
-                            active
-                              ? 'bg-slate-100 border-slate-300 text-foreground'
-                              : completed
-                                ? 'border-transparent text-emerald-800 hover:bg-slate-50'
-                                : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-slate-50',
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              'h-5 w-5 rounded-[3px] text-[11px] font-bold font-mono inline-flex items-center justify-center shrink-0',
-                              active
-                                ? 'bg-primary text-white'
-                                : completed
-                                  ? 'bg-emerald-700 text-white'
-                                  : 'bg-slate-100 text-slate-600 border border-slate-300',
-                            )}
-                          >
-                            {completed ? <Check className="h-3 w-3" /> : idx + 1}
-                          </span>
-                          <span className={cn('text-xs truncate', active ? 'font-bold' : 'font-semibold')}>
-                            {stepDef.title}
-                          </span>
-                        </button>
-                        {idx < applySteps.length - 1 && (
-                          <div className="flex-1 flex items-center justify-end min-w-[12px]">
-                            <ChevronRight
-                              className={cn(
-                                'h-3.5 w-3.5 shrink-0',
-                                completed ? 'text-emerald-600' : 'text-slate-300',
-                              )}
-                            />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Inline Compact Validation Error */}
-                {formError && (
-                  <div
-                    role="alert"
-                    className="px-3 py-2 rounded-[4px] border border-rose-300 bg-rose-50 text-xs font-medium text-rose-800"
-                  >
-                    {formError}
-                  </div>
-                )}
-
                 {/* Full-Width Step Card */}
-                <div className="w-full rounded-[4px] border border-border bg-white overflow-hidden">
+                <div className="w-full rounded-[4px] border border-slate-200 bg-white overflow-hidden">
                   <div className="px-3.5 py-2 bg-slate-50 border-b border-border flex items-center justify-between gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-foreground">
                       {safeStep + 1}. {currentStepDef.title}
@@ -1704,7 +1666,6 @@ function AdmissionsWorkspace({
                                   type="button"
                                   onClick={() => {
                                     setAdmissionCategory(cat.id);
-                                    setFormError(null);
                                   }}
                                   className={cn(
                                     'h-8 px-3 rounded-[4px] border text-xs font-bold cursor-pointer transition-colors',
@@ -1806,35 +1767,69 @@ function AdmissionsWorkspace({
                           </div>
                         )}
 
-                        <div className="rounded-[4px] border border-slate-200 bg-slate-50/70 p-3 grid grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
-                          <div className="min-w-0">
-                            <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Candidate', 'आवेदक')}</p>
-                            <p className="font-bold text-foreground truncate">{formValues.candidate_name || '—'}</p>
+                        <div className="rounded-[4px] border border-slate-200 bg-slate-50/70 p-3 space-y-3 text-xs">
+                          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Candidate', 'आवेदक')}</p>
+                              <p className="font-bold text-foreground truncate">{formValues.candidate_name || '—'}</p>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Date of Birth', 'जन्म तिथि')}</p>
+                              <p className="font-bold font-mono text-foreground truncate">{formValues.date_of_birth || '—'}</p>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Gender / Blood', 'लिंग / रक्त')}</p>
+                              <p className="font-bold text-foreground truncate capitalize">
+                                {(formValues.gender || '—')} · {(formValues.blood_group || '—')}
+                              </p>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Class', 'कक्षा')}</p>
+                              <p className="font-bold text-foreground truncate">{selectedClassLabel}</p>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Session', 'सत्र')}</p>
+                              <p className="font-bold text-foreground truncate">{selectedSessionLabel}</p>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Category', 'श्रेणी')}</p>
+                              <p className="font-bold text-foreground truncate">
+                                {(() => {
+                                  const c = ADMISSION_CATEGORIES.find((x) => x.id === admissionCategory);
+                                  return c ? (hi ? c.shortLabelHi : c.shortLabel) : '—';
+                                })()}
+                              </p>
+                            </div>
                           </div>
-                          <div className="min-w-0">
-                            <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Class', 'कक्षा')}</p>
-                            <p className="font-bold text-foreground truncate">{selectedClassLabel}</p>
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Session', 'सत्र')}</p>
-                            <p className="font-bold text-foreground truncate">{selectedSessionLabel}</p>
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Guardian', 'अभिभावक')}</p>
-                            <p className="font-bold text-foreground truncate">{formValues.primary_guardian_name || '—'}</p>
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Phone', 'फ़ोन')}</p>
-                            <p className="font-bold font-mono text-foreground truncate">{formValues.guardian_phone || '—'}</p>
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Category', 'श्रेणी')}</p>
-                            <p className="font-bold text-foreground truncate">
-                              {(() => {
-                                const c = ADMISSION_CATEGORIES.find((x) => x.id === admissionCategory);
-                                return c ? (hi ? c.shortLabelHi : c.shortLabel) : '—';
-                              })()}
-                            </p>
+                          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2.5 border-t border-slate-200">
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Guardian', 'अभिभावक')}</p>
+                              <p className="font-bold text-foreground truncate">{formValues.primary_guardian_name || '—'}</p>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Phone', 'फ़ोन')}</p>
+                              <p className="font-bold font-mono text-foreground truncate">{formValues.guardian_phone || '—'}</p>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold uppercase text-muted-foreground">{t("Mother's Name", 'माता का नाम')}</p>
+                              <p className="font-bold text-foreground truncate">{formValues.mother_name || '—'}</p>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Quota / Religion', 'कोटा / धर्म')}</p>
+                              <p className="font-bold text-foreground truncate">
+                                {(formValues.category_quota || '—')} · {(formValues.religion || '—')}
+                              </p>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Prev. School', 'पिछला विद्यालय')}</p>
+                              <p className="font-bold text-foreground truncate">{formValues.previous_school_name || '—'}</p>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('City / PIN', 'शहर / पिन')}</p>
+                              <p className="font-bold text-foreground truncate">
+                                {[formValues.city, formValues.pincode].filter(Boolean).join(' · ') || '—'}
+                              </p>
+                            </div>
                           </div>
                         </div>
                       </>
@@ -1852,7 +1847,6 @@ function AdmissionsWorkspace({
                           className="h-8 rounded-[4px]"
                           leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
                           onClick={() => {
-                            setFormError(null);
                             setApplyStep(safeStep - 1);
                           }}
                         >
@@ -1872,7 +1866,6 @@ function AdmissionsWorkspace({
                             setAdmissionCategory('fresh');
                             setConvertingEnquiryId(null);
                             setConvertingEnquiryNumber(null);
-                            setFormError(null);
                             setApplyStep(0);
                           }}
                         >
@@ -1906,7 +1899,7 @@ function AdmissionsWorkspace({
                 </div>
               </form>
             </div>
-          </>
+          </div>
         );
       })() : (
         <>
@@ -2757,15 +2750,6 @@ function AdmissionsWorkspace({
 
         {drawerMode === 'create' && (
           <form id="admissions-create-form" onSubmit={handleCreateSubmit} className="space-y-2.5">
-            {formError && (
-              <div
-                role="alert"
-                className="p-3 rounded-[4px] border border-destructive/30 bg-destructive/10 text-xs text-destructive"
-              >
-                {formError}
-              </div>
-            )}
-
             {formSections.map((sec) => {
               const fields = activeFormFields.filter((f) => f.section === sec.key);
               if (fields.length === 0) return null;
@@ -2865,15 +2849,6 @@ function AdmissionsWorkspace({
 
         {drawerMode === 'detail' && selectedCandidate && (
           <div className="space-y-2.5">
-            {actionError && (
-              <div
-                role="alert"
-                className="p-3 rounded-[4px] border border-destructive/30 bg-destructive/10 text-xs text-destructive"
-              >
-                {actionError}
-              </div>
-            )}
-
             {/* Concise Journey Stepper */}
             <div className="rounded-[4px] border border-border bg-white px-3.5 py-2.5 flex items-center gap-2">
               {selectedCandidate.stage === 'rejected' ? (
@@ -3224,15 +3199,6 @@ function AdmissionsWorkspace({
         )}
         {drawerMode === 'enquiry-detail' && selectedEnquiry && (
           <div className="space-y-2.5">
-            {actionError && (
-              <div
-                role="alert"
-                className="p-3 rounded-[4px] border border-destructive/30 bg-destructive/10 text-xs text-destructive"
-              >
-                {actionError}
-              </div>
-            )}
-
             {/* Concise 4-Step Enquiry Funnel Stepper */}
             <div className="rounded-[4px] border border-border bg-white px-3 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               {ENQUIRY_FUNNEL_STEPS.map((st, idx) => {

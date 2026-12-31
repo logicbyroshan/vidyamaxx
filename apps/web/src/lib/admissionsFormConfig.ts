@@ -220,7 +220,8 @@ export function mergeFieldsConfig(saved: AdmissionFieldConfig[] | undefined | nu
       required: Boolean(override.enabled && override.required),
     };
   });
-  const customFields = saved.filter((f) => f.isCustom);
+  const defaultKeys = new Set(DEFAULT_ADMISSION_FIELDS.map((d) => `${d.target}:${d.key}`));
+  const customFields = saved.filter((f) => f.isCustom && !defaultKeys.has(`${f.target}:${f.key}`));
   return [...mergedDefaults, ...customFields];
 }
 
@@ -287,14 +288,39 @@ export const DEFAULT_ADMISSION_FIELDS: AdmissionFieldConfig[] = [
   { key: 'gender', label: 'Gender', labelHi: 'लिंग', target: 'application', section: 'candidate', type: 'select', enabled: true, required: false, options: ['female', 'male', 'other'] },
   { key: 'blood_group', label: 'Blood Group', labelHi: 'रक्त समूह', target: 'application', section: 'candidate', type: 'select', enabled: true, required: false, options: ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'] },
   { key: 'category_quota', label: 'Category / Quota', labelHi: 'श्रेणी / कोटा', target: 'application', section: 'candidate', type: 'select', enabled: true, required: false, options: ['General', 'OBC', 'SC', 'ST', 'EWS', 'RTE'] },
+  { key: 'nationality', label: 'Nationality', labelHi: 'राष्ट्रीयता', target: 'application', section: 'candidate', type: 'select', enabled: true, required: false, isCustom: true, options: ['Indian', 'OCI / NRI', 'Other'] },
+  { key: 'religion', label: 'Religion', labelHi: 'धर्म', target: 'application', section: 'candidate', type: 'select', enabled: true, required: false, isCustom: true, options: ['Hindu', 'Muslim', 'Christian', 'Sikh', 'Buddhist', 'Jain', 'Other', 'Prefer not to say'] },
+  { key: 'mother_tongue', label: 'Mother Tongue', labelHi: 'मातृभाषा', target: 'application', section: 'candidate', type: 'text', enabled: true, required: false, isCustom: true, placeholder: 'Hindi / English / Other' },
+  { key: 'birth_place', label: 'Place of Birth', labelHi: 'जन्म स्थान', target: 'application', section: 'candidate', type: 'text', enabled: true, required: false, isCustom: true, placeholder: 'City / District' },
+  { key: 'aadhaar_number', label: 'Student Aadhaar / UID', labelHi: 'छात्र आधार / UID', target: 'application', section: 'candidate', type: 'text', enabled: true, required: false, isCustom: true, placeholder: '12-digit Aadhaar (optional)' },
+  { key: 'apaar_pen_id', label: 'APAAR / PEN ID', labelHi: 'APAAR / PEN आईडी', target: 'application', section: 'candidate', type: 'text', enabled: true, required: false, isCustom: true, placeholder: 'UDISE+ PEN or APAAR ID' },
+  { key: 'student_type', label: 'Student Type', labelHi: 'छात्र प्रकार', target: 'application', section: 'candidate', type: 'select', enabled: true, required: false, isCustom: true, options: ['Day Scholar', 'Transport Opted', 'Hosteller'] },
+  { key: 'medical_notes', label: 'Medical / Allergy Notes', labelHi: 'चिकित्सा / एलर्जी टिप्पणी', target: 'application', section: 'candidate', type: 'textarea', enabled: true, required: false, isCustom: true, placeholder: 'Allergies, chronic conditions, or special needs (if any)' },
+
+  // ── APPLICATION: Guardian & Family Details ──────────────────────────────────
   { key: 'primary_guardian_relation', label: 'Guardian Relationship', labelHi: 'संबंध', target: 'application', section: 'guardian', type: 'select', enabled: true, required: false, options: ['father', 'mother', 'guardian'] },
   { key: 'guardian_email', label: 'Guardian Email', labelHi: 'अभिभावक ईमेल', target: 'application', section: 'guardian', type: 'email', enabled: true, required: false, placeholder: 'parent@example.com' },
-  { key: 'guardian_occupation', label: 'Guardian Occupation', labelHi: 'अभिभावक व्यवसाय', target: 'application', section: 'guardian', type: 'text', enabled: false, required: false, placeholder: 'Engineer / Business' },
+  { key: 'guardian_occupation', label: 'Guardian Occupation', labelHi: 'अभिभावक व्यवसाय', target: 'application', section: 'guardian', type: 'text', enabled: true, required: false, placeholder: 'Service / Business / Self-Employed' },
+  { key: 'mother_name', label: "Mother's Full Name", labelHi: 'माता का पूरा नाम', target: 'application', section: 'guardian', type: 'text', enabled: true, required: false, isCustom: true, placeholder: "Mother's legal name" },
+  { key: 'mother_phone', label: "Mother's Phone", labelHi: 'माता का फ़ोन', target: 'application', section: 'guardian', type: 'tel', enabled: true, required: false, isCustom: true, placeholder: '+91 98100 00001' },
+  { key: 'mother_occupation', label: "Mother's Occupation", labelHi: 'माता का व्यवसाय', target: 'application', section: 'guardian', type: 'text', enabled: true, required: false, isCustom: true, placeholder: 'Homemaker / Service / Business' },
+  { key: 'annual_family_income', label: 'Annual Family Income', labelHi: 'वार्षिक पारिवारिक आय', target: 'application', section: 'guardian', type: 'select', enabled: true, required: false, isCustom: true, options: ['Below ₹2.5 Lakh', '₹2.5 – 5 Lakh', '₹5 – 10 Lakh', '₹10 – 25 Lakh', 'Above ₹25 Lakh', 'Prefer not to say'] },
+  { key: 'emergency_contact_name', label: 'Emergency Contact Name', labelHi: 'आपातकालीन संपर्क नाम', target: 'application', section: 'guardian', type: 'text', enabled: true, required: false, isCustom: true, placeholder: 'Alternate contact person' },
+  { key: 'emergency_contact_phone', label: 'Emergency Contact Phone', labelHi: 'आपातकालीन संपर्क फ़ोन', target: 'application', section: 'guardian', type: 'tel', enabled: true, required: false, isCustom: true, placeholder: '+91 98100 00002' },
+  { key: 'sibling_in_school', label: 'Sibling in This School', labelHi: 'विद्यालय में भाई/बहन', target: 'application', section: 'guardian', type: 'text', enabled: true, required: false, isCustom: true, placeholder: 'Sibling name & class (if any)' },
+
+  // ── APPLICATION: Academic & Address Details ─────────────────────────────────
   { key: 'previous_school_name', label: 'Previous School', labelHi: 'पिछला विद्यालय', target: 'application', section: 'academic', type: 'text', enabled: true, required: false, placeholder: 'Previous school name' },
-  { key: 'previous_score_pct', label: 'Previous Score (%)', labelHi: 'पिछला प्रतिशत (%)', target: 'application', section: 'academic', type: 'number', enabled: false, required: false, placeholder: '88.5' },
+  { key: 'previous_board', label: 'Previous Board', labelHi: 'पिछला बोर्ड', target: 'application', section: 'academic', type: 'select', enabled: true, required: false, isCustom: true, options: ['Fresh / Not Applicable', 'CBSE', 'ICSE', 'State Board', 'IB', 'IGCSE', 'NIOS'] },
+  { key: 'previous_class_passed', label: 'Last Class Passed', labelHi: 'पिछली उत्तीर्ण कक्षा', target: 'application', section: 'academic', type: 'text', enabled: true, required: false, isCustom: true, placeholder: 'e.g. Class 5' },
+  { key: 'previous_score_pct', label: 'Previous Score (%)', labelHi: 'पिछला प्रतिशत (%)', target: 'application', section: 'academic', type: 'number', enabled: true, required: false, placeholder: '88.5' },
+  { key: 'tc_number', label: 'Previous TC Number', labelHi: 'पिछला TC क्रमांक', target: 'application', section: 'academic', type: 'text', enabled: true, required: false, isCustom: true, placeholder: 'Transfer Certificate No. (if any)' },
   { key: 'merit_score', label: 'Entrance / Merit Score', labelHi: 'मेरिट अंक', target: 'application', section: 'academic', type: 'number', enabled: false, required: false, placeholder: '0' },
-  { key: 'city', label: 'City', labelHi: 'शहर', target: 'application', section: 'address', type: 'text', enabled: true, required: false, placeholder: 'New Delhi' },
-  { key: 'address', label: 'Residential Address', labelHi: 'आवासीय पता', target: 'application', section: 'address', type: 'textarea', enabled: true, required: false, placeholder: 'House no., street, locality' },
+  { key: 'transport_required', label: 'Transport Mode', labelHi: 'परिवहन व्यवस्था', target: 'application', section: 'address', type: 'select', enabled: true, required: false, isCustom: true, options: ['Own Transport', 'School Bus', 'Walking / Local'] },
+  { key: 'city', label: 'City / Town', labelHi: 'शहर / कस्बा', target: 'application', section: 'address', type: 'text', enabled: true, required: false, placeholder: 'New Delhi' },
+  { key: 'state', label: 'State / UT', labelHi: 'राज्य / केंद्र शासित प्रदेश', target: 'application', section: 'address', type: 'text', enabled: true, required: false, isCustom: true, placeholder: 'Madhya Pradesh / Delhi' },
+  { key: 'pincode', label: 'PIN Code', labelHi: 'पिन कोड', target: 'application', section: 'address', type: 'text', enabled: true, required: false, isCustom: true, placeholder: '6-digit PIN code' },
+  { key: 'address', label: 'Residential Address', labelHi: 'आवासीय पता', target: 'application', section: 'address', type: 'textarea', enabled: true, required: false, placeholder: 'House no., street, landmark, locality' },
 
   // ── ENQUIRY: Core (Locked) ─────────────────────────────────────────────────
   { key: 'enquiry_number', label: 'Enquiry Number', labelHi: 'पूछताछ क्रमांक', target: 'enquiry', section: 'candidate', type: 'text', enabled: true, required: true, locked: true, placeholder: 'ENQ-2026-102' },
