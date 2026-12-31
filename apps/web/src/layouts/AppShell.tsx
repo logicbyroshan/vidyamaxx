@@ -18,7 +18,6 @@ import { ToastContainer, showToast } from './ToastContainer';
 import IdCardsPage from '../pages/IdCards';
 import AdmissionsPage from '../pages/Admissions';
 import LeavePage from '../pages/Leave';
-import PayrollPage from '../pages/Payroll';
 import CalendarPage from '../pages/Calendar';
 import SchedulerPage from '../pages/Scheduler';
 import ReportCardsPage from '../pages/ReportCards';
@@ -29,7 +28,6 @@ const mergedViews: Record<string, React.ComponentType> = {
   '/id-cards': IdCardsPage,
   '/enquiries': EnquiriesMergedPage,
   '/leave': LeavePage,
-  '/payroll': PayrollPage,
   '/calendar': CalendarPage,
   '/scheduler': SchedulerPage,
   '/report-cards': ReportCardsPage,

@@ -148,6 +148,15 @@ export const SUBVIEW_ROLE_RULES: Record<string, Role[]> = {
   '/examinations?view=analytics': [ROLES.TEACHER],
   '/examinations?view=reports': [ROLES.TEACHER],
 
+  // Payroll subviews (Principal & School Executive with payroll access)
+  '/payroll?view=runs': SCHOOL_ONLY_ROLES,
+  '/payroll?view=heads': SCHOOL_ONLY_ROLES,
+  '/payroll?view=structures': SCHOOL_ONLY_ROLES,
+  '/payroll?view=loans': SCHOOL_ONLY_ROLES,
+  '/payroll?view=monthly': SCHOOL_ONLY_ROLES,
+  '/payroll?view=statutory': SCHOOL_ONLY_ROLES,
+  '/payroll?view=reports': SCHOOL_ONLY_ROLES,
+
   // Fees & Accounting governance (refunds/accounts/periods Principal only; Fee Structure viewable by Principal & Executive)
   '/finance?view=structure': SCHOOL_ONLY_ROLES,
   '/finance?view=refunds': PRINCIPAL_ONLY_ROLES,

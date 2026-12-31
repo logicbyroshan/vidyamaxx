@@ -506,6 +506,29 @@ def delete_payslip_line_item(*, line_item: PayslipLineItem, actor_membership) ->
 
 
 @transaction.atomic
+def delete_draft_payroll_run(*, payroll_run: PayrollRun, actor_membership) -> dict:
+    payroll_run = PayrollRun.objects.select_for_update().select_related("school").get(pk=payroll_run.pk)
+    _assert_draft_run(payroll_run)
+    run_id = str(payroll_run.id)
+    period_label = payroll_run.period_label
+    staff_count = payroll_run.total_staff_count
+    payroll_run.delete()
+    record_audit_event(
+        school_id=payroll_run.school_id,
+        tenant_id=payroll_run.school.tenant_id,
+        actor_user_id=actor_membership.user_id,
+        actor_name=actor_membership.user.full_name,
+        actor_role_label=actor_membership.user_type,
+        category="Finance",
+        action="PAYROLL_RUN_DELETED",
+        target_type="PayrollRun",
+        target_id=run_id,
+        metadata={"period_label": period_label, "staff_count": staff_count},
+    )
+    return {"id": run_id, "deleted": True, "period_label": period_label}
+
+
+@transaction.atomic
 def finalize_payroll_run(
     *,
     payroll_run: PayrollRun,

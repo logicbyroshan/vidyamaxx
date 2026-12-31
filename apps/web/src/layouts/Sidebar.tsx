@@ -111,6 +111,7 @@ interface NavGroup {
 const DEFAULT_ROUTE_VIEW: Record<string, string> = {
   '/attendance': 'overview',
   '/finance': 'overview',
+  '/payroll': 'runs',
   '/examinations': 'overview',
   '/admissions': 'overview',
   '/timetable': 'overview',
@@ -331,6 +332,15 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         labelHi: 'पेरोल',
         route: '/payroll',
         icon: Banknote,
+        children: [
+          { id: 'pay-runs', labelEn: 'Runs & Payslips', labelHi: 'वेतन रन व पेस्लिप', route: '/payroll', search: { view: 'runs' }, icon: Banknote, moduleId: 'payroll', roles: ADMIN_EXEC_ROLES },
+          { id: 'pay-heads', labelEn: 'Salary Heads', labelHi: 'वेतन मद', route: '/payroll', search: { view: 'heads' }, icon: ListPlus, moduleId: 'payroll', roles: ADMIN_EXEC_ROLES },
+          { id: 'pay-structures', labelEn: 'Salary Structures', labelHi: 'वेतन संरचना', route: '/payroll', search: { view: 'structures' }, icon: Layers, moduleId: 'payroll', roles: ADMIN_EXEC_ROLES },
+          { id: 'pay-loans', labelEn: 'Loans & Advances', labelHi: 'ऋण व अग्रिम', route: '/payroll', search: { view: 'loans' }, icon: Wallet, moduleId: 'payroll', roles: ADMIN_EXEC_ROLES },
+          { id: 'pay-monthly', labelEn: 'Monthly Amounts', labelHi: 'मासिक राशि', route: '/payroll', search: { view: 'monthly' }, icon: SlidersHorizontal, moduleId: 'payroll', roles: ADMIN_EXEC_ROLES },
+          { id: 'pay-statutory', labelEn: 'Statutory & Tax', labelHi: 'वैधानिक व कर', route: '/payroll', search: { view: 'statutory' }, icon: Scale, moduleId: 'payroll', roles: ADMIN_EXEC_ROLES },
+          { id: 'pay-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/payroll', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'payroll', roles: ADMIN_EXEC_ROLES },
+        ],
       },
     ],
   },
