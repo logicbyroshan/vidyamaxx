@@ -86,7 +86,9 @@ function StaffProfilePage() {
   const { staffId } = Route.useParams();
   const decodedParam = decodeURIComponent(staffId);
   const navigate = useNavigate();
-  const { addNotification, activeBranchId, activeMembership } = useGlobalStore();
+  const { addNotification, activeBranchId, activeMembership, hasDivisionAccess } = useGlobalStore();
+  const canEditStaff = hasDivisionAccess('staff_hr', 'edit');
+  const canManageStaffExit = hasDivisionAccess('staff_hr', 'manage');
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
 
@@ -140,7 +142,7 @@ function StaffProfilePage() {
     setLoading(true);
     try {
       const [listRes, detailRes] = await Promise.allSettled([
-        apiClient.get(API_ENDPOINTS.STAFF.LIST),
+        apiClient.get(API_ENDPOINTS.STAFF.LIST, { params: { page: 1, page_size: 100 } }),
         decodedParam.includes('-')
           ? apiClient.get<{ data?: ApiStaffRow } | ApiStaffRow>(API_ENDPOINTS.STAFF.DETAIL(decodedParam))
           : Promise.resolve(null),
@@ -627,10 +629,11 @@ function StaffProfilePage() {
             </>
           ) : (
             <>
-              {activeStaffUuid && activeStaff.status !== 'Resigned' && activeStaff.status !== 'Exited' && (
+              {canManageStaffExit && activeStaffUuid && activeStaff.status !== 'Resigned' && activeStaff.status !== 'Exited' && (
                 <VFButton
                   variant="danger"
                   size="sm"
+                  className="h-8"
                   leftIcon={<UserX className="h-3.5 w-3.5" />}
                   onClick={() => {
                     setActiveTab('history');
@@ -640,9 +643,11 @@ function StaffProfilePage() {
                   {isHindi ? 'निकास दर्ज करें' : 'Record Exit'}
                 </VFButton>
               )}
-              <VFButton size="sm" leftIcon={<Edit3 className="h-3.5 w-3.5" />} onClick={handleStartEdit}>
-                {isHindi ? 'संपादित करें' : 'Edit Profile'}
-              </VFButton>
+              {canEditStaff && (
+                <VFButton size="sm" className="h-8" leftIcon={<Edit3 className="h-3.5 w-3.5" />} onClick={handleStartEdit}>
+                  {isHindi ? 'संपादित करें' : 'Edit Profile'}
+                </VFButton>
+              )}
             </>
           )}
         </div>
@@ -769,10 +774,10 @@ function StaffProfilePage() {
               type="button"
               onClick={() => navigate({ to: '/teachers', search: { view: 'attendance' } as never })}
               title={isHindi ? 'स्टाफ उपस्थिति खोलें' : 'Open Staff Attendance'}
-              className="p-2 rounded-[4px] border border-emerald-400 bg-emerald-50 hover:bg-emerald-100 text-left cursor-pointer transition-colors"
+              className="p-2 rounded-[4px] border border-border bg-muted/40 hover:bg-muted text-left cursor-pointer transition-colors"
             >
-              <p className="text-[10px] font-bold uppercase text-emerald-900">{isHindi ? 'उपस्थिति' : 'Attendance'}</p>
-              <p className="text-sm font-black font-mono text-emerald-800 leading-tight mt-0.5">{activeStaff.attendance}</p>
+              <p className="text-[10px] font-bold uppercase text-slate-700">{isHindi ? 'उपस्थिति' : 'Attendance'}</p>
+              <p className="text-sm font-black font-mono text-emerald-700 leading-tight mt-0.5">{activeStaff.attendance}</p>
             </button>
           </div>
         </VFCard>
@@ -884,9 +889,9 @@ function StaffProfilePage() {
           {activeTab === 'academics' && (
             <div className="space-y-2.5">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <VFStatCard title={isHindi ? 'साप्ताहिक भार' : 'Weekly Load'} value={`${activeStaff.weeklyPeriods} / ${activeStaff.maxWeeklyPeriods}`} accentColor="blue" icon={<Calendar />} />
-                <VFStatCard title={isHindi ? 'उपस्थिति' : 'Attendance'} value={activeStaff.attendance} accentColor="emerald" icon={<UserCheck />} />
-                <VFStatCard title={isHindi ? 'शेष अवकाश' : 'Leave Balance'} value={totalLeaveBalance} accentColor="amber" icon={<History />} />
+                <VFStatCard title={isHindi ? 'साप्ताहिक भार' : 'Weekly Load'} value={`${activeStaff.weeklyPeriods} / ${activeStaff.maxWeeklyPeriods}`} accentColor="none" icon={<Calendar />} />
+                <VFStatCard title={isHindi ? 'उपस्थिति' : 'Attendance'} value={activeStaff.attendance} accentColor="none" icon={<UserCheck />} />
+                <VFStatCard title={isHindi ? 'शेष अवकाश' : 'Leave Balance'} value={totalLeaveBalance} accentColor="none" icon={<History />} />
               </div>
 
               {activeStaff.classTeacherOf && (
@@ -972,9 +977,9 @@ function StaffProfilePage() {
           {activeTab === 'payroll' && (
             <div className="space-y-2.5">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <VFStatCard title={isHindi ? 'सकल वेतन' : 'Gross Pay'} value={activeStaff.grossPay} accentColor="blue" icon={<Receipt />} />
-                <VFStatCard title={isHindi ? 'शुद्ध वेतन' : 'Net Take-Home'} value={activeStaff.netPay} accentColor="emerald" icon={<Check />} />
-                <VFStatCard title={isHindi ? 'बैंक खाता' : 'Bank Account'} value={activeStaff.bankAccountNo || '—'} accentColor="primary" icon={<ShieldCheck />} />
+                <VFStatCard title={isHindi ? 'सकल वेतन' : 'Gross Pay'} value={activeStaff.grossPay} accentColor="none" icon={<Receipt />} />
+                <VFStatCard title={isHindi ? 'शुद्ध वेतन' : 'Net Take-Home'} value={activeStaff.netPay} accentColor="none" icon={<Check />} />
+                <VFStatCard title={isHindi ? 'बैंक खाता' : 'Bank Account'} value={activeStaff.bankAccountNo || '—'} accentColor="none" icon={<ShieldCheck />} />
               </div>
 
               <VFCard
@@ -1030,7 +1035,7 @@ function StaffProfilePage() {
                 </div>
               ) : (
                 <>
-                  {showExitPanel && activeStaff.status !== 'Resigned' && activeStaff.status !== 'Exited' && (
+                  {showExitPanel && canManageStaffExit && activeStaff.status !== 'Resigned' && activeStaff.status !== 'Exited' && (
                     <VFCard
                       title={isHindi ? 'स्टाफ़ सेवा निकास रिकॉर्ड दर्ज करें' : 'Record Staff Exit & Clearance'}
                       actions={
@@ -1123,6 +1128,7 @@ function StaffProfilePage() {
                     </VFCard>
                   )}
 
+                  {canEditStaff && (
                   <VFCard title={isHindi ? 'नई HR टिप्पणी / पदोन्नति जोड़ें' : 'Add Staff Remark / Promotion / Transfer'}>
                     <div className="space-y-2">
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1158,6 +1164,7 @@ function StaffProfilePage() {
                       </div>
                     </div>
                   </VFCard>
+                  )}
 
                   <div className="rounded-[4px] border border-border bg-white overflow-hidden">
                     <VFTable className="text-xs border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
@@ -1211,6 +1218,7 @@ function StaffProfilePage() {
                 </div>
               ) : (
                 <>
+                  {canEditStaff && (
                   <VFCard title={isHindi ? 'स्टाफ़ दस्तावेज़ अपलोड करें' : 'Upload Staff Document'}>
                     <div className="space-y-2">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1260,6 +1268,7 @@ function StaffProfilePage() {
                       </div>
                     </div>
                   </VFCard>
+                  )}
 
                   <div className="rounded-[4px] border border-border bg-white overflow-hidden">
                     <VFTable className="text-xs border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">

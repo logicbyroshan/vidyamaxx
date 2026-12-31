@@ -1,9 +1,11 @@
 import * as React from 'react';
 import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from '../hooks/useTranslation';
-import { useGlobalStore } from '../stores/globalStore';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { useGlobalStore, getEffectiveUserRoles } from '../stores/globalStore';
+import { API_ENDPOINTS, ROLES } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
+import { useSchoolModuleSettings } from '../lib/schoolModules';
+import { isWorkspaceTargetAllowed } from '../lib/workspaceAccess';
 import {
   VFPageContainer,
   VFPageToolbar,
@@ -149,7 +151,33 @@ function formatClassDisplay(raw?: string): string {
 
 function TeachingPage() {
   const { t, lang } = useTranslation();
-  const { addNotification, currentUser } = useGlobalStore();
+  const {
+    addNotification,
+    currentUser,
+    activeMembership,
+    memberships,
+    activeBranchId,
+    responsibilities,
+    teacherModules,
+    executiveAccess,
+  } = useGlobalStore();
+  const schoolId = activeMembership?.school_id || currentUser?.active_school_id;
+  const moduleSettings = useSchoolModuleSettings(schoolId || 'platform');
+  const effectiveRoles = getEffectiveUserRoles(activeMembership, memberships, currentUser?.user_type);
+  const isDemo = effectiveRoles.includes(ROLES.DEMO);
+  const accessOptions = React.useMemo(
+    () => ({
+      effectiveRoles,
+      responsibilities,
+      teacherModules,
+      executiveAccess,
+      disabledModules: isDemo ? [] : moduleSettings.data?.disabled,
+      moduleAccessKnown: isDemo || !schoolId || Boolean(moduleSettings.data),
+    }),
+    [effectiveRoles, responsibilities, teacherModules, executiveAccess, isDemo, schoolId, moduleSettings.data],
+  );
+  const canAccessTeaching = isWorkspaceTargetAllowed('/teaching', accessOptions);
+  const canAccessHomework = isWorkspaceTargetAllowed('/homework', accessOptions, { view: 'review' });
   const location = useLocation();
   const navigate = useNavigate();
   const isHindi = lang === 'hi';
@@ -237,9 +265,13 @@ function TeachingPage() {
   const [liveError, setLiveError] = React.useState<string | null>(null);
   const [isSavingLive, setIsSavingLive] = React.useState(false);
 
-  const loadPlans = React.useCallback(async () => {
+  const loadPlans = React.useCallback(async (signal?: AbortSignal) => {
     try {
-      const res = await apiClient.get(API_ENDPOINTS.TEACHING.LESSON_PLANS);
+      const res = await apiClient.get(API_ENDPOINTS.TEACHING.LESSON_PLANS, {
+        params: { page_size: 100 },
+        signal,
+      });
+      if (signal?.aborted) return;
       const rows = extractApiList<{
         id: string;
         plan_code: string;
@@ -274,22 +306,29 @@ function TeachingPage() {
         }))
       );
     } catch {
-      setPlans([]);
+      if (!signal?.aborted) setPlans([]);
     }
   }, []);
 
-  const loadCustomFields = React.useCallback(async () => {
+  const loadCustomFields = React.useCallback(async (signal?: AbortSignal) => {
     try {
-      const res = await apiClient.get('/api/v1/teaching/lesson-plan-fields/?active_only=true');
-      setCustomFieldDefs(extractApiList<CustomLpFieldDef>(res));
+      const res = await apiClient.get('/api/v1/teaching/lesson-plan-fields/', {
+        params: { active_only: true, page_size: 100 },
+        signal,
+      });
+      if (!signal?.aborted) setCustomFieldDefs(extractApiList<CustomLpFieldDef>(res));
     } catch {
-      setCustomFieldDefs([]);
+      if (!signal?.aborted) setCustomFieldDefs([]);
     }
   }, []);
 
-  const loadDiary = React.useCallback(async () => {
+  const loadDiary = React.useCallback(async (signal?: AbortSignal) => {
     try {
-      const res = await apiClient.get(API_ENDPOINTS.TEACHING.DIARY);
+      const res = await apiClient.get(API_ENDPOINTS.TEACHING.DIARY, {
+        params: { page_size: 100 },
+        signal,
+      });
+      if (signal?.aborted) return;
       const rows = extractApiList<{
         id: string;
         entry_date: string;
@@ -313,13 +352,17 @@ function TeachingPage() {
         }))
       );
     } catch {
-      setDiaryEntries([]);
+      if (!signal?.aborted) setDiaryEntries([]);
     }
   }, []);
 
-  const loadLiveSessions = React.useCallback(async () => {
+  const loadLiveSessions = React.useCallback(async (signal?: AbortSignal) => {
     try {
-      const res = await apiClient.get(API_ENDPOINTS.TEACHING.ONLINE_CLASSES);
+      const res = await apiClient.get(API_ENDPOINTS.TEACHING.ONLINE_CLASSES, {
+        params: { page_size: 100 },
+        signal,
+      });
+      if (signal?.aborted) return;
       const rows = extractApiList<{
         id: string;
         session_code: string;
@@ -350,21 +393,23 @@ function TeachingPage() {
         }))
       );
     } catch {
-      setLiveSessions([]);
+      if (!signal?.aborted) setLiveSessions([]);
     }
   }, []);
 
   React.useEffect(() => {
-    let active = true;
-    loadPlans();
-    loadDiary();
-    loadLiveSessions();
-    loadCustomFields();
+    if (!canAccessTeaching) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void loadPlans(signal);
+    void loadDiary(signal);
+    void loadLiveSessions(signal);
+    void loadCustomFields(signal);
     // Fetch only unique class & subject names for dropdowns (no duplicate timetable view)
     apiClient
-      .get(API_ENDPOINTS.TIMETABLE.ENTRIES)
+      .get(API_ENDPOINTS.TIMETABLE.ENTRIES, { params: { page_size: 100 }, signal })
       .then((res) => {
-        if (!active) return;
+        if (signal.aborted) return;
         const rows = extractApiList<{ class_section_label?: string; subject_name?: string }>(res);
         const cls = Array.from(new Set(rows.map((r) => formatClassDisplay(r.class_section_label)).filter((v) => v !== 'Unassigned'))).sort();
         const subj = Array.from(new Set(rows.map((r) => (r.subject_name || '').trim()).filter(Boolean))).sort();
@@ -372,18 +417,18 @@ function TeachingPage() {
         setAssignedSubjectOptions(subj.map((v) => ({ label: v, value: v })));
       })
       .catch(() => {
-        if (!active) return;
+        if (signal.aborted) return;
         setAssignedClassOptions([]);
         setAssignedSubjectOptions([]);
       });
     return () => {
-      active = false;
+      controller.abort();
     };
-  }, [loadPlans, loadDiary, loadLiveSessions, loadCustomFields]);
+  }, [canAccessTeaching, activeBranchId, schoolId, loadPlans, loadDiary, loadLiveSessions, loadCustomFields]);
 
   React.useEffect(() => {
-    if (activeTab === 'planner') void loadCustomFields();
-  }, [activeTab, loadCustomFields]);
+    if (canAccessTeaching && activeTab === 'planner') void loadCustomFields();
+  }, [canAccessTeaching, activeTab, loadCustomFields]);
 
   const classOptions = React.useMemo(() => {
     if (assignedClassOptions.length > 0) return assignedClassOptions;
@@ -778,6 +823,23 @@ function TeachingPage() {
     if (status === 'In Progress') return 'warning';
     return 'outline';
   };
+
+  if (!canAccessTeaching && !(activeTab === 'homework' && canAccessHomework)) {
+    return (
+      <VFPageContainer>
+        <VFEmptyState
+          compact
+          icon={<BookOpenCheck className="h-5 w-5" />}
+          title={isHindi ? 'पहुँच प्रतिबंधित' : 'Access Restricted'}
+          description={
+            isHindi
+              ? 'इस मॉड्यूल के लिए आपको अनुमति नहीं दी गई है।'
+              : 'You do not have access to this teaching workspace module.'
+          }
+        />
+      </VFPageContainer>
+    );
+  }
 
   return (
     <VFPageContainer className="overflow-hidden">
@@ -1369,7 +1431,22 @@ function TeachingPage() {
       {activeTab === 'lp-fields' && (
         <ClassWorkAndFieldsPanel mode="lp-fields" classOptions={classOptions} subjectOptions={subjectOptions} />
       )}
-      {activeTab === 'homework' && <HomeworkPage embedded />}
+      {activeTab === 'homework' && (
+        canAccessHomework ? (
+          <HomeworkPage embedded />
+        ) : (
+          <VFEmptyState
+            compact
+            icon={<BookOpenCheck className="h-5 w-5" />}
+            title={isHindi ? 'होमवर्क मॉड्यूल उपलब्ध नहीं है' : 'Homework Access Restricted'}
+            description={
+              isHindi
+                ? 'आपके खाते के लिए होमवर्क मॉड्यूल सक्षम नहीं है।'
+                : 'Homework is not enabled for your account or school plan.'
+            }
+          />
+        )
+      )}
 
       {/* ── Schedule Live Class Drawer ── */}
       <VFDrawer

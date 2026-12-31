@@ -6,7 +6,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.permissions import (
+    HasWorkDivisionAccess,
     IsAuthenticatedTenantMember,
+    scope_operational_branch,
     effective_roles,
     request_has_role,
     resolve_user_tenant_context,
@@ -196,10 +198,11 @@ class TimetableEntryDetailView(APIView):
 
 class ProxySubstitutionListCreateView(APIView):
     work_division = WorkDivision.TIMETABLE
+    work_submodule = "timetable.substitutions"
     serializer_class = ProxySubstitutionSerializer
 
     def get_permissions(self):
-        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [IsSchoolAdminOnly()]
+        return [IsAuthenticatedTenantMember()] if self.request.method == "GET" else [(IsSchoolAdminOnly | HasWorkDivisionAccess)()]
 
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
@@ -212,6 +215,9 @@ class ProxySubstitutionListCreateView(APIView):
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
         serializer = ProxySubstitutionSerializer(data=request.data)
+        serializer.fields["timetable_entry"].queryset = scope_operational_branch(
+            TimetableEntry.objects.for_school(request.school.id), request
+        )
         serializer.is_valid(raise_exception=True)
         sub = serializer.save(
             school=request.school,
@@ -227,17 +233,21 @@ class ProxySubstitutionListCreateView(APIView):
 
 class ProxySubstitutionDetailView(APIView):
     work_division = WorkDivision.TIMETABLE
+    work_submodule = "timetable.substitutions"
     serializer_class = ProxySubstitutionSerializer
-    permission_classes = [IsSchoolAdminOnly]
+    permission_classes = [IsSchoolAdminOnly | HasWorkDivisionAccess]
 
     def patch(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         sub = get_object_or_404(
-            ProxySubstitution.objects.for_school(request.school.id).for_branch(branch_id),
+            scope_operational_branch(ProxySubstitution.objects.for_school(request.school.id), request),
             id=pk,
         )
         serializer = ProxySubstitutionSerializer(sub, data=request.data, partial=True)
+        serializer.fields["timetable_entry"].queryset = scope_operational_branch(
+            TimetableEntry.objects.for_school(request.school.id), request
+        )
         serializer.is_valid(raise_exception=True)
         updated = serializer.save(updated_by_id=membership.user_id)
         payload = ProxySubstitutionSerializer(updated).data
@@ -247,7 +257,7 @@ class ProxySubstitutionDetailView(APIView):
         resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         sub = get_object_or_404(
-            ProxySubstitution.objects.for_school(request.school.id).for_branch(branch_id),
+            scope_operational_branch(ProxySubstitution.objects.for_school(request.school.id), request),
             id=pk,
         )
         sub.delete()

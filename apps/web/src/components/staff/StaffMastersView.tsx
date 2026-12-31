@@ -30,7 +30,7 @@ import {
   UploadCloud,
   Wallet,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../../layouts/ToastContainer';
 import { useTranslation } from '../../hooks/useTranslation';
 import type { StaffRecord } from '../../lib/personProfiles';
 
@@ -166,17 +166,18 @@ export function StaffMastersView({
       setLtCode('');
       setLtName('');
       queryClient.invalidateQueries({ queryKey: ['hr-leave-types'] });
-      toast.success(tr('Leave type saved.', 'अवकाश प्रकार सहेजा गया।'));
+      showToast({ type: 'success', title: tr('Leave type saved.', 'अवकाश प्रकार सहेजा गया।') });
     },
-    onError: (err: Error) => toast.error(err.message || tr('Failed to save leave type.', 'सहेजना विफल रहा।')),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message || tr('Failed to save leave type.', 'सहेजना विफल रहा।') }),
   });
 
   const deleteLeaveType = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`${BASE}/masters/leave-types/${id}/`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hr-leave-types'] });
-      toast.success(tr('Leave type updated.', 'अवकाश प्रकार अपडेट हुआ।'));
+      showToast({ type: 'success', title: tr('Leave type updated.', 'अवकाश प्रकार अपडेट हुआ।') });
     },
+    onError: (err: Error) => showToast({ type: 'error', title: err.message || tr('Failed to update leave type.', 'अपडेट विफल रहा।') }),
   });
 
   // ─── 2. Shift Master Form ────────────────────────────────────────────────
@@ -205,17 +206,18 @@ export function StaffMastersView({
       setShCode('');
       setShName('');
       queryClient.invalidateQueries({ queryKey: ['hr-shifts'] });
-      toast.success(tr('Shift master saved.', 'शिफ्ट मास्टर सहेजा गया।'));
+      showToast({ type: 'success', title: tr('Shift master saved.', 'शिफ्ट मास्टर सहेजा गया।') });
     },
-    onError: (err: Error) => toast.error(err.message || tr('Failed to save shift.', 'शिफ्ट सहेजना विफल रहा।')),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message || tr('Failed to save shift.', 'शिफ्ट सहेजना विफल रहा।') }),
   });
 
   const deleteShift = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`${BASE}/masters/shifts/${id}/`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hr-shifts'] });
-      toast.success(tr('Shift updated.', 'शिफ्ट अपडेट हुई।'));
+      showToast({ type: 'success', title: tr('Shift updated.', 'शिफ्ट अपडेट हुई।') });
     },
+    onError: (err: Error) => showToast({ type: 'error', title: err.message || tr('Failed to update shift.', 'शिफ्ट अपडेट विफल रहा।') }),
   });
 
   // ─── 3. Salary Type Master Form ──────────────────────────────────────────
@@ -237,17 +239,18 @@ export function StaffMastersView({
       setStCode('');
       setStName('');
       queryClient.invalidateQueries({ queryKey: ['hr-salary-types'] });
-      toast.success(tr('Salary type saved.', 'वेतन प्रकार सहेजा गया।'));
+      showToast({ type: 'success', title: tr('Salary type saved.', 'वेतन प्रकार सहेजा गया।') });
     },
-    onError: (err: Error) => toast.error(err.message || tr('Failed to save salary type.', 'सहेजना विफल रहा।')),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message || tr('Failed to save salary type.', 'सहेजना विफल रहा।') }),
   });
 
   const deleteSalaryType = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`${BASE}/masters/salary-types/${id}/`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hr-salary-types'] });
-      toast.success(tr('Salary type updated.', 'वेतन प्रकार अपडेट हुआ।'));
+      showToast({ type: 'success', title: tr('Salary type updated.', 'वेतन प्रकार अपडेट हुआ।') });
     },
+    onError: (err: Error) => showToast({ type: 'error', title: err.message || tr('Failed to update salary type.', 'अपडेट विफल रहा।') }),
   });
 
   // ─── 4. Staff Bulk Updates (GOV.UK Check Answers: Select -> Review -> Apply) ─
@@ -292,14 +295,14 @@ export function StaffMastersView({
       setBulkResult(data);
       if (data.mode === 'apply') {
         setBulkStep('done');
-        toast.success(tr(`Applied updates to ${data.applied_count} staff member(s).`, `${data.applied_count} स्टाफ पर बदलाव लागू किए गए।`));
+        showToast({ type: 'success', title: tr(`Applied updates to ${data.applied_count} staff member(s).`, `${data.applied_count} स्टाफ पर बदलाव लागू किए गए।`) });
         onStaffUpdated?.();
       } else {
         setBulkStep('review');
-        toast.info(tr(`Preview ready: ${data.valid_count} valid, ${data.invalid_count} error(s).`, `पूर्वावलोकन तैयार: ${data.valid_count} मान्य।`));
+        showToast({ type: 'info', title: tr(`Preview ready: ${data.valid_count} valid, ${data.invalid_count} error(s).`, `पूर्वावलोकन तैयार: ${data.valid_count} मान्य।`) });
       }
     },
-    onError: (err: Error) => toast.error(err.message || tr('Bulk update failed.', 'बल्क अपडेट विफल रहा।')),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message || tr('Bulk update failed.', 'बल्क अपडेट विफल रहा।') }),
   });
 
   // ─── 5. Geofence Settings ────────────────────────────────────────────────
@@ -335,9 +338,9 @@ export function StaffMastersView({
     mutationFn: async () => apiClient.put(`${BASE}/geofence/`, geoForm),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hr-geofence'] });
-      toast.success(tr('Geofence settings saved for branch.', 'शाखा के लिए जियोफेंस सेटिंग्स सहेजी गईं।'));
+      showToast({ type: 'success', title: tr('Geofence settings saved for branch.', 'शाखा के लिए जियोफेंस सेटिंग्स सहेजी गईं।') });
     },
-    onError: (err: Error) => toast.error(err.message || tr('Failed to save geofence settings.', 'जियोफेंस सहेजना विफल रहा।')),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message || tr('Failed to save geofence settings.', 'जियोफेंस सहेजना विफल रहा।') }),
   });
 
   const leaveTypes = leaveTypesQuery.data ?? [];
@@ -347,13 +350,13 @@ export function StaffMastersView({
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <VFStatCard title={tr('Leave Types', 'अवकाश प्रकार')} value={String(leaveTypes.length)} accentColor="blue" icon={<FileSpreadsheet className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={tr('Shifts', 'शिफ्ट')} value={String(shifts.length)} accentColor="indigo" icon={<Clock className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={tr('Salary Types', 'वेतन प्रकार')} value={String(salaryTypes.length)} accentColor="emerald" icon={<Wallet className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={tr('Leave Types', 'अवकाश प्रकार')} value={String(leaveTypes.length)} accentColor="none" icon={<FileSpreadsheet className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={tr('Shifts', 'शिफ्ट')} value={String(shifts.length)} accentColor="none" icon={<Clock className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={tr('Salary Types', 'वेतन प्रकार')} value={String(salaryTypes.length)} accentColor="none" icon={<Wallet className="h-[18px] w-[18px]" />} />
         <VFStatCard
           title={tr('Geofence Radius', 'जियोफेंस दायरा')}
           value={geoForm.enforce_geofence ? `${geoForm.radius_meters} m` : tr('Optional', 'वैकल्पिक')}
-          accentColor="amber"
+          accentColor="none"
           icon={<MapPin className="h-[18px] w-[18px]" />}
         />
       </div>
@@ -397,7 +400,14 @@ export function StaffMastersView({
               </VFButton>
             </div>
 
-            {leaveTypesQuery.isLoading ? (
+            {leaveTypesQuery.isError ? (
+              <div role="alert" className="flex items-center justify-between gap-2 rounded-[4px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                <span>{tr('Failed to load leave types.', 'अवकाश प्रकार लोड नहीं हो सके।')}</span>
+                <VFButton size="sm" variant="outline" className="h-7 px-2 text-xs bg-white" leftIcon={<RefreshCw className="h-3 w-3" />} onClick={() => void leaveTypesQuery.refetch()}>
+                  {tr('Retry', 'पुनः प्रयास')}
+                </VFButton>
+              </div>
+            ) : leaveTypesQuery.isLoading ? (
               <VFLoadingTable rows={3} cols={6} />
             ) : leaveTypes.length === 0 ? (
               <VFEmptyState compact description="" title={tr('No leave types configured', 'कोई अवकाश प्रकार नहीं')} />
@@ -462,7 +472,14 @@ export function StaffMastersView({
               <VFInput className="h-8" label={tr('Weekly Off Days (comma separated)', 'साप्ताहिक अवकाश')} value={shWeeklyOff} onChange={(e) => setShWeeklyOff(e.target.value)} />
             </div>
 
-            {shiftsQuery.isLoading ? (
+            {shiftsQuery.isError ? (
+              <div role="alert" className="flex items-center justify-between gap-2 rounded-[4px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                <span>{tr('Failed to load shifts.', 'शिफ्ट लोड नहीं हो सकीं।')}</span>
+                <VFButton size="sm" variant="outline" className="h-7 px-2 text-xs bg-white" leftIcon={<RefreshCw className="h-3 w-3" />} onClick={() => void shiftsQuery.refetch()}>
+                  {tr('Retry', 'पुनः प्रयास')}
+                </VFButton>
+              </div>
+            ) : shiftsQuery.isLoading ? (
               <VFLoadingTable rows={3} cols={6} />
             ) : shifts.length === 0 ? (
               <VFEmptyState compact description="" title={tr('No shifts configured', 'कोई शिफ्ट नहीं')} />
@@ -540,7 +557,14 @@ export function StaffMastersView({
               </VFButton>
             </div>
 
-            {salaryTypesQuery.isLoading ? (
+            {salaryTypesQuery.isError ? (
+              <div role="alert" className="flex items-center justify-between gap-2 rounded-[4px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                <span>{tr('Failed to load salary types.', 'वेतन प्रकार लोड नहीं हो सके।')}</span>
+                <VFButton size="sm" variant="outline" className="h-7 px-2 text-xs bg-white" leftIcon={<RefreshCw className="h-3 w-3" />} onClick={() => void salaryTypesQuery.refetch()}>
+                  {tr('Retry', 'पुनः प्रयास')}
+                </VFButton>
+              </div>
+            ) : salaryTypesQuery.isLoading ? (
               <VFLoadingTable rows={3} cols={5} />
             ) : salaryTypes.length === 0 ? (
               <VFEmptyState compact description="" title={tr('No salary types configured', 'कोई वेतन प्रकार नहीं')} />
@@ -813,7 +837,8 @@ export function StaffMastersView({
                   <VFTable>
                     <VFTableHead>
                       <VFTableRow>
-                        <VFTableHeaderCell>{tr('Staff', 'स्टाफ')}</VFTableHeaderCell>
+                        <VFTableHeaderCell>{tr('Emp Code', 'आईडी')}</VFTableHeaderCell>
+                        <VFTableHeaderCell>{tr('Staff Name', 'स्टाफ')}</VFTableHeaderCell>
                         <VFTableHeaderCell>{tr('Field', 'फ़ील्ड')}</VFTableHeaderCell>
                         <VFTableHeaderCell>{tr('Current Value', 'वर्तमान मान')}</VFTableHeaderCell>
                         <VFTableHeaderCell>{tr('Proposed Value', 'प्रस्तावित मान')}</VFTableHeaderCell>
@@ -823,10 +848,8 @@ export function StaffMastersView({
                     <VFTableBody>
                       {diffRows.map((d) => (
                         <VFTableRow key={d.key}>
-                          <VFTableCell>
-                            <span className="font-semibold">{d.staffName}</span>
-                            <span className="block font-mono text-[11px] text-muted-foreground">{d.empCode}</span>
-                          </VFTableCell>
+                          <VFTableCell className="font-mono text-xs text-muted-foreground">{d.empCode}</VFTableCell>
+                          <VFTableCell className="font-semibold">{d.staffName}</VFTableCell>
                           <VFTableCell className="text-xs font-medium">{d.field}</VFTableCell>
                           <VFTableCell className="text-xs text-muted-foreground">{d.fromVal}</VFTableCell>
                           <VFTableCell className="text-xs font-semibold text-emerald-700">{d.toVal}</VFTableCell>
@@ -942,7 +965,8 @@ export function StaffMastersView({
                       <VFTableRow>
                         <VFTableHeaderCell>{tr('Branch', 'शाखा')}</VFTableHeaderCell>
                         <VFTableHeaderCell>{tr('Campus / Office', 'कार्यालय')}</VFTableHeaderCell>
-                        <VFTableHeaderCell>{tr('Coordinates', 'निर्देशांक')}</VFTableHeaderCell>
+                        <VFTableHeaderCell>{tr('Latitude', 'अक्षांश')}</VFTableHeaderCell>
+                        <VFTableHeaderCell>{tr('Longitude', 'देशांतर')}</VFTableHeaderCell>
                         <VFTableHeaderCell align="center">{tr('Radius', 'दायरा')}</VFTableHeaderCell>
                         <VFTableHeaderCell align="center">{tr('Enforced', 'लागू')}</VFTableHeaderCell>
                         <VFTableHeaderCell align="center">{tr('Field Tracking', 'फील्ड ट्रैकिंग')}</VFTableHeaderCell>
@@ -953,7 +977,8 @@ export function StaffMastersView({
                         <VFTableRow key={g.id || idx}>
                           <VFTableCell className="font-semibold text-xs">{g.branch_name || tr('Default', 'मुख्य')}</VFTableCell>
                           <VFTableCell className="text-xs">{g.office_name}</VFTableCell>
-                          <VFTableCell className="font-mono text-xs">{g.latitude}, {g.longitude}</VFTableCell>
+                          <VFTableCell className="font-mono text-xs">{g.latitude}</VFTableCell>
+                          <VFTableCell className="font-mono text-xs">{g.longitude}</VFTableCell>
                           <VFTableCell align="center" className="font-mono text-xs">{g.radius_meters} m</VFTableCell>
                           <VFTableCell align="center"><VFBadge variant={g.enforce_geofence ? 'success' : 'outline'}>{g.enforce_geofence ? tr('Yes', 'हाँ') : tr('No', 'नहीं')}</VFBadge></VFTableCell>
                           <VFTableCell align="center"><VFBadge variant={g.allow_field_tracking ? 'info' : 'outline'}>{g.allow_field_tracking ? tr('Allowed', 'अनुमत') : tr('Off', 'बंद')}</VFBadge></VFTableCell>

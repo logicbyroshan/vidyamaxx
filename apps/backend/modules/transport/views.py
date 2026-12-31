@@ -1,5 +1,7 @@
+import uuid
+
 from django.shortcuts import get_object_or_404
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -29,7 +31,11 @@ class PassList(TransportAccess):
     serializer_class = Assignment
 
     def get(self, request):
-        records = selectors.passes(request).select_related("student")
+        records = (
+            selectors.passes(request)
+            .select_related("student")
+            .order_by("route__route_code", "stop", "student__admission_number")[:500]
+        )
         return Response({"results": PassRecord(records, many=True).data, "routes": selectors.availability(request)})
 
     def post(self, request):
@@ -110,7 +116,7 @@ class TripLocations(TransportAccess):
 class TripRiders(TransportAccess):
     def get(self, request, pk):
         trip = get_object_or_404(selectors.trips(request), pk=pk)
-        riders = selectors.trip_riders(request, trip)
+        riders = selectors.trip_riders(request, trip)[:300]
         return Response({"results": PassRecord(riders, many=True).data})
 
 
@@ -142,5 +148,14 @@ class FamilyLiveTracking(APIView):
         membership = getattr(request, "membership", None)
         if membership is None or not request_has_role(request, UserType.STUDENT, UserType.PARENT):
             raise PermissionDenied("Only linked student and parent accounts can access family live tracking.")
-        results = selectors.family_live_tracking_payload(request)
+        student_id_param = (request.query_params.get("student_id") or "").strip()
+        target_student_id = None
+        if student_id_param:
+            try:
+                target_student_id = uuid.UUID(student_id_param)
+            except ValueError as exc:
+                raise ValidationError({"student_id": "Invalid student_id format."}) from exc
+            if not selectors.family_students(request).filter(id=target_student_id).exists():
+                raise PermissionDenied("You do not have access to this student's transport tracking.")
+        results = selectors.family_live_tracking_payload(request, student_id=target_student_id)
         return Response({"results": results, "is_simulated_alerts": True})

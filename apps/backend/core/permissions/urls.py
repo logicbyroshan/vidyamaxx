@@ -19,7 +19,11 @@ from .account_ops import (
     UserIdReportView,
 )
 
+from .teacher_tasks import TeacherTaskView
+
 urlpatterns = [
+    path("delegation/tasks/", TeacherTaskView.as_view(), name="own-operational-tasks"),
+    path("delegation/tasks/<uuid:membership_id>/", TeacherTaskView.as_view(), name="delegate-operational-tasks"),
     path("responsibilities/", ResponsibilityListCreateView.as_view(), name="responsibility-list-create"),
     path("responsibilities/<uuid:pk>/", ResponsibilityRevokeView.as_view(), name="responsibility-revoke"),
     path("responsibilities/history/", ResponsibilityHistoryView.as_view(), name="responsibility-history"),

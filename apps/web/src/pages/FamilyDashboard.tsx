@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { apiClient } from '@vidyafloww/api';
@@ -64,7 +64,7 @@ import {
   Video,
   Wallet,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../layouts/ToastContainer';
 import { DiscussionBoardPanel } from '../components/academics/DiscussionBoardPanel';
 import { TransportFamilyLivePanel } from '../components/transport/TransportFamilyLivePanel';
 import { BookPdfReader, type ReaderBookItem } from '../components/library/BookPdfReader';
@@ -360,66 +360,75 @@ export function FamilyDashboard() {
   const { view: urlView, setView } = useOptionalViewParam();
   const activeView = parseView(urlView);
 
+  const user = useGlobalStore((s) => s.currentUser);
   const membership = useGlobalStore((s) => s.activeMembership);
   const memberships = useGlobalStore((s) => s.memberships);
   const activeSession = useGlobalStore((s) => s.activeSession);
   const academicSessions = useGlobalStore((s) => s.academicSessions);
-  const isParent = getEffectiveRoles(membership, memberships).includes(ROLES.PARENT);
+  const effectiveRoles = getEffectiveRoles(membership, memberships);
+  const isParent = effectiveRoles.includes(ROLES.PARENT);
+  const isStudentOnly = effectiveRoles.includes(ROLES.STUDENT) && !isParent;
   const activeBranchId = useGlobalStore((s) => s.activeBranchId);
+  const storageScope = `${membership?.school_id ?? 'anon'}:${user?.id ?? 'anon'}`;
+  const accountScopeKey = `${membership?.school_id ?? 'anon'}:${activeBranchId ?? 'all'}:${user?.id ?? 'anon'}:${membership?.id ?? 'anon'}`;
+  const admitStorageKey = `af:admitcards:v1:${storageScope}`;
+  const paySlipsStorageKey = `af:payrequests:v1:${storageScope}`;
+  const consumedStorageKey = `af:econtent:consumed:v1:${storageScope}`;
 
-  const [selectedChildId, setSelectedChildId] = useState<string>('all');
+  const [selectedChildId, setSelectedChildId] = useState<string>(isParent ? 'all' : '');
+  const [knownChildrenState, setKnownChildrenState] = useState<{
+    scope: string;
+    items: PortalChild[];
+  }>({ scope: accountScopeKey, items: [] });
   const [selectedExamKey, setSelectedExamKey] = useState<string>('');
   const [admitExamName, setAdmitExamName] = useState<string>('');
   const [admitSession, setAdmitSession] = useState<string>(activeSession || '2026-2027');
-  const [savedAdmitCards, setSavedAdmitCards] = useState<
-    Array<{
-      id: string;
-      studentId: string;
-      studentName: string;
-      admNo: string;
-      classSection: string;
-      rollNo: string;
-      examName: string;
-      session: string;
-      issuedAt: string;
-    }>
-  >(() => {
+  const readScopedJson = <T,>(key: string, fallback: T): T => {
     try {
-      const raw = typeof window !== 'undefined' ? window.localStorage.getItem('af:admitcards:v1') : null;
-      return raw ? JSON.parse(raw) : [];
+      const raw = typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
+      return raw ? (JSON.parse(raw) as T) : fallback;
     } catch {
-      return [];
+      return fallback;
     }
-  });
+  };
+  type SavedAdmitCard = {
+    id: string;
+    studentId: string;
+    studentName: string;
+    admNo: string;
+    classSection: string;
+    rollNo: string;
+    examName: string;
+    session: string;
+    issuedAt: string;
+  };
+  type SavedPaySlip = {
+    refCode: string;
+    createdAt: string;
+    method: 'upi' | 'online' | 'rtgs' | 'cheque' | 'cash';
+    instrumentRef?: string;
+    totalAmount: number;
+    items: Array<{
+      studentId?: string;
+      invoiceNumber: string;
+      label: string;
+      childName: string;
+      classSection: string;
+      amount: number;
+    }>;
+  };
+  const [savedAdmitCards, setSavedAdmitCards] = useState<SavedAdmitCard[]>(() =>
+    readScopedJson<SavedAdmitCard[]>(admitStorageKey, []),
+  );
   const [selectedPayInvoiceNos, setSelectedPayInvoiceNos] = useState<Record<string, boolean>>({});
   const [activePayKeys, setActivePayKeys] = useState<string[] | null>(null);
   const [payMethod, setPayMethod] = useState<'upi' | 'online' | 'rtgs' | 'cheque' | 'cash'>('upi');
   const [payInstrumentRef, setPayInstrumentRef] = useState('');
   const [isPaySlipOpen, setIsPaySlipOpen] = useState(false);
   const [payRefCode, setPayRefCode] = useState('');
-  const [savedPaySlips, setSavedPaySlips] = useState<
-    Array<{
-      refCode: string;
-      createdAt: string;
-      method: 'upi' | 'online' | 'rtgs' | 'cheque' | 'cash';
-      instrumentRef?: string;
-      totalAmount: number;
-      items: Array<{
-        invoiceNumber: string;
-        label: string;
-        childName: string;
-        classSection: string;
-        amount: number;
-      }>;
-    }>
-  >(() => {
-    try {
-      const raw = typeof window !== 'undefined' ? window.localStorage.getItem('af:payrequests:v1') : null;
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [savedPaySlips, setSavedPaySlips] = useState<SavedPaySlip[]>(() =>
+    readScopedJson<SavedPaySlip[]>(paySlipsStorageKey, []),
+  );
   const [librarySearch, setLibrarySearch] = useState('');
   const [libraryCategory, setLibraryCategory] = useState('all');
   const [libraryPage, setLibraryPage] = useState(1);
@@ -430,15 +439,55 @@ export function FamilyDashboard() {
   const [contentSearch, setContentSearch] = useState('');
   const [wishedNames, setWishedNames] = useState<string[]>([]);
   const [hallTicketDeclared, setHallTicketDeclared] = useState<Record<string, boolean>>({});
-  // E-Content consumption tracker persisted safely per school + student
-  const [consumedMap, setConsumedMap] = useState<Record<string, Record<string, string>>>(() => {
-    try {
-      const raw = typeof window !== 'undefined' ? window.localStorage.getItem('af:econtent:consumed:v1') : null;
-      return raw ? (JSON.parse(raw) as Record<string, Record<string, string>>) : {};
-    } catch {
-      return {};
-    }
-  });
+  // E-Content consumption tracker persisted strictly per school + user + student
+  const [consumedMap, setConsumedMap] = useState<Record<string, Record<string, string>>>(() =>
+    readScopedJson<Record<string, Record<string, string>>>(consumedStorageKey, {}),
+  );
+
+  // Reset all child- and account-scoped UI state whenever user/school/branch/membership changes.
+  useEffect(() => {
+    setSelectedChildId(isParent ? 'all' : '');
+    setKnownChildrenState({ scope: accountScopeKey, items: [] });
+    setSelectedExamKey('');
+    setAdmitExamName('');
+    setSelectedPayInvoiceNos({});
+    setActivePayKeys(null);
+    setIsPaySlipOpen(false);
+    setPayRefCode('');
+    setPayInstrumentRef('');
+    setLibrarySearch('');
+    setLibraryCategory('all');
+    setLibraryPage(1);
+    setReaderBook(null);
+    setActiveWatchItem(null);
+    setSelectedSubject(null);
+    setContentKindFilter('all');
+    setContentSearch('');
+    setWishedNames([]);
+    setHallTicketDeclared({});
+    setSavedAdmitCards(readScopedJson<SavedAdmitCard[]>(admitStorageKey, []));
+    setSavedPaySlips(readScopedJson<SavedPaySlip[]>(paySlipsStorageKey, []));
+    setConsumedMap(readScopedJson<Record<string, Record<string, string>>>(consumedStorageKey, {}));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountScopeKey, isParent]);
+
+  const handleSelectChild = (nextId: string) => {
+    if (!isParent) return;
+    if (nextId === selectedChildId) return;
+    setSelectedChildId(nextId);
+    setSelectedExamKey('');
+    setAdmitExamName('');
+    setSelectedPayInvoiceNos({});
+    setActivePayKeys(null);
+    setIsPaySlipOpen(false);
+    setPayRefCode('');
+    setPayInstrumentRef('');
+    setReaderBook(null);
+    setActiveWatchItem(null);
+    setSelectedSubject(null);
+    setHallTicketDeclared({});
+  };
+
   const markContentConsumed = (studentId: string | undefined, resourceId: string, forceToggle = false) => {
     if (!studentId) return;
     setConsumedMap((prev) => {
@@ -450,7 +499,7 @@ export function FamilyDashboard() {
       }
       const next = { ...prev, [studentId]: forKid };
       try {
-        window.localStorage.setItem('af:econtent:consumed:v1', JSON.stringify(next));
+        window.localStorage.setItem(consumedStorageKey, JSON.stringify(next));
       } catch {
         // Ignore storage quota issues.
       }
@@ -458,25 +507,64 @@ export function FamilyDashboard() {
     });
   };
 
-  const { data, isError, refetch, isFetching } = useQuery({
-    queryKey: ['family-overview', membership?.id, membership?.school_id, activeBranchId],
+  const requestedStudentId =
+    isParent && !isStudentOnly && selectedChildId && selectedChildId !== 'all'
+      ? selectedChildId
+      : undefined;
+
+  const { data, isError, error, refetch, isFetching } = useQuery({
+    queryKey: [
+      'family-overview',
+      membership?.school_id,
+      activeBranchId,
+      user?.id,
+      membership?.id,
+      requestedStudentId ?? 'all',
+    ],
     enabled: Boolean(membership?.school_id),
     gcTime: 0,
     retry: false,
     queryFn: async ({ signal }) => {
       const response = await apiClient.get<{ data: Overview }>('/api/v1/portal/overview/', {
         signal,
+        params: requestedStudentId ? { student_id: requestedStudentId } : undefined,
       });
       return response.data.data;
     },
   });
 
+  useEffect(() => {
+    if (data?.children && !requestedStudentId) {
+      setKnownChildrenState({ scope: accountScopeKey, items: data.children });
+    } else if (data?.children && knownChildrenState.scope !== accountScopeKey) {
+      setKnownChildrenState({ scope: accountScopeKey, items: data.children });
+    }
+  }, [accountScopeKey, data?.children, knownChildrenState.scope, requestedStudentId]);
+
+  const errorStatus = (error as { response?: { status?: number } } | null)?.response?.status;
+  const isForbiddenError = errorStatus === 403;
+
   const allChildren = data?.children ?? [];
-  const hasMultipleChildren = isParent && allChildren.length > 1;
-  const isAllMode = hasMultipleChildren && selectedChildId === 'all';
+  const switcherChildren =
+    knownChildrenState.scope === accountScopeKey && knownChildrenState.items.length > 0
+      ? knownChildrenState.items
+      : allChildren;
+  const hasMultipleChildren = isParent && switcherChildren.length > 1;
+  const isAllMode = isParent && allChildren.length > 1 && selectedChildId === 'all';
   const focusedChild = isAllMode
     ? undefined
-    : allChildren.find((item) => item.id === selectedChildId) ?? allChildren[0];
+    : !isParent || selectedChildId === 'all'
+      ? allChildren.length === 1
+        ? allChildren[0]
+        : undefined
+      : allChildren.find((item) => item.id === selectedChildId);
+  const hasUnauthorizedChildSelection = Boolean(
+    data &&
+      allChildren.length > 0 &&
+      isParent &&
+      selectedChildId !== 'all' &&
+      !focusedChild,
+  );
   const scopeChildren = isAllMode ? allChildren : focusedChild ? [focusedChild] : [];
 
   const currency = new Intl.NumberFormat(hi ? 'hi-IN' : 'en-IN', {
@@ -521,15 +609,26 @@ export function FamilyDashboard() {
     return (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1).replace(/\.0$/, '');
   })();
 
-  const quickTiles = [
-    { label: tr('Live Bus', 'लाइव बस'), icon: Bus, view: 'transport' as PortalView, accent: 'text-amber-700 bg-amber-50 border-amber-200' },
-    { label: tr('E-Library', 'ई-लाइब्रेरी'), icon: BookOpen, view: 'library' as PortalView, accent: 'text-blue-700 bg-blue-50 border-blue-200' },
-    { label: tr('E-Content', 'ई-सामग्री'), icon: Layers, view: 'content' as PortalView, accent: 'text-indigo-700 bg-indigo-50 border-indigo-200' },
-    { label: tr('Birthdays', 'जन्मदिन'), icon: Cake, view: 'birthdays' as PortalView, accent: 'text-rose-700 bg-rose-50 border-rose-200' },
-    { label: tr('Exams & Hall Ticket', 'परीक्षा व प्रवेश पत्र'), icon: GraduationCap, view: 'exams' as PortalView, accent: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
-    { label: tr('Fees', 'फीस'), icon: IndianRupee, view: 'fees' as PortalView, accent: 'text-orange-700 bg-orange-50 border-orange-200' },
-    { label: tr('Circulars', 'नोटिस'), icon: Megaphone, view: 'circulars' as PortalView, accent: 'text-cyan-700 bg-cyan-50 border-cyan-200' },
-    { label: tr('Discussions', 'चर्चा मंच'), icon: MessageSquare, view: 'discussions' as PortalView, accent: 'text-purple-700 bg-purple-50 border-purple-200' },
+  const quickTiles: Array<{
+    key: string;
+    label: string;
+    icon: typeof Bus;
+    route: string;
+    view: string;
+    accent: string;
+  }> = [
+    { key: 'attendance', label: tr('Attendance', 'उपस्थिति'), icon: CalendarCheck, route: '/attendance', view: 'family', accent: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+    { key: 'leaves', label: tr('Leave Requests', 'अवकाश आवेदन'), icon: Calendar, route: '/attendance', view: 'leaves', accent: 'text-amber-700 bg-amber-50 border-amber-200' },
+    { key: 'timetable', label: tr('Timetable', 'समय-सारणी'), icon: Clock, route: '/timetable', view: 'grid', accent: 'text-cyan-700 bg-cyan-50 border-cyan-200' },
+    { key: 'homework', label: tr('Homework', 'होमवर्क'), icon: BookOpenCheck, route: '/homework', view: 'review', accent: 'text-purple-700 bg-purple-50 border-purple-200' },
+    { key: 'fees', label: tr('Fees Status', 'फीस स्थिति'), icon: IndianRupee, route: '/', view: 'fees', accent: 'text-orange-700 bg-orange-50 border-orange-200' },
+    { key: 'fee-history', label: tr('Fee History', 'शुल्क इतिहास'), icon: Receipt, route: '/', view: 'fee-history', accent: 'text-teal-700 bg-teal-50 border-teal-200' },
+    { key: 'exams', label: tr('Exams & Results', 'परीक्षा परिणाम'), icon: GraduationCap, route: '/', view: 'exams', accent: 'text-indigo-700 bg-indigo-50 border-indigo-200' },
+    { key: 'circulars', label: tr('Circulars', 'सूचनाएँ'), icon: Megaphone, route: '/', view: 'circulars', accent: 'text-blue-700 bg-blue-50 border-blue-200' },
+    { key: 'transport', label: tr('Live Bus', 'लाइव बस'), icon: Bus, route: '/', view: 'transport', accent: 'text-amber-700 bg-amber-50 border-amber-200' },
+    { key: 'library', label: tr('E-Library', 'ई-लाइब्रेरी'), icon: BookOpen, route: '/', view: 'library', accent: 'text-blue-700 bg-blue-50 border-blue-200' },
+    { key: 'content', label: tr('E-Content', 'ई-सामग्री'), icon: Layers, route: '/', view: 'content', accent: 'text-indigo-700 bg-indigo-50 border-indigo-200' },
+    { key: 'discussions', label: tr('Discussions', 'चर्चा मंच'), icon: MessageSquare, route: '/', view: 'discussions', accent: 'text-rose-700 bg-rose-50 border-rose-200' },
   ];
 
   const todayIso = new Intl.DateTimeFormat('sv-SE').format(new Date());
@@ -657,7 +756,7 @@ export function FamilyDashboard() {
             <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
-                onClick={() => setSelectedChildId('all')}
+                onClick={() => handleSelectChild('all')}
                 className={cn(
                   'inline-flex items-center gap-2 px-3 py-1.5 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer',
                   isAllMode
@@ -666,10 +765,10 @@ export function FamilyDashboard() {
                 )}
               >
                 <Users className="h-3.5 w-3.5" />
-                {tr(`All Children (${allChildren.length})`, `सभी बच्चे (${allChildren.length})`)}
+                {tr(`All Children (${switcherChildren.length})`, `सभी बच्चे (${switcherChildren.length})`)}
               </button>
-              {allChildren.map((c) => {
-                const isSelected = !isAllMode && focusedChild?.id === c.id;
+              {switcherChildren.map((c) => {
+                const isSelected = selectedChildId === c.id;
                 const feeDue = childFeeTotals(c).due;
                 const attNum = c.attendance_pct !== null && c.attendance_pct !== undefined ? Number(c.attendance_pct) : null;
                 const needsAttention = feeDue > 0 || (attNum !== null && attNum < 75);
@@ -677,7 +776,7 @@ export function FamilyDashboard() {
                   <button
                     key={c.id}
                     type="button"
-                    onClick={() => setSelectedChildId(c.id)}
+                    onClick={() => handleSelectChild(c.id)}
                     className={cn(
                       'inline-flex items-center gap-2 px-3 py-1.5 rounded-[4px] border text-xs transition-colors cursor-pointer',
                       isSelected
@@ -719,13 +818,25 @@ export function FamilyDashboard() {
         {isError || !membership?.school_id ? (
           <VFCard className="border border-destructive/40" bodyClassName="p-2.5 space-y-2">
             <p role="alert" className="text-sm font-medium text-destructive">
-              {tr('School records could not be loaded.', 'स्कूल रिकॉर्ड उपलब्ध नहीं हैं।')}
+              {isForbiddenError
+                ? tr(
+                    'Access denied. You do not have permission to view this student record.',
+                    'पहुँच अस्वीकृत। आपको इस विद्यार्थी रिकॉर्ड को देखने की अनुमति नहीं है।',
+                  )
+                : tr('School records could not be loaded.', 'स्कूल रिकॉर्ड उपलब्ध नहीं हैं।')}
             </p>
-            {membership?.school_id && (
-              <VFButton size="sm" disabled={isFetching} onClick={() => void refetch()}>
-                {tr('Retry', 'पुनः प्रयास करें')}
-              </VFButton>
-            )}
+            <div className="flex items-center gap-2">
+              {isForbiddenError && isParent && selectedChildId !== 'all' && (
+                <VFButton size="sm" variant="outline" onClick={() => handleSelectChild('all')}>
+                  {tr('View Linked Children', 'जुड़े बच्चे देखें')}
+                </VFButton>
+              )}
+              {membership?.school_id && (
+                <VFButton size="sm" disabled={isFetching} onClick={() => void refetch()}>
+                  {tr('Retry', 'पुनः प्रयास करें')}
+                </VFButton>
+              )}
+            </div>
           </VFCard>
         ) : !data ? (
           <VFCard bodyClassName="p-3">
@@ -744,24 +855,63 @@ export function FamilyDashboard() {
               )}
             />
           </VFCard>
+        ) : hasUnauthorizedChildSelection ? (
+          <VFCard className="border border-destructive/40" bodyClassName="p-3 space-y-2">
+            <VFEmptyState
+              compact
+              title={tr('Student access denied', 'विद्यार्थी पहुँच अस्वीकृत')}
+              description={tr(
+                'The selected student is not linked to your account.',
+                'चयनित विद्यार्थी आपके खाते से जुड़ा नहीं है।',
+              )}
+            />
+            {isParent && (
+              <div className="flex justify-center">
+                <VFButton size="sm" variant="outline" onClick={() => handleSelectChild('all')}>
+                  {tr('Return to Linked Children', 'जुड़े बच्चों पर वापस जाएँ')}
+                </VFButton>
+              </div>
+            )}
+          </VFCard>
         ) : activeView === 'discussions' ? (
           <DiscussionBoardPanel compact />
         ) : isExamsGroupView ? (
           /* EXAMS: Controlled by Sidebar Dropdown (Exam Results, Grading System, Admit Card) */
           <div className="space-y-2">
+            <div className="flex items-center gap-1.5 flex-wrap rounded-[4px] border border-border bg-white p-1.5">
+              {(
+                [
+                  { id: 'exams', label: tr('Exam Results', 'परीक्षा परिणाम') },
+                  { id: 'grading', label: tr('Grading System', 'ग्रेडिंग प्रणाली') },
+                  { id: 'admit-card', label: tr('Admit Card', 'प्रवेश पत्र') },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => go('/', { view: tab.id })}
+                  className={cn(
+                    'px-3 py-1 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer',
+                    activeView === tab.id
+                      ? 'bg-primary border-orange-800 text-white'
+                      : 'bg-white border-border text-foreground hover:bg-slate-50',
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
             {activeView === 'exams' ? (
               (() => {
                 // Ensure a parent viewing "All Children" never mixes marks of 2 kids into one marksheet
-                const studentForSheet = isAllMode
-                  ? allChildren.find((c) => (c.exam_marks ?? []).length > 0) ?? allChildren[0]
-                  : focusedChild ?? allChildren[0];
+                const studentForSheet = isAllMode ? undefined : focusedChild;
                 const sheetMarksPool = studentForSheet
                   ? (studentForSheet.exam_marks ?? []).map((m) => ({
                       ...m,
                       childName: studentForSheet.full_name,
                       classSection: studentForSheet.class_section,
                     }))
-                  : flatMarks;
+                  : [];
                 const examOptions = Array.from(
                   new Set(
                     sheetMarksPool
@@ -855,6 +1005,33 @@ export function FamilyDashboard() {
                       </div>
                     </body></html>`);
                 };
+
+                if (isAllMode) {
+                  return (
+                    <VFCard bodyClassName="p-3 space-y-2.5">
+                      <VFEmptyState
+                        compact
+                        title={tr('Select a child to view marksheet', 'अंकतालिका देखने के लिए बच्चा चुनें')}
+                        description={tr(
+                          'Exam results are displayed one student at a time so marks are never mixed.',
+                          'अंक मिश्रित न हों, इसलिए परीक्षा परिणाम एक समय में एक ही बच्चे के दिखाए जाते हैं।',
+                        )}
+                      />
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        {allChildren.map((c) => (
+                          <VFButton
+                            key={c.id}
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleSelectChild(c.id)}
+                          >
+                            {c.full_name} ({c.class_section})
+                          </VFButton>
+                        ))}
+                      </div>
+                    </VFCard>
+                  );
+                }
 
                 return (
                   <>
@@ -1080,14 +1257,21 @@ export function FamilyDashboard() {
                     })}
                   </VFTableBody>
                 </VFTable>
-                <div className="px-3 py-2 border-t border-border bg-slate-50 text-xs text-slate-700 flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                  <span>
-                    {tr(
-                      'Minimum 33% marks are required in each subject to pass the examination.',
-                      'परीक्षा में उत्तीर्ण होने के लिए प्रत्येक विषय में न्यूनतम 33% अंक आवश्यक हैं।',
-                    )}
-                  </span>
+                <div className="px-3 py-2 border-t border-border bg-slate-50 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <span>
+                      {tr(
+                        'Minimum 33% marks are required in each subject to pass the examination.',
+                        'परीक्षा में उत्तीर्ण होने के लिए प्रत्येक विषय में न्यूनतम 33% अंक आवश्यक हैं।',
+                      )}
+                    </span>
+                  </div>
+                  {!(data?.grading_scale && data.grading_scale.length > 0) && (
+                    <span className="text-[11px] text-muted-foreground">
+                      {tr('Standard reference grading scale', 'मानक संदर्भ ग्रेडिंग पैमाना')}
+                    </span>
+                  )}
                 </div>
               </VFCard>
             ) : (
@@ -1148,13 +1332,16 @@ export function FamilyDashboard() {
                   setSavedAdmitCards((prev) => {
                     const next = [newCard, ...prev.filter((item) => item.id !== id)];
                     try {
-                      window.localStorage.setItem('af:admitcards:v1', JSON.stringify(next));
+                      window.localStorage.setItem(admitStorageKey, JSON.stringify(next));
                     } catch {
                       // ignore storage error
                     }
                     return next;
                   });
-                  toast.success(tr('Admit card generated & saved!', 'प्रवेश पत्र तैयार व सेव हो गया!'));
+                  showToast({
+                    type: 'success',
+                    title: tr('Admit card generated & saved!', 'प्रवेश पत्र तैयार व सेव हो गया!'),
+                  });
                   printSavedAdmitCard(newCard);
                 };
 
@@ -1548,6 +1735,7 @@ export function FamilyDashboard() {
                 items: drawerInvoices.map((inv) => {
                   const head = classifyFeeHead(inv);
                   return {
+                    studentId: scopeChildren.find((c) => c.full_name === inv.childName && c.class_section === inv.classSection)?.id,
                     invoiceNumber: inv.invoice_number,
                     label: inv.period_label ? `${head.label} · ${inv.period_label}` : head.label,
                     childName: inv.childName,
@@ -1559,7 +1747,7 @@ export function FamilyDashboard() {
               const next = [record, ...savedPaySlips.filter((s) => s.refCode !== payRefCode)].slice(0, 10);
               setSavedPaySlips(next);
               try {
-                window.localStorage.setItem('af:payrequests:v1', JSON.stringify(next));
+                window.localStorage.setItem(paySlipsStorageKey, JSON.stringify(next));
               } catch {
                 // Ignore storage quota issues.
               }
@@ -1580,7 +1768,10 @@ export function FamilyDashboard() {
                 payRefCode,
                 { isReceipt: false, modeLabel: methodLabels[payMethod], instrumentRef: payInstrumentRef.trim() || undefined },
               );
-              toast.success(tr(`Payment slip ${payRefCode} generated`, `भुगतान पर्ची ${payRefCode} तैयार`));
+              showToast({
+                type: 'success',
+                title: tr(`Payment slip ${payRefCode} generated`, `भुगतान पर्ची ${payRefCode} तैयार`),
+              });
             };
 
             // Build 12-month cards + Exam & Other fee cards for Pay Fees view
@@ -1613,8 +1804,10 @@ export function FamilyDashboard() {
               rowKey: string;
               inv: FlatInv;
               rec?: PortalFeeReceipt;
-              receiptOrInvNo: string;
-              feeLabel: string;
+              receiptNo: string;
+              invoiceNo: string;
+              feeHead: string;
+              periodLabel: string;
               paymentModeRaw: string;
               dateIso: string | null;
               isDueDateLabel: boolean;
@@ -1627,7 +1820,7 @@ export function FamilyDashboard() {
             const historyRows: HistoryRow[] = [];
             flatInvoices.forEach((inv) => {
               const head = classifyFeeHead(inv);
-              const feeLabel = inv.period_label ? `${head.label} · ${inv.period_label}` : head.label;
+              const periodLabel = inv.period_label || inv.payment_plan || '—';
               const assessed = Number(inv.net_assessed_fee_inr ?? inv.due_amount_inr) || 0;
               const totalPaid = Number(inv.paid_amount_inr ?? 0) || 0;
               const due = Number(inv.due_amount_inr) || 0;
@@ -1640,8 +1833,10 @@ export function FamilyDashboard() {
                     rowKey: `${invKey(inv)}-rec-${rec.receipt_number}-${rIdx}`,
                     inv,
                     rec,
-                    receiptOrInvNo: rec.receipt_number,
-                    feeLabel: rec.period_label ? `${head.label} · ${rec.period_label}` : feeLabel,
+                    receiptNo: rec.receipt_number,
+                    invoiceNo: inv.invoice_number,
+                    feeHead: head.label,
+                    periodLabel: rec.period_label || periodLabel,
                     paymentModeRaw: rec.payment_mode || '',
                     dateIso: rec.paid_at || null,
                     isDueDateLabel: false,
@@ -1656,8 +1851,10 @@ export function FamilyDashboard() {
                   historyRows.push({
                     rowKey: `${invKey(inv)}-due-bal`,
                     inv,
-                    receiptOrInvNo: inv.invoice_number,
-                    feeLabel: `${feeLabel} (${tr('Balance', 'बकाया')})`,
+                    receiptNo: '—',
+                    invoiceNo: inv.invoice_number,
+                    feeHead: `${head.label} (${tr('Balance', 'बकाया')})`,
+                    periodLabel,
                     paymentModeRaw: '',
                     dateIso: inv.due_date || inv.created_at || null,
                     isDueDateLabel: Boolean(inv.due_date),
@@ -1672,8 +1869,10 @@ export function FamilyDashboard() {
                 historyRows.push({
                   rowKey: `${invKey(inv)}-inv`,
                   inv,
-                  receiptOrInvNo: inv.invoice_number,
-                  feeLabel,
+                  receiptNo: '—',
+                  invoiceNo: inv.invoice_number,
+                  feeHead: head.label,
+                  periodLabel,
                   paymentModeRaw: inv.latest_payment_mode || '',
                   dateIso: inv.latest_paid_at || inv.due_date || inv.created_at || null,
                   isDueDateLabel: !inv.latest_paid_at && Boolean(inv.due_date),
@@ -1693,9 +1892,69 @@ export function FamilyDashboard() {
               }
             });
             historyRows.sort((a, b) => (b.dateIso ?? '').localeCompare(a.dateIso ?? ''));
+            const totalFeeAssessed = scopeChildren.reduce((s, c) => s + childFeeTotals(c).assessed, 0);
+            const totalFeePaid = scopeChildren.reduce((s, c) => s + childFeeTotals(c).paid, 0);
+            const scopedSavedPaySlips = savedPaySlips.filter((slip) =>
+              slip.items.every((it) =>
+                scopeChildren.some((c) =>
+                  it.studentId ? it.studentId === c.id : it.childName === c.full_name && it.classSection === c.class_section,
+                ),
+              ),
+            );
 
             return (
               <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap rounded-[4px] border border-border bg-white p-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {(
+                      [
+                        { id: 'fee-history', label: tr('Fee History', 'शुल्क इतिहास') },
+                        { id: 'pay-fees', label: tr('Pay Fees', 'शुल्क भुगतान') },
+                      ] as const
+                    ).map((tab) => {
+                      const isActive =
+                        tab.id === 'pay-fees'
+                          ? activeView === 'pay-fees'
+                          : activeView === 'fees' || activeView === 'fee-history';
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => go('/', { view: tab.id })}
+                          className={cn(
+                            'px-3 py-1 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer',
+                            isActive
+                              ? 'bg-primary border-orange-800 text-white'
+                              : 'bg-white border-border text-foreground hover:bg-slate-50',
+                          )}
+                        >
+                          {tab.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <VFStatCard
+                    title={tr('Total Assessed', 'कुल निर्धारित शुल्क')}
+                    value={currency.format(totalFeeAssessed)}
+                    icon={<Receipt className="h-4 w-4" />}
+                    accentColor="none"
+                  />
+                  <VFStatCard
+                    title={tr('Total Paid', 'कुल भुगतान')}
+                    value={currency.format(totalFeePaid)}
+                    icon={<CheckCircle2 className="h-4 w-4" />}
+                    accentColor="none"
+                  />
+                  <VFStatCard
+                    title={tr('Balance Due', 'कुल बकाया')}
+                    value={currency.format(totalFeeDue)}
+                    icon={<IndianRupee className="h-4 w-4" />}
+                    accentColor="none"
+                  />
+                </div>
                 {activeView === 'pay-fees' ? (
                   <>
                     {/* 1. Monthly Fee Cards (Apr - Mar) */}
@@ -1991,7 +2250,7 @@ export function FamilyDashboard() {
                     )}
 
                     {/* Recent Generated Payment Slips */}
-                    {savedPaySlips.length > 0 && (
+                    {scopedSavedPaySlips.length > 0 && (
                       <VFCard bodyClassName="p-0 overflow-hidden">
                         <SectionHeader
                           icon={<Clock className="h-3.5 w-3.5 text-primary" />}
@@ -1999,7 +2258,7 @@ export function FamilyDashboard() {
                         />
                         <div className="p-2.5">
                           <div className="divide-y divide-border rounded-[4px] border border-border bg-white">
-                          {savedPaySlips.slice(0, 5).map((slip) => (
+                          {scopedSavedPaySlips.slice(0, 5).map((slip) => (
                             <div key={slip.refCode} className="px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
@@ -2205,8 +2464,11 @@ export function FamilyDashboard() {
                           <VFTableHead>
                             <VFTableRow>
                               {isAllMode && <VFTableHeaderCell>{tr('Child', 'बच्चा')}</VFTableHeaderCell>}
-                              <VFTableHeaderCell>{tr('Receipt / Inv #', 'रसीद / बिल #')}</VFTableHeaderCell>
-                              <VFTableHeaderCell>{tr('Fee Type / Period', 'शुल्क प्रकार / अवधि')}</VFTableHeaderCell>
+                              {isAllMode && <VFTableHeaderCell>{tr('Class', 'कक्षा')}</VFTableHeaderCell>}
+                              <VFTableHeaderCell>{tr('Receipt #', 'रसीद #')}</VFTableHeaderCell>
+                              <VFTableHeaderCell>{tr('Invoice #', 'बिल #')}</VFTableHeaderCell>
+                              <VFTableHeaderCell>{tr('Fee Head', 'शुल्क शीर्षक')}</VFTableHeaderCell>
+                              <VFTableHeaderCell>{tr('Period', 'अवधि')}</VFTableHeaderCell>
                               <VFTableHeaderCell>{tr('Mode', 'माध्यम')}</VFTableHeaderCell>
                               <VFTableHeaderCell>{tr('Date', 'दिनांक')}</VFTableHeaderCell>
                               <VFTableHeaderCell align="right">{tr('Assessed', 'कुल')}</VFTableHeaderCell>
@@ -2223,19 +2485,26 @@ export function FamilyDashboard() {
                               return (
                                 <VFTableRow key={row.rowKey}>
                                   {isAllMode && (
-                                    <VFTableCell>
-                                      <div className="font-bold text-xs text-foreground">{row.inv.childName}</div>
-                                      <div className="text-[10.5px] text-muted-foreground">{row.inv.classSection}</div>
+                                    <VFTableCell className="font-bold text-xs text-foreground whitespace-nowrap">
+                                      {row.inv.childName}
                                     </VFTableCell>
                                   )}
-                                  <VFTableCell>
-                                    <div className="font-mono text-xs font-bold text-foreground">{row.receiptOrInvNo}</div>
-                                    {row.rec && (
-                                      <div className="font-mono text-[10px] text-muted-foreground">{row.inv.invoice_number}</div>
-                                    )}
+                                  {isAllMode && (
+                                    <VFTableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                                      {row.inv.classSection}
+                                    </VFTableCell>
+                                  )}
+                                  <VFTableCell className="font-mono text-xs font-bold text-foreground whitespace-nowrap">
+                                    {row.receiptNo}
                                   </VFTableCell>
-                                  <VFTableCell className="text-xs font-medium text-foreground max-w-[200px] truncate">
-                                    {row.feeLabel}
+                                  <VFTableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
+                                    {row.invoiceNo}
+                                  </VFTableCell>
+                                  <VFTableCell className="text-xs font-medium text-foreground whitespace-nowrap">
+                                    {row.feeHead}
+                                  </VFTableCell>
+                                  <VFTableCell className="text-xs text-slate-700 whitespace-nowrap">
+                                    {row.periodLabel}
                                   </VFTableCell>
                                   <VFTableCell>
                                     {row.paymentModeRaw ? (
@@ -2317,7 +2586,7 @@ export function FamilyDashboard() {
         ) : activeView === 'transport' ? (
           <div className="flex-1 min-h-0 flex flex-col">
             <TransportFamilyLivePanel
-              scope={`${membership?.id ?? ''}:${membership?.school_id ?? ''}:${activeBranchId ?? ''}:${focusedChild?.id ?? 'all'}`}
+              scope={`${user?.id ?? ''}:${membership?.id ?? ''}:${membership?.school_id ?? ''}:${activeBranchId ?? ''}:${focusedChild?.id ?? 'all'}`}
               showStudentName={isAllMode}
               assignedRoutes={scopeChildren.map((c) => ({
                 id: c.id,
@@ -2397,6 +2666,7 @@ export function FamilyDashboard() {
                         <VFTableHead>
                           <VFTableRow>
                             {isAllMode && <VFTableHeaderCell>{tr('Child', 'बच्चा')}</VFTableHeaderCell>}
+                            {isAllMode && <VFTableHeaderCell>{tr('Class', 'कक्षा')}</VFTableHeaderCell>}
                             <VFTableHeaderCell>{tr('Book Title', 'पुस्तक')}</VFTableHeaderCell>
                             <VFTableHeaderCell>{tr('Due Date', 'वापसी तिथि')}</VFTableHeaderCell>
                             <VFTableHeaderCell align="right">{tr('Status', 'स्थिति')}</VFTableHeaderCell>
@@ -2408,9 +2678,13 @@ export function FamilyDashboard() {
                             return (
                               <VFTableRow key={idx}>
                                 {isAllMode && (
-                                  <VFTableCell>
-                                    <div className="font-bold text-xs text-foreground">{loan.childName}</div>
-                                    <div className="text-[10.5px] text-muted-foreground">{loan.classSection}</div>
+                                  <VFTableCell className="font-bold text-xs text-foreground whitespace-nowrap">
+                                    {loan.childName}
+                                  </VFTableCell>
+                                )}
+                                {isAllMode && (
+                                  <VFTableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                                    {loan.classSection}
                                   </VFTableCell>
                                 )}
                                 <VFTableCell className="font-bold text-foreground">{loan.title}</VFTableCell>
@@ -2633,7 +2907,7 @@ export function FamilyDashboard() {
           /* E-CONTENT: Compact Filter Bar (No unwanted title header, no progress bar) + Dropdowns */
           <div className="space-y-2">
             {(() => {
-              const targetId = focusedChild?.id ?? allChildren[0]?.id;
+              const targetId = focusedChild?.id;
               const watchableQueue: WatchableContentItem[] = activeSubjectItems.map((res) => ({
                 ...res,
                 kind: classifyContentKind(res),
@@ -2962,7 +3236,10 @@ export function FamilyDashboard() {
                         leftIcon={<Heart className={cn('h-3.5 w-3.5', wished && 'fill-rose-500 text-rose-500')} />}
                         onClick={() => {
                           setWishedNames((prev) => [...prev, b.full_name]);
-                          toast.success(tr(`Birthday wish sent for ${firstName}!`, `${firstName} को शुभकामना भेजी गई!`));
+                          showToast({
+                            type: 'success',
+                            title: tr(`Birthday wish sent for ${firstName}!`, `${firstName} को शुभकामना भेजी गई!`),
+                          });
                         }}
                       >
                         {wished ? tr('Wish Sent', 'शुभकामना भेजी') : tr('Send Wish', 'शुभकामना दें')}
@@ -2978,16 +3255,16 @@ export function FamilyDashboard() {
           <>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
               <button type="button" onClick={() => go('/attendance', { view: 'family' })} className="text-left cursor-pointer">
-                <VFStatCard title={tr('Avg Attendance', 'औसत उपस्थिति')} value={avgAttendance !== null ? `${avgAttendance}%` : '—'} icon={<CalendarCheck className="h-4 w-4" />} accentColor="emerald" />
+                <VFStatCard title={tr('Avg Attendance', 'औसत उपस्थिति')} value={avgAttendance !== null ? `${avgAttendance}%` : '—'} icon={<CalendarCheck className="h-4 w-4" />} accentColor="none" />
               </button>
               <button type="button" onClick={() => go('/', { view: 'fees' })} className="text-left cursor-pointer">
-                <VFStatCard title={tr('Total Fees Due', 'कुल बकाया शुल्क')} value={currency.format(totalFeeDue)} icon={<IndianRupee className="h-4 w-4" />} accentColor="amber" />
+                <VFStatCard title={tr('Total Fees Due', 'कुल बकाया शुल्क')} value={currency.format(totalFeeDue)} icon={<IndianRupee className="h-4 w-4" />} accentColor="none" />
               </button>
               <button type="button" onClick={() => go('/homework', { view: 'review' })} className="text-left cursor-pointer">
-                <VFStatCard title={tr('Active Homework', 'कुल गृहकार्य')} value={scopeHomework.length} icon={<BookOpenCheck className="h-4 w-4" />} accentColor="purple" />
+                <VFStatCard title={tr('Active Homework', 'कुल गृहकार्य')} value={scopeHomework.length} icon={<BookOpenCheck className="h-4 w-4" />} accentColor="none" />
               </button>
               <button type="button" onClick={() => go('/', { view: 'library' })} className="text-left cursor-pointer">
-                <VFStatCard title={tr('Children Enrolled', 'नामांकित बच्चे')} value={allChildren.length} description={`${totalLoans} ${tr('library books', 'पुस्तकें')}`} icon={<Users className="h-4 w-4" />} accentColor="blue" />
+                <VFStatCard title={tr('Children Enrolled', 'नामांकित बच्चे')} value={allChildren.length} description={`${totalLoans} ${tr('library books', 'पुस्तकें')}`} icon={<Users className="h-4 w-4" />} accentColor="none" />
               </button>
             </div>
 
@@ -3019,7 +3296,7 @@ export function FamilyDashboard() {
                           {c.transport && (
                             <button
                               type="button"
-                              onClick={() => { setSelectedChildId(c.id); go('/', { view: 'transport' }); }}
+                              onClick={() => { handleSelectChild(c.id); go('/', { view: 'transport' }); }}
                               className="w-full text-left rounded-[4px] border border-amber-300 bg-amber-50/70 hover:bg-amber-50 px-2.5 py-2 flex items-center justify-between gap-2 transition-colors cursor-pointer"
                             >
                               <div className="flex items-center gap-2 min-w-0">
@@ -3075,10 +3352,10 @@ export function FamilyDashboard() {
                       </div>
                       <div className="pt-2 border-t border-border flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5">
-                          <VFButton size="sm" variant="outline" onClick={() => { setSelectedChildId(c.id); go('/', { view: 'fees' }); }}>{tr('Fees', 'फीस')}</VFButton>
-                          <VFButton size="sm" variant="outline" onClick={() => { setSelectedChildId(c.id); go('/', { view: 'exams' }); }}>{tr('Exams', 'परीक्षा')}</VFButton>
+                          <VFButton size="sm" variant="outline" onClick={() => { handleSelectChild(c.id); go('/', { view: 'fees' }); }}>{tr('Fees', 'फीस')}</VFButton>
+                          <VFButton size="sm" variant="outline" onClick={() => { handleSelectChild(c.id); go('/', { view: 'exams' }); }}>{tr('Exams', 'परीक्षा')}</VFButton>
                         </div>
-                        <VFButton size="sm" rightIcon={<ArrowRight className="h-3.5 w-3.5" />} onClick={() => setSelectedChildId(c.id)}>
+                        <VFButton size="sm" rightIcon={<ArrowRight className="h-3.5 w-3.5" />} onClick={() => handleSelectChild(c.id)}>
                           {tr('Open Profile', 'पूरा देखें')}
                         </VFButton>
                       </div>
@@ -3167,9 +3444,9 @@ export function FamilyDashboard() {
                       const Icon = tile.icon;
                       return (
                         <button
-                          key={tile.view}
+                          key={tile.key}
                           type="button"
-                          onClick={() => go('/', { view: tile.view })}
+                          onClick={() => go(tile.route, { view: tile.view })}
                           className="flex items-center gap-2.5 p-2.5 rounded-[4px] border border-border bg-card hover:bg-muted/40 hover:border-primary/40 transition-colors text-left cursor-pointer"
                         >
                           <div className={cn('h-8 w-8 rounded-[4px] border flex items-center justify-center shrink-0', tile.accent)}>
@@ -3193,7 +3470,7 @@ export function FamilyDashboard() {
                   title={tr('Attendance', 'उपस्थिति')}
                   value={focusedChild.attendance_pct !== null && focusedChild.attendance_pct !== undefined ? `${focusedChild.attendance_pct}%` : '—'}
                   icon={<CalendarCheck className="h-4 w-4" />}
-                  accentColor="emerald"
+                  accentColor="none"
                 />
               </button>
               <button type="button" onClick={() => go('/', { view: 'exams' })} className="text-left cursor-pointer">
@@ -3201,7 +3478,7 @@ export function FamilyDashboard() {
                   title={tr('Academic GPA', 'ग्रेड औसत')}
                   value={focusedChild.gpa ?? '—'}
                   icon={<GraduationCap className="h-4 w-4" />}
-                  accentColor="blue"
+                  accentColor="none"
                 />
               </button>
               <button type="button" onClick={() => go('/', { view: 'fees' })} className="text-left cursor-pointer">
@@ -3209,7 +3486,7 @@ export function FamilyDashboard() {
                   title={tr('Fees Due', 'बकाया शुल्क')}
                   value={currency.format(totalFeeDue)}
                   icon={<IndianRupee className="h-4 w-4" />}
-                  accentColor="amber"
+                  accentColor="none"
                 />
               </button>
               <button type="button" onClick={() => go('/homework', { view: 'review' })} className="text-left cursor-pointer">
@@ -3217,7 +3494,7 @@ export function FamilyDashboard() {
                   title={tr('Homework', 'गृहकार्य')}
                   value={scopeHomework.length}
                   icon={<BookOpenCheck className="h-4 w-4" />}
-                  accentColor="purple"
+                  accentColor="none"
                 />
               </button>
             </div>
@@ -3519,9 +3796,9 @@ export function FamilyDashboard() {
                       const Icon = tile.icon;
                       return (
                         <button
-                          key={tile.view}
+                          key={tile.key}
                           type="button"
-                          onClick={() => go('/', { view: tile.view })}
+                          onClick={() => go(tile.route, { view: tile.view })}
                           className="flex items-center gap-2 p-2 rounded-[4px] border border-border bg-white hover:bg-slate-50 hover:border-primary/40 transition-colors text-left cursor-pointer"
                         >
                           <div className={cn('h-7 w-7 rounded-[4px] border flex items-center justify-center shrink-0', tile.accent)}>
@@ -3549,19 +3826,13 @@ export function FamilyDashboard() {
         item={activeWatchItem}
         queue={scopedContent.map((r) => ({ ...r, kind: classifyContentKind(r) }))}
         isHindi={hi}
-        consumedIds={
-          (focusedChild?.id ?? allChildren[0]?.id)
-            ? consumedMap[focusedChild?.id ?? allChildren[0]?.id] ?? {}
-            : {}
-        }
+        consumedIds={focusedChild?.id ? consumedMap[focusedChild.id] ?? {} : {}}
         onSelect={(next) => {
-          const kidId = focusedChild?.id ?? allChildren[0]?.id;
-          markContentConsumed(kidId, next.id);
+          markContentConsumed(focusedChild?.id, next.id);
           setActiveWatchItem(next);
         }}
         onToggleDone={(id) => {
-          const kidId = focusedChild?.id ?? allChildren[0]?.id;
-          markContentConsumed(kidId, id, true);
+          markContentConsumed(focusedChild?.id, id, true);
         }}
         onClose={() => setActiveWatchItem(null)}
       />

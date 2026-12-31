@@ -56,18 +56,23 @@ def family_students(request):
     if membership is None:
         return Student.objects.none()
 
-    if request_has_role(request, UserType.STUDENT):
-        qs = Student.objects.for_school(school.pk).filter(user=request.user, status=Student.Status.ACTIVE)
-    elif request_has_role(request, UserType.PARENT):
+    is_student = request_has_role(request, UserType.STUDENT)
+    is_parent = request_has_role(request, UserType.PARENT)
+    if not (is_student or is_parent):
+        return Student.objects.none()
+
+    scope_q = Q()
+    if is_student:
+        scope_q |= Q(user=request.user)
+    if is_parent:
         student_ids = StudentGuardianLink.objects.filter(
             school_id=school.pk,
             guardian__school_id=school.pk,
             guardian__user=request.user,
             student__school_id=school.pk,
         ).values_list("student_id", flat=True)
-        qs = Student.objects.for_school(school.pk).filter(id__in=student_ids, status=Student.Status.ACTIVE)
-    else:
-        return Student.objects.none()
+        scope_q |= Q(id__in=student_ids)
+    qs = Student.objects.for_school(school.pk).filter(scope_q, status=Student.Status.ACTIVE).distinct()
 
     if branch is not None:
         qs = qs.filter(branch=branch)
@@ -113,13 +118,16 @@ def linked_family_users(school, branch, student):
     return users
 
 
-def family_live_tracking_payload(request):
+def family_live_tracking_payload(request, student_id=None):
     """
     Returns active live-tracked trip info for the requesting STUDENT/PARENT's linked students ONLY.
     Trips with `live_tracking_enabled=False` or `tracking_revoked_at__isnull=False` or `ended_at__isnull=False`
     are strictly excluded.
     """
-    students = list(family_students(request))
+    students_qs = family_students(request)
+    if student_id is not None:
+        students_qs = students_qs.filter(id=student_id)
+    students = list(students_qs[:20])
     if not students:
         return []
 
@@ -129,11 +137,12 @@ def family_live_tracking_payload(request):
         TransportPass.objects.for_school(school.pk)
         .filter(student__in=students)
         .select_related("route", "student")
+        .order_by("route__route_code", "student__full_name")
     )
     if branch is not None:
         pass_qs = pass_qs.filter(branch=branch)
 
-    passes_list = list(pass_qs)
+    passes_list = list(pass_qs[:50])
     if not passes_list:
         return []
 
@@ -147,10 +156,13 @@ def family_live_tracking_payload(request):
             tracking_revoked_at__isnull=True,
         )
         .select_related("route")
+        .order_by("-created_at")
     )
     if branch is not None:
         active_trips = active_trips.filter(branch=branch)
-    trip_by_route = {t.route_id: t for t in active_trips}
+    trip_by_route = {}
+    for t in active_trips[:50]:
+        trip_by_route.setdefault(t.route_id, t)
 
     results = []
     for item in passes_list:

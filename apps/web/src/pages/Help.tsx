@@ -47,7 +47,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../layouts/ToastContainer';
 import { useTranslation } from '../hooks/useTranslation';
 import { getEffectiveUserRoles, useGlobalStore } from '../stores/globalStore';
 import { startSupportSession } from '../lib/supportSession';
@@ -143,8 +143,8 @@ function formatDuration(minutes: number, hi: boolean): string {
 
 function copyText(text: string, label: string) {
   void navigator.clipboard?.writeText(text).then(
-    () => toast.success(`${label} copied`),
-    () => toast.error(`Could not copy ${label}`),
+    () => showToast({ type: 'success', title: `${label} copied` }),
+    () => showToast({ type: 'error', title: `Could not copy ${label}` }),
   );
 }
 
@@ -330,7 +330,7 @@ export default function Help({
       return res.data;
     },
     onSuccess: (created) => {
-      toast.success(tr(`Ticket ${created.ticket_number} submitted.`, `टिकट ${created.ticket_number} सबमिट हुआ।`));
+      showToast({ type: 'success', title: tr(`Ticket ${created.ticket_number} submitted.`, `टिकट ${created.ticket_number} सबमिट हुआ।`) });
       setIsNewTicketOpen(false);
       setNewSubject('');
       setNewDescription('');
@@ -340,7 +340,7 @@ export default function Help({
       void client.invalidateQueries({ queryKey: ['support-tickets'] });
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : tr('Could not submit ticket.', 'टिकट सबमिट नहीं हो सका।'));
+      showToast({ type: 'error', title: err instanceof ApiError ? err.message : tr('Could not submit ticket.', 'टिकट सबमिट नहीं हो सका।') });
     },
   });
 
@@ -363,10 +363,10 @@ export default function Help({
       setReplyFiles([]);
       void client.invalidateQueries({ queryKey: ['support-ticket-detail', selectedTicketId] });
       void client.invalidateQueries({ queryKey: ['support-tickets'] });
-      toast.success(tr('Reply posted.', 'जवाब भेजा गया।'));
+      showToast({ type: 'success', title: tr('Reply posted.', 'जवाब भेजा गया।') });
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : tr('Could not post reply.', 'जवाब नहीं भेजा जा सका।'));
+      showToast({ type: 'error', title: err instanceof ApiError ? err.message : tr('Could not post reply.', 'जवाब नहीं भेजा जा सका।') });
     },
   });
 
@@ -378,10 +378,10 @@ export default function Help({
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['support-ticket-detail', selectedTicketId] });
       void client.invalidateQueries({ queryKey: ['support-tickets'] });
-      toast.success(tr('Ticket updated.', 'टिकट अपडेट हुआ।'));
+      showToast({ type: 'success', title: tr('Ticket updated.', 'टिकट अपडेट हुआ।') });
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : tr('Could not update ticket.', 'टिकट अपडेट नहीं हुआ।'));
+      showToast({ type: 'error', title: err instanceof ApiError ? err.message : tr('Could not update ticket.', 'टिकट अपडेट नहीं हुआ।') });
     },
   });
 
@@ -404,10 +404,10 @@ export default function Help({
       }
       setGrantNote('');
       void client.invalidateQueries({ queryKey: ['support-access-grants'] });
-      toast.success(tr('One-time support code generated.', 'वन-टाइम सपोर्ट कोड जनरेट हुआ।'));
+      showToast({ type: 'success', title: tr('One-time support code generated.', 'वन-टाइम सपोर्ट कोड जनरेट हुआ।') });
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : tr('Could not generate code.', 'कोड जनरेट नहीं हो सका।'));
+      showToast({ type: 'error', title: err instanceof ApiError ? err.message : tr('Could not generate code.', 'कोड जनरेट नहीं हो सका।') });
     },
   });
 
@@ -417,9 +417,9 @@ export default function Help({
       setPendingRevoke(null);
       setIssuedPin(null);
       void client.invalidateQueries({ queryKey: ['support-access-grants'] });
-      toast.success(tr('Support access revoked immediately.', 'सपोर्ट एक्सेस तुरंत रद्द किया गया।'));
+      showToast({ type: 'success', title: tr('Support access revoked immediately.', 'सपोर्ट एक्सेस तुरंत रद्द किया गया।') });
     },
-    onError: () => toast.error(tr('Could not revoke access.', 'एक्सेस रद्द नहीं हो सका।')),
+    onError: () => showToast({ type: 'error', title: tr('Could not revoke access.', 'एक्सेस रद्द नहीं हो सका।') }),
   });
 
   const redeemMutation = useMutation({
@@ -437,20 +437,16 @@ export default function Help({
       ).data,
     onSuccess: async (payload) => {
       await startSupportSession(payload);
-      toast.success(
-        tr(
+      showToast({ type: 'success', title: tr(
           `Support session started for ${payload.target.full_name}.`,
           `${payload.target.full_name} के लिए सपोर्ट सत्र शुरू हुआ।`,
-        ),
-      );
+        ) });
       router?.navigate?.({ to: '/' as never });
     },
     onError: (err) => {
-      toast.error(
-        err instanceof ApiError
+      showToast({ type: 'error', title: err instanceof ApiError
           ? err.message
-          : tr('Invalid user ID or one-time code.', 'यूज़र आईडी या कोड अमान्य है।'),
-      );
+          : tr('Invalid user ID or one-time code.', 'यूज़र आईडी या कोड अमान्य है।') });
     },
   });
 
@@ -466,7 +462,7 @@ export default function Help({
         window.open(url, '_blank', 'noopener,noreferrer');
       }
     } catch {
-      toast.error(tr('Could not load attachment.', 'फ़ाइल लोड नहीं हो सकी।'));
+      showToast({ type: 'error', title: tr('Could not load attachment.', 'फ़ाइल लोड नहीं हो सकी।') });
     }
   };
 
@@ -478,12 +474,12 @@ export default function Help({
     if (!incoming) return;
     const picked = Array.from(incoming);
     if (current.length + picked.length > MAX_FILES) {
-      toast.error(tr(`Up to ${MAX_FILES} files allowed.`, `अधिकतम ${MAX_FILES} फ़ाइलें अनुमत हैं।`));
+      showToast({ type: 'error', title: tr(`Up to ${MAX_FILES} files allowed.`, `अधिकतम ${MAX_FILES} फ़ाइलें अनुमत हैं।`) });
       return;
     }
     const oversized = picked.find((f) => f.size > 5 * 1024 * 1024);
     if (oversized) {
-      toast.error(tr(`${oversized.name} exceeds 5 MB limit.`, `${oversized.name} की सीमा 5 MB से अधिक है।`));
+      showToast({ type: 'error', title: tr(`${oversized.name} exceeds 5 MB limit.`, `${oversized.name} की सीमा 5 MB से अधिक है।`) });
       return;
     }
     setter([...current, ...picked]);

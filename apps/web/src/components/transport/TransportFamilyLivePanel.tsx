@@ -193,7 +193,7 @@ export function TransportFamilyLivePanel({
   // Single clean outer card — NO nested box-inside-box around the map.
   return (
     <VFCard
-      className="rounded-[4px] flex-1 min-h-[420px] flex flex-col overflow-hidden"
+      className="rounded-[4px] border border-border flex-1 min-h-[420px] flex flex-col overflow-hidden"
       bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
     >
       {/* Unified Header Bar */}
@@ -235,7 +235,7 @@ export function TransportFamilyLivePanel({
 
         <div className="flex items-center gap-1.5 flex-wrap shrink-0">
           {trips.length > 1 && (
-            <div className="inline-flex items-center rounded-[3px] border border-border bg-white overflow-hidden">
+            <div className="inline-flex items-center rounded-[4px] border border-border bg-white overflow-hidden">
               {trips.map((tItem, i) => (
                 <button
                   key={`${tItem.trip_id}-${tItem.student_id}`}
@@ -254,15 +254,15 @@ export function TransportFamilyLivePanel({
 
           {trip ? (
             <>
-              <VFBadge variant="success" className="rounded-[3px] text-[10px]">
+              <VFBadge variant="success" className="rounded-[4px] text-[10px]">
                 {tr('LIVE', 'लाइव')}
               </VFBadge>
-              <VFBadge variant="outline" className="rounded-[3px] text-[10px] bg-white">
+              <VFBadge variant="outline" className="rounded-[4px] text-[10px] bg-white">
                 {trip.direction === 'PICKUP' ? tr('Pickup', 'पिकअप') : tr('Drop-off', 'ड्रॉप-ऑफ')}
               </VFBadge>
             </>
           ) : (
-            <VFBadge variant="outline" className="rounded-[3px] text-[10px] bg-white">
+            <VFBadge variant="outline" className="rounded-[4px] text-[10px] bg-white">
               {tr('Auto-refresh 20s', 'हर 20 सेकंड अपडेट')}
             </VFBadge>
           )}
@@ -328,7 +328,7 @@ export function TransportFamilyLivePanel({
                     <div className="w-7 shrink-0 flex flex-col items-center">
                       <span
                         className={cn(
-                          'h-6 w-6 rounded-[3px] border-2 flex items-center justify-center shrink-0',
+                          'h-6 w-6 rounded-[4px] border-2 flex items-center justify-center shrink-0',
                           step.highlight
                             ? 'border-amber-500 bg-amber-50 text-amber-800'
                             : 'border-slate-300 bg-white text-slate-400',
@@ -342,7 +342,7 @@ export function TransportFamilyLivePanel({
                       <div className="min-h-[24px] flex items-center gap-2 flex-wrap">
                         <span className="text-xs font-bold text-slate-800 truncate">{step.label}</span>
                         {step.highlight && (
-                          <VFBadge variant="warning" className="rounded-[3px] text-[9.5px] px-1.5 py-0">
+                          <VFBadge variant="warning" className="rounded-[4px] text-[9.5px] px-1.5 py-0">
                             {tr('Your Stop', 'आपका स्टॉप')}
                           </VFBadge>
                         )}
@@ -400,7 +400,7 @@ export function TransportFamilyLivePanel({
                       </span>
                       <VFBadge
                         variant={trip.latest_location.source === 'BROWSER_GPS' ? 'info' : 'secondary'}
-                        className="rounded-[3px] text-[10px]"
+                        className="rounded-[4px] text-[10px]"
                       >
                         {sourceLabel(trip.latest_location.source)}
                       </VFBadge>
@@ -456,7 +456,7 @@ export function TransportFamilyLivePanel({
                       <div className="w-7 shrink-0 flex flex-col items-center">
                         <span
                           className={cn(
-                            'h-7 w-7 rounded-[3px] border-2 flex items-center justify-center shrink-0',
+                            'h-7 w-7 rounded-[4px] border-2 flex items-center justify-center shrink-0',
                             isPassed
                               ? 'bg-emerald-600 border-emerald-700 text-white'
                               : isCurrent
@@ -499,12 +499,12 @@ export function TransportFamilyLivePanel({
                           </span>
                           <div className="flex items-center gap-1 shrink-0">
                             {isStudentStop && (
-                              <VFBadge variant="warning" className="rounded-[3px] text-[9.5px] px-1.5 py-0">
+                              <VFBadge variant="warning" className="rounded-[4px] text-[9.5px] px-1.5 py-0">
                                 {tr('Your Stop', 'आपका स्टॉप')}
                               </VFBadge>
                             )}
                             {isCurrent && (
-                              <VFBadge variant="default" className="rounded-[3px] text-[9.5px] px-1.5 py-0">
+                              <VFBadge variant="default" className="rounded-[4px] text-[9.5px] px-1.5 py-0">
                                 {tr('Bus Here', 'बस यहाँ')}
                               </VFBadge>
                             )}
@@ -533,7 +533,7 @@ export function TransportFamilyLivePanel({
                   </p>
                   <div className="space-y-1">
                     {trip.pickup_events.slice(0, 3).map((ev) => (
-                      <div key={ev.id} className="flex items-center justify-between gap-2 text-[11px] bg-slate-50 border border-border/70 rounded-[3px] px-2.5 py-1.5">
+                      <div key={ev.id} className="flex items-center justify-between gap-2 text-[11px] bg-slate-50 border border-border rounded-[4px] px-2.5 py-1.5">
                         <span className="font-medium text-foreground truncate">
                           {eventLabel(ev.event_type)}{ev.stop ? ` · ${ev.stop}` : ''}
                         </span>

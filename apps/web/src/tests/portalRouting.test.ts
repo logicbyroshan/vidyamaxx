@@ -59,3 +59,38 @@ it('keeps a student or staff profile link when leaving a module host', () => {
     );
   }
 });
+
+it('redirects Principal, School Executive, Teacher, and Family to their tier hosts and denies unauthorized direct links', () => {
+  expect(portalRedirect(api, main, false, 'PRINCIPAL')).toBe('https://school.vidyafloww.com/');
+  expect(portalRedirect(api, 'https://pay.vidyafloww.com', false, 'PARENT', '/finance')).toBe(
+    'https://portal.vidyafloww.com/',
+  );
+  expect(portalRedirect(api, 'https://pay.vidyafloww.com', false, 'TEACHER', '/finance')).toBe(
+    'https://staff.vidyafloww.com/',
+  );
+  expect(portalRedirect(api, 'https://exams.vidyafloww.com', false, 'SCHOOL_EXECUTIVE', '/examinations')).toBe(
+    'https://school.vidyafloww.com/',
+  );
+  expect(portalRedirect(api, 'https://scheduler.vidyafloww.com', false, 'SCHOOL_EXECUTIVE', '/scheduler')).toBe(
+    'https://school.vidyafloww.com/',
+  );
+  expect(portalRedirect(api, 'https://exams.vidyafloww.com', false, 'PRINCIPAL', '/examinations')).toBe(
+    'https://school.vidyafloww.com/',
+  );
+  expect(portalRedirect(api, 'https://school.vidyafloww.com', false, 'TEACHER', '/examinations')).toBe(
+    'https://exams.vidyafloww.com/examinations',
+  );
+  expect(portalRedirect(api, 'https://school.vidyafloww.com', false, 'PRINCIPAL', '/finance')).toBe(
+    'https://pay.vidyafloww.com/finance',
+  );
+  expect(portalRedirect(api, 'https://school.vidyafloww.com', false, 'SCHOOL_EXECUTIVE', '/admissions')).toBe(
+    'https://admissions.vidyafloww.com/admissions',
+  );
+  expect(preservePortalView('https://admissions.vidyafloww.com/admissions', '/admissions', '?view=enquiries&foo=bar')).toBe(
+    'https://admissions.vidyafloww.com/admissions?view=enquiries',
+  );
+  expect(canAccessRoute('/finance', 'TEACHER')).toBe(false);
+  expect(canAccessRoute('/teachers', 'PARENT')).toBe(false);
+  expect(canAccessRoute('/admissions', 'STUDENT')).toBe(false);
+  expect(canAccessRoute('/examinations', 'SCHOOL_EXECUTIVE')).toBe(false);
+});

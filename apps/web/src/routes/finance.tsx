@@ -15,7 +15,14 @@ function FinanceRoute() {
   const activeView: FeeView = React.useMemo(() => {
     try {
       const v = searchParams.get('view') || '';
-      if (v === 'structure' || v === 'allocation' || v === 'collection' || v === 'refunds' || v === 'reports') {
+      if (
+        v === 'structure' ||
+        v === 'allocation' ||
+        v === 'collection' ||
+        v === 'history' ||
+        v === 'refunds' ||
+        v === 'reports'
+      ) {
         return v;
       }
       if (searchParams.get('adm') || searchParams.get('student')) {

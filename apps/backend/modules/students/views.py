@@ -36,6 +36,7 @@ from .models import (
     Guardian,
     Student,
     StudentDossierFieldConfig,
+    StudentEnrollment,
     StudentGuardianLink,
     StudentLifecycleEvent,
 )
@@ -56,9 +57,11 @@ from .services import (
     assign_students_to_section,
     change_student_lifecycle_status,
     create_student_with_enrollment,
-    promote_student_to_session,
+    get_student_clearance_summary,
+    promote_student_to_session_ex,
     sync_primary_guardian_for_student,
     sync_student_from_primary_guardian,
+    withdraw_student_with_tc,
 )
 
 
@@ -201,7 +204,7 @@ class StudentListCreateView(APIView):
                 | Q(primary_guardian_name__icontains=search)
             )
         from common.pagination import paginate_api_queryset
-        return paginate_api_queryset(
+        resp = paginate_api_queryset(
             request,
             qs,
             StudentSerializer,
@@ -209,6 +212,31 @@ class StudentListCreateView(APIView):
             max_page_size=100,
             fallback_limit=200,
         )
+        check_target_session = (request.query_params.get("check_target_session") or "").strip()
+        if check_target_session:
+            try:
+                import uuid as _uuid
+
+                _uuid.UUID(check_target_session)
+                rows_data = resp.data.get("results") or resp.data.get("data") or []
+                row_ids = [r.get("id") for r in rows_data if r.get("id")]
+                enrolled_map = {}
+                if row_ids:
+                    enrs = (
+                        StudentEnrollment.objects.for_school(request.school.id)
+                        .filter(academic_session_id=check_target_session, student_id__in=row_ids)
+                        .select_related("grade_class", "section")
+                    )
+                    for enr in enrs:
+                        enrolled_map[str(enr.student_id)] = {
+                            "enrollment_status": enr.enrollment_status,
+                            "class_name": enr.grade_class.name if enr.grade_class else "",
+                            "section_name": enr.section.name if enr.section else "",
+                        }
+                resp.data["target_session_enrolled_map"] = enrolled_map
+            except (ValueError, TypeError):
+                pass
+        return resp
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
@@ -496,7 +524,8 @@ class StudentPromoteView(APIView):
             else None
         )
 
-        enrollment = promote_student_to_session(
+        idempotent_flag = str(request.data.get("idempotent", "false")).strip().lower() in ("1", "true", "yes")
+        enrollment, already_promoted = promote_student_to_session_ex(
             student=student,
             target_session=target_session,
             target_grade_class=target_class,
@@ -506,11 +535,13 @@ class StudentPromoteView(APIView):
             final_attendance_pct=d.get("final_attendance_pct"),
             remarks=d.get("remarks", ""),
             actor_membership=membership,
+            idempotent=idempotent_flag,
         )
         enr_payload = StudentEnrollmentSerializer(enrollment).data
         return Response(
             {
                 "success": True,
+                "already_promoted": already_promoted,
                 "data": enr_payload,
                 "student": StudentSerializer(student).data,
                 "enrollment": enr_payload,
@@ -519,30 +550,64 @@ class StudentPromoteView(APIView):
         )
 
 
+class _WithdrawWithTCSerializer(serializers.Serializer):
+    reason = serializers.CharField(required=False, allow_blank=True, default="")
+    remarks = serializers.CharField(required=False, allow_blank=True, default="")
+    leaving_date = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    conduct = serializers.CharField(max_length=40, required=False, allow_blank=True, default="Good")
+    fee_dues_cleared = serializers.CharField(max_length=10, required=False, allow_blank=True, allow_null=True, default=None)
+    qualified_for_promotion = serializers.CharField(max_length=10, required=False, allow_blank=True, default="Yes")
+    dob = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    issue_tc = serializers.BooleanField(required=False, default=False)
+
+
 class StudentWithdrawView(APIView):
     work_division = WorkDivision.STUDENTS
     serializer_class = LifecycleActionSerializer
     permission_classes = [HasWorkDivisionAccess]
 
-    def post(self, request, pk):
-        membership = resolve_user_tenant_context(request, require_school=True)
+    def _get_student(self, request, pk, membership):
         branch_id = getattr(getattr(request, "branch", None), "id", None)
-        student = get_object_or_404(
+        return get_object_or_404(
             _scope_students_for_membership(
                 Student.objects.for_school(request.school.id).for_branch(branch_id), request, membership
             ),
             id=pk,
         )
-        serializer = LifecycleActionSerializer(data=request.data)
+
+    def get(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        student = self._get_student(request, pk, membership)
+        clearance = get_student_clearance_summary(student)
+        return Response({"success": True, "data": clearance, "clearance": clearance})
+
+    def post(self, request, pk):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        student = self._get_student(request, pk, membership)
+        serializer = _WithdrawWithTCSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        updated = change_student_lifecycle_status(
+        d = serializer.validated_data
+        result = withdraw_student_with_tc(
             student=student,
-            new_status=Student.Status.WITHDRAWN,
-            event_type=StudentLifecycleEvent.EventType.WITHDRAWN,
-            reason=serializer.validated_data.get("reason", ""),
+            reason=d.get("reason", ""),
+            remarks=d.get("remarks", ""),
+            leaving_date=d.get("leaving_date", ""),
+            conduct=d.get("conduct", "Good") or "Good",
+            fee_dues_cleared=d.get("fee_dues_cleared"),
+            qualified_for_promotion=d.get("qualified_for_promotion", "Yes") or "Yes",
+            dob=d.get("dob", ""),
+            issue_tc=bool(d.get("issue_tc", False)),
             actor_membership=membership,
         )
-        return Response({"success": True, "student": StudentSerializer(updated).data})
+        return Response(
+            {
+                "success": True,
+                "student": StudentSerializer(result["student"]).data,
+                "certificate": result["certificate"],
+                "clearance": result["clearance"],
+                "already_withdrawn": result["already_withdrawn"],
+            }
+        )
 
 
 class StudentReadmitView(APIView):

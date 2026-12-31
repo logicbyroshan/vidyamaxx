@@ -17,7 +17,7 @@ import {
   Send,
   Upload,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../../layouts/ToastContainer';
 
 export interface FamilyLeaveRecord {
   id: string;
@@ -88,19 +88,19 @@ export function FamilyLeaveApplicationsPanel({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fromDate || !toDate) {
-      toast.error(tr('Please select leave dates.', 'कृपया अवकाश तिथियाँ चुनें।'));
+      showToast({ title: tr('Please select leave dates.', 'कृपया अवकाश तिथियाँ चुनें।'), type: 'error' });
       return;
     }
     if (toDate < fromDate) {
-      toast.error(tr('End date cannot be before start date.', 'अंतिम तिथि आरंभ तिथि से पहले नहीं हो सकती।'));
+      showToast({ title: tr('End date cannot be before start date.', 'अंतिम तिथि आरंभ तिथि से पहले नहीं हो सकती।'), type: 'error' });
       return;
     }
     if (composeMode === 'write' && !reasonNote.trim()) {
-      toast.error(tr('Please enter a reason for leave.', 'कृपया अवकाश का कारण लिखें।'));
+      showToast({ title: tr('Please enter a reason for leave.', 'कृपया अवकाश का कारण लिखें।'), type: 'error' });
       return;
     }
     if (composeMode === 'upload' && !uploadedFile && !reasonNote.trim()) {
-      toast.error(tr('Please upload your leave application or add a short note.', 'कृपया आवेदन पत्र अपलोड करें या संक्षिप्त कारण लिखें।'));
+      showToast({ title: tr('Please upload your leave application or add a short note.', 'कृपया आवेदन पत्र अपलोड करें या संक्षिप्त कारण लिखें।'), type: 'error' });
       return;
     }
 
@@ -123,13 +123,13 @@ export function FamilyLeaveApplicationsPanel({
         to_date: toDate,
         reason: finalReason,
       });
-      toast.success(tr('Leave application submitted for approval.', 'अवकाश आवेदन स्वीकृति हेतु भेजा गया।'));
+      showToast({ title: tr('Leave application submitted for approval.', 'अवकाश आवेदन स्वीकृति हेतु भेजा गया।'), type: 'success' });
       setIsOpen(false);
       setReasonNote('');
       setUploadedFile(null);
       onSubmitted();
     } catch {
-      toast.error(tr('Could not submit leave application.', 'अवकाश आवेदन भेजा नहीं जा सका।'));
+      showToast({ title: tr('Could not submit leave application.', 'अवकाश आवेदन भेजा नहीं जा सका।'), type: 'error' });
     } finally {
       setIsSubmitting(false);
     }
@@ -138,7 +138,7 @@ export function FamilyLeaveApplicationsPanel({
   return (
     <div className="space-y-2">
       <VFCard
-        className="rounded-[4px]"
+        className="rounded-[4px] border border-border"
         bodyClassName="p-2.5"
         title={isParent && studentName ? tr(`Leave Applications · ${studentName}`, `अवकाश आवेदन · ${studentName}`) : tr('Leave Applications', 'अवकाश आवेदन')}
         description={
@@ -232,7 +232,7 @@ export function FamilyLeaveApplicationsPanel({
               type="button"
               onClick={() => setComposeMode('write')}
               className={cn(
-                'h-8 rounded-[3px] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer',
+                'h-8 rounded-[4px] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer',
                 composeMode === 'write' ? 'bg-white text-foreground border border-border shadow-2xs' : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -243,7 +243,7 @@ export function FamilyLeaveApplicationsPanel({
               type="button"
               onClick={() => setComposeMode('upload')}
               className={cn(
-                'h-8 rounded-[3px] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer',
+                'h-8 rounded-[4px] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer',
                 composeMode === 'upload' ? 'bg-white text-foreground border border-border shadow-2xs' : 'text-muted-foreground hover:text-foreground',
               )}
             >

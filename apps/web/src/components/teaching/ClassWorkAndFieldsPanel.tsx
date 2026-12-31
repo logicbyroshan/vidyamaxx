@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { showToast } from '../../layouts/ToastContainer';
+import { splitClassSection } from '@vidyafloww/utils';
 import {
   VFBadge,
   VFButton,
@@ -137,13 +138,15 @@ export function ClassWorkAndFieldsPanel({
   const classWorkQuery = useQuery({
     queryKey: ['teaching', 'class-work', dateFrom, dateTo, cwClassFilter, cwStatusFilter],
     enabled: mode === 'classwork',
-    queryFn: async () => {
-      const p = new URLSearchParams();
+    queryFn: async ({ signal }) => {
+      const p = new URLSearchParams({ page_size: '100' });
       if (dateFrom) p.set('date_from', dateFrom);
       if (dateTo) p.set('date_to', dateTo);
       if (cwClassFilter) p.set('class_section', cwClassFilter);
       if (cwStatusFilter) p.set('status', cwStatusFilter);
-      return extractApiList<DailyClassWorkRow>(await apiClient.get(`/api/v1/teaching/class-work/?${p.toString()}`));
+      return extractApiList<DailyClassWorkRow>(
+        await apiClient.get(`/api/v1/teaching/class-work/?${p.toString()}`, { signal }),
+      );
     },
   });
 
@@ -167,21 +170,24 @@ export function ClassWorkAndFieldsPanel({
       return apiClient.post('/api/v1/teaching/class-work/', payload);
     },
     onSuccess: () => {
-      toast.success(
-        editingCw
+      showToast({
+        type: 'success',
+        title: editingCw
           ? tr('Class-work entry updated.', 'क्लास-वर्क प्रविष्टि अपडेट हुई।')
           : tr('Class-work entry recorded.', 'क्लास-वर्क प्रविष्टि दर्ज की गई।'),
-      );
+      });
       setIsCwDrawerOpen(false);
       setEditingCw(null);
       qc.invalidateQueries({ queryKey: ['teaching', 'class-work'] });
     },
     onError: (err: any) => {
-      toast.error(
-        err?.response?.data?.message ||
+      showToast({
+        type: 'error',
+        title:
+          err?.response?.data?.message ||
           err?.message ||
           tr('Failed to save class-work entry.', 'क्लास-वर्क सहेजने में विफल।'),
-      );
+      });
     },
   });
 
@@ -189,23 +195,29 @@ export function ClassWorkAndFieldsPanel({
     mutationFn: async ({ id, completion_status }: { id: string; completion_status: DailyClassWorkRow['completion_status'] }) =>
       apiClient.patch(`/api/v1/teaching/class-work/${id}/`, { completion_status }),
     onSuccess: () => {
-      toast.success(tr('Status updated.', 'स्थिति अपडेट हुई।'));
+      showToast({ type: 'success', title: tr('Status updated.', 'स्थिति अपडेट हुई।') });
       qc.invalidateQueries({ queryKey: ['teaching', 'class-work'] });
     },
     onError: (err: any) => {
-      toast.error(err?.response?.data?.message || err?.message || tr('Update failed.', 'अपडेट विफल रहा।'));
+      showToast({
+        type: 'error',
+        title: err?.response?.data?.message || err?.message || tr('Update failed.', 'अपडेट विफल रहा।'),
+      });
     },
   });
 
   const deleteCwMutation = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`/api/v1/teaching/class-work/${id}/`),
     onSuccess: () => {
-      toast.success(tr('Entry removed.', 'प्रविष्टि हटाई गई।'));
+      showToast({ type: 'success', title: tr('Entry removed.', 'प्रविष्टि हटाई गई।') });
       setDeleteCwTarget(null);
       qc.invalidateQueries({ queryKey: ['teaching', 'class-work'] });
     },
     onError: (err: any) => {
-      toast.error(err?.response?.data?.message || err?.message || tr('Failed to remove entry.', 'हटाने में विफल।'));
+      showToast({
+        type: 'error',
+        title: err?.response?.data?.message || err?.message || tr('Failed to remove entry.', 'हटाने में विफल।'),
+      });
     },
   });
 
@@ -226,7 +238,7 @@ export function ClassWorkAndFieldsPanel({
       a.click();
       URL.revokeObjectURL(url);
     } catch {
-      toast.error(tr('CSV export failed.', 'CSV निर्यात विफल रहा।'));
+      showToast({ type: 'error', title: tr('CSV export failed.', 'CSV निर्यात विफल रहा।') });
     }
   };
 
@@ -240,8 +252,10 @@ export function ClassWorkAndFieldsPanel({
   const lpFieldsQuery = useQuery({
     queryKey: ['teaching', 'lesson-plan-fields'],
     enabled: mode === 'lp-fields',
-    queryFn: async () =>
-      extractApiList<LessonPlanFieldRow>(await apiClient.get('/api/v1/teaching/lesson-plan-fields/')),
+    queryFn: async ({ signal }) =>
+      extractApiList<LessonPlanFieldRow>(
+        await apiClient.get('/api/v1/teaching/lesson-plan-fields/', { signal, params: { page_size: 100 } }),
+      ),
   });
 
   const createFieldMutation = useMutation({
@@ -261,7 +275,7 @@ export function ClassWorkAndFieldsPanel({
         is_active: true,
       }),
     onSuccess: () => {
-      toast.success(tr('Lesson plan field added.', 'लेसन प्लान फ़ील्ड जोड़ा गया।'));
+      showToast({ type: 'success', title: tr('Lesson plan field added.', 'लेसन प्लान फ़ील्ड जोड़ा गया।') });
       setFieldCode('');
       setFieldLabel('');
       setFieldOptionsCsv('');
@@ -270,11 +284,13 @@ export function ClassWorkAndFieldsPanel({
       qc.invalidateQueries({ queryKey: ['teaching', 'lesson-plan-fields', 'active'] });
     },
     onError: (err: any) => {
-      toast.error(
-        err?.response?.data?.message ||
+      showToast({
+        type: 'error',
+        title:
+          err?.response?.data?.message ||
           err?.message ||
           tr('Failed to create field.', 'फ़ील्ड बनाने में विफल।'),
-      );
+      });
     },
   });
 
@@ -290,12 +306,15 @@ export function ClassWorkAndFieldsPanel({
   const deleteFieldMutation = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`/api/v1/teaching/lesson-plan-fields/${id}/`),
     onSuccess: () => {
-      toast.success(tr('Field removed.', 'फ़ील्ड हटाया गया।'));
+      showToast({ type: 'success', title: tr('Field removed.', 'फ़ील्ड हटाया गया।') });
       qc.invalidateQueries({ queryKey: ['teaching', 'lesson-plan-fields'] });
       qc.invalidateQueries({ queryKey: ['teaching', 'lesson-plan-fields', 'active'] });
     },
     onError: (err: any) => {
-      toast.error(err?.response?.data?.message || err?.message || tr('Failed to remove field.', 'फ़ील्ड हटाने में विफल।'));
+      showToast({
+        type: 'error',
+        title: err?.response?.data?.message || err?.message || tr('Failed to remove field.', 'फ़ील्ड हटाने में विफल।'),
+      });
     },
   });
 
@@ -382,7 +401,14 @@ export function ClassWorkAndFieldsPanel({
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto">
-            {(lpFieldsQuery.data || []).length === 0 ? (
+            {lpFieldsQuery.isError ? (
+              <div role="alert" className="p-4 flex items-center justify-between gap-2 text-xs text-destructive">
+                <span>{tr('Could not load lesson plan fields.', 'लेसन प्लान फ़ील्ड लोड नहीं हो सके।')}</span>
+                <VFButton size="sm" variant="outline" className="h-8 rounded-[4px]" onClick={() => void lpFieldsQuery.refetch()}>
+                  {tr('Retry', 'पुनः प्रयास')}
+                </VFButton>
+              </div>
+            ) : (lpFieldsQuery.data || []).length === 0 ? (
               <div className="p-6">
                 <VFEmptyState
                   compact
@@ -505,7 +531,14 @@ export function ClassWorkAndFieldsPanel({
 
         {/* Full-Height Register Table */}
         <div className="flex-1 min-h-0 overflow-y-auto">
-          {(classWorkQuery.data || []).length === 0 ? (
+          {classWorkQuery.isError ? (
+            <div role="alert" className="p-4 flex items-center justify-between gap-2 text-xs text-destructive">
+              <span>{tr('Could not load class-work register.', 'क्लास-वर्क रजिस्टर लोड नहीं हो सका।')}</span>
+              <VFButton size="sm" variant="outline" className="h-8 rounded-[4px]" onClick={() => void classWorkQuery.refetch()}>
+                {tr('Retry', 'पुनः प्रयास')}
+              </VFButton>
+            </div>
+          ) : (classWorkQuery.data || []).length === 0 ? (
             <div className="p-8">
               <VFEmptyState
                 compact
@@ -523,19 +556,18 @@ export function ClassWorkAndFieldsPanel({
               columns={[
                 { accessorKey: 'entry_date', header: tr('Date', 'दिनांक'), cell: (r) => <span className="font-mono text-xs whitespace-nowrap">{r.entry_date}</span> },
                 { accessorKey: 'period_label', header: tr('Period', 'पीरियड'), cell: (r) => <span className="text-xs font-medium whitespace-nowrap">{r.period_label || '—'}</span> },
-                { accessorKey: 'class_section_label', header: tr('Class', 'कक्षा'), cell: (r) => <VFBadge variant="outline" className="text-[11px] rounded-[3px]">{r.class_section_label}</VFBadge> },
+                { accessorKey: 'class_section_label', header: tr('Class', 'कक्षा'), cell: (r) => <VFBadge variant="outline" className="text-[11px] rounded-[3px]">{splitClassSection(r.class_section_label).className}</VFBadge> },
+                { accessorKey: 'section', header: tr('Section', 'सेक्शन'), cell: (r) => <span className="text-xs text-muted-foreground">{splitClassSection(r.class_section_label).section}</span> },
                 { accessorKey: 'subject_name', header: tr('Subject', 'विषय'), cell: (r) => <span className="text-xs font-medium">{r.subject_name}</span> },
                 {
                   accessorKey: 'topic_covered',
-                  header: tr('Topic & Summary', 'विषयवस्तु व सारांश'),
-                  cell: (r) => (
-                    <div className="max-w-[260px]">
-                      <p className="text-xs font-bold text-foreground truncate" title={r.topic_covered}>{r.topic_covered}</p>
-                      {r.classwork_summary && (
-                        <p className="text-[11px] text-muted-foreground truncate" title={r.classwork_summary}>{r.classwork_summary}</p>
-                      )}
-                    </div>
-                  ),
+                  header: tr('Topic Covered', 'पढ़ाया गया विषय'),
+                  cell: (r) => <span className="text-xs font-bold text-foreground max-w-[200px] truncate block" title={r.topic_covered}>{r.topic_covered}</span>,
+                },
+                {
+                  accessorKey: 'classwork_summary',
+                  header: tr('Classwork Summary', 'सारांश'),
+                  cell: (r) => <span className="text-xs text-muted-foreground max-w-[200px] truncate block" title={r.classwork_summary}>{r.classwork_summary || '—'}</span>,
                 },
                 {
                   accessorKey: 'homework_note',

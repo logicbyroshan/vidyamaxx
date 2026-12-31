@@ -1,4 +1,5 @@
 import * as React from 'react';
+import * as PopoverPrimitive from '@radix-ui/react-popover';
 import { Search, SlidersHorizontal } from 'lucide-react';
 import { cn } from './utils';
 import { VFLoadingTable } from './VFLoading';
@@ -15,7 +16,7 @@ export function VFTable({ className, containerClassName, maxHeight, style, ...pr
   return (
     <div
       className={cn(
-        "w-full min-w-full overflow-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden border border-border rounded-[4px] bg-card shadow-xs",
+        "w-full min-w-full overflow-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden border border-slate-200 rounded-[4px] bg-card shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
         containerClassName
       )}
       style={maxHeight ? { maxHeight, ...style } : style}
@@ -26,18 +27,18 @@ export function VFTable({ className, containerClassName, maxHeight, style, ...pr
 }
 
 export function VFTableHead({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn("bg-slate-50 border-b border-border sticky top-0 z-10", className)} {...props} />;
+  return <thead className={cn("bg-slate-50 border-b border-slate-200 sticky top-0 z-10", className)} {...props} />;
 }
 
 export function VFTableBody({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <tbody className={cn("divide-y divide-border", className)} {...props} />;
+  return <tbody className={cn("divide-y divide-slate-200/80", className)} {...props} />;
 }
 
 export function VFTableRow({ className, ...props }: React.HTMLAttributes<HTMLTableRowElement>) {
   return (
     <tr
       className={cn(
-        "bg-white even:bg-slate-50/90 hover:bg-orange-50/75 transition-colors focus-within:bg-orange-50/75 outline-none",
+        "bg-white even:bg-slate-50/50 hover:bg-slate-100/70 transition-colors focus-within:bg-slate-100/70 outline-none",
         className
       )}
       {...props}
@@ -81,11 +82,11 @@ export function VFTableHeaderCell({
     <th
       style={mergedStyle}
       className={cn(
-        "px-2 py-1.5 font-extrabold text-[11px] text-slate-700 uppercase tracking-wider select-none whitespace-nowrap bg-slate-50",
+        "px-3 py-2 h-9 align-middle font-bold text-[11px] text-slate-700 uppercase tracking-wider select-none whitespace-nowrap bg-slate-50",
         colAlign === 'center' && "text-center",
         colAlign === 'right' && "text-right",
         colAlign === 'left' && "text-left",
-        sticky && "sticky top-0 z-10 border-b border-border",
+        sticky && "sticky top-0 z-10 border-b border-slate-200",
         className
       )}
       {...props}
@@ -144,7 +145,7 @@ export function VFTableCell({
       style={mergedStyle}
       title={computedTitle}
       className={cn(
-        "px-2 py-1.5 align-middle text-slate-900 whitespace-nowrap text-[13px] font-medium",
+        "px-3 py-2 align-middle text-slate-800 whitespace-nowrap text-[13px] font-medium",
         colAlign === 'center' && "text-center",
         colAlign === 'right' && "text-right",
         colAlign === 'left' && "text-left",
@@ -223,7 +224,7 @@ export function VFPagination({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between border-t border-border bg-slate-50/70 px-2 py-1.5 gap-2 shrink-0 text-xs",
+        "flex flex-wrap items-center justify-between border-t border-slate-200 bg-slate-50 px-3 py-1.5 gap-2 shrink-0 text-xs rounded-b-[4px]",
         className
       )}
     >
@@ -344,19 +345,6 @@ export function VFDataTable<T extends Record<string, any>>({
     columns.filter((c) => c.defaultVisible !== false).map((c) => String(c.accessorKey))
   );
   const [showColumnDropdown, setShowColumnDropdown] = React.useState(false);
-  const dropdownRef = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setShowColumnDropdown(false);
-      }
-    };
-    if (showColumnDropdown) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [showColumnDropdown]);
 
   // Client-side Filtered & Sorted Data Fallback Array
   const processedData = React.useMemo(() => {
@@ -438,16 +426,18 @@ export function VFDataTable<T extends Record<string, any>>({
 
   const hasToolbar = showSearch || showColumnToggle || Boolean(rightActions) || Boolean(leftActions);
 
+  const hasFooter = Boolean(resolvedPagination && !isLoading && (resolvedPagination.totalItems > 0 || processedData.length > 0));
+
   return (
-    <div className={cn("w-full min-w-full flex-1 flex flex-col min-h-0 bg-card border border-border rounded-[4px] shadow-[0_1px_4px_rgba(15,23,42,0.08)] overflow-hidden", className)}>
+    <div className={cn("w-full min-w-full flex-1 flex flex-col min-h-0 bg-card border border-slate-200 rounded-[4px] shadow-[0_1px_2px_rgba(15,23,42,0.04)]", className)}>
       {topBar && (
-        <div className="p-2 border-b border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
+        <div className="px-3 py-2 border-b border-slate-200 bg-card rounded-t-[4px] flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
           {topBar}
         </div>
       )}
       {/* Unified Table Header Command Toolbar */}
       {hasToolbar && (
-        <div className="p-2 border-b border-border bg-slate-100 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2 shrink-0">
+        <div className={cn("px-3 py-2 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2 shrink-0", !topBar && "rounded-t-[4px]")}>
           {showSearch ? (
             <div className="relative max-w-md flex-1">
               <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 z-10 text-slate-700 pointer-events-none" />
@@ -456,7 +446,7 @@ export function VFDataTable<T extends Record<string, any>>({
                 value={globalFilter}
                 onChange={handleFilterChange}
                 placeholder={filterPlaceholder || "Search records..."}
-                className="w-full pl-9 pr-3.5 h-8 border border-input rounded-[4px] bg-white hover:bg-slate-50 focus:bg-white text-xs focus:border-primary focus:outline-none transition-all text-foreground placeholder:text-slate-500 font-medium"
+                className="w-full pl-9 pr-3.5 h-8 box-border border border-slate-300 rounded-[4px] bg-white hover:border-slate-400 focus:bg-white text-xs leading-[1.25] focus:border-primary focus:outline-none transition-[border-color,background-color] duration-150 text-foreground placeholder:text-slate-500 font-medium"
               />
             </div>
           ) : (
@@ -468,19 +458,25 @@ export function VFDataTable<T extends Record<string, any>>({
           {/* Right Controls: Column Visibility Selector + Action Buttons */}
           {(showColumnToggle || rightActions) && (
             <div className="flex items-center gap-2 shrink-0 ml-auto self-end sm:self-auto">
-              {/* Column Visibility Selector Dropdown */}
+              {/* Column Visibility Selector Dropdown (Portaled via Radix Popover to avoid clipping & dialog conflicts) */}
               {showColumnToggle && (
-                <div className="relative" ref={dropdownRef}>
-                  <VFButton
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowColumnDropdown(!showColumnDropdown)}
-                    leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" />}
-                  >
-                    Columns ({activeColumns.length}/{columns.length})
-                  </VFButton>
-                  {showColumnDropdown && (
-                    <div className="absolute right-0 mt-1.5 w-56 max-h-72 overflow-y-auto no-scrollbar bg-popover text-popover-foreground border border-border rounded-[4px] shadow-xl z-30 p-1 space-y-0.5 animate-scale-in">
+                <PopoverPrimitive.Root open={showColumnDropdown} onOpenChange={setShowColumnDropdown}>
+                  <PopoverPrimitive.Trigger asChild>
+                    <VFButton
+                      variant="outline"
+                      size="sm"
+                      leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" />}
+                    >
+                      Columns ({activeColumns.length}/{columns.length})
+                    </VFButton>
+                  </PopoverPrimitive.Trigger>
+                  <PopoverPrimitive.Portal>
+                    <PopoverPrimitive.Content
+                      align="end"
+                      sideOffset={4}
+                      collisionPadding={8}
+                      className="w-56 max-h-[min(18rem,var(--radix-popover-content-available-height))] overflow-y-auto overscroll-contain no-scrollbar bg-popover text-popover-foreground border border-border rounded-[4px] shadow-xl z-[120] p-1 space-y-0.5 animate-scale-in outline-none pointer-events-auto"
+                    >
                       <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider px-2 py-1 select-none">
                         Visible Columns
                       </span>
@@ -496,15 +492,15 @@ export function VFDataTable<T extends Record<string, any>>({
                               type="checkbox"
                               checked={isChecked}
                               onChange={() => toggleColumn(key)}
-                              className="rounded-xs border-input text-primary focus:outline-none h-3.5 w-3.5"
+                              className="rounded-[2px] border-slate-400 text-primary focus:outline-none h-3.5 w-3.5"
                             />
                             <span className="truncate">{c.header}</span>
                           </label>
                         );
                       })}
-                    </div>
-                  )}
-                </div>
+                    </PopoverPrimitive.Content>
+                  </PopoverPrimitive.Portal>
+                </PopoverPrimitive.Root>
               )}
 
               {rightActions}
@@ -514,11 +510,11 @@ export function VFDataTable<T extends Record<string, any>>({
       )}
 
       {/* Main Scrollable Table Area */}
-      <div className="flex-1 overflow-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full min-w-full relative min-h-0 bg-card">
+      <div className={cn("flex-1 overflow-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full min-w-full relative min-h-0 bg-card", !topBar && !hasToolbar && "rounded-t-[4px]", !hasFooter && "rounded-b-[4px]")}>
         {isLoading ? (
           <VFLoadingTable rows={6} cols={activeColumns.length} className="border-0 rounded-none" />
         ) : processedData.length === 0 ? (
-          <div className="h-full min-h-[300px] flex items-center justify-center p-8">
+          <div className="h-full min-h-[220px] flex items-center justify-center p-6">
             <VFEmptyState
               title={emptyTitle}
               description={emptyDescription}
@@ -526,7 +522,7 @@ export function VFDataTable<T extends Record<string, any>>({
           </div>
         ) : (
           <table className={cn("w-full min-w-full border-collapse text-left text-xs sm:text-sm table-auto", tableClassName)}>
-            <thead className="bg-slate-200 sticky top-0 z-10 border-b-2 border-border shadow-2xs">
+            <thead className="bg-slate-50 sticky top-0 z-10 border-b border-slate-200">
               <tr>
                 {activeColumns.map((col) => {
                   const key = String(col.accessorKey);
@@ -549,11 +545,11 @@ export function VFDataTable<T extends Record<string, any>>({
                       key={key}
                       style={colStyle}
                       className={cn(
-                        "px-2 py-1.5 font-extrabold text-[11px] sm:text-xs text-slate-950 uppercase tracking-wider select-none whitespace-nowrap bg-slate-200 border-b-2 border-border",
+                        "px-3 py-2 h-9 align-middle font-bold text-[11px] text-slate-700 uppercase tracking-wider select-none whitespace-nowrap bg-slate-50 border-b border-slate-200",
                         colAlign === 'center' && "text-center",
                         colAlign === 'right' && "text-right",
                         colAlign === 'left' && "text-left",
-                        isSortable && "cursor-pointer hover:bg-slate-300/70 transition-colors",
+                        isSortable && "cursor-pointer hover:bg-slate-100 transition-colors",
                         col.headerClassName
                       )}
                       onClick={() => {
@@ -582,7 +578,7 @@ export function VFDataTable<T extends Record<string, any>>({
                 })}
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/80">
+            <tbody className="divide-y divide-slate-200/80">
               {displayedRows.map((row: any, rowIndex: number) => (
                 <tr
                   key={row.id || rowIndex}
@@ -598,8 +594,8 @@ export function VFDataTable<T extends Record<string, any>>({
                       : undefined
                   }
                   className={cn(
-                    "bg-white even:bg-slate-50/90 transition-colors focus-within:bg-orange-50/80 outline-none",
-                    onRowClick ? "cursor-pointer hover:bg-orange-50/80" : "hover:bg-slate-100/80"
+                    "bg-white even:bg-slate-50/50 transition-colors focus-within:bg-slate-100/70 outline-none",
+                    onRowClick ? "cursor-pointer hover:bg-slate-100/80" : "hover:bg-slate-50"
                   )}
                 >
                   {activeColumns.map((col) => {
@@ -624,7 +620,7 @@ export function VFDataTable<T extends Record<string, any>>({
                         key={key}
                         style={colStyle}
                         className={cn(
-                          "px-2 py-1.5 align-middle text-foreground whitespace-nowrap text-xs sm:text-[13px] font-semibold",
+                          "px-3 py-2 align-middle text-slate-800 whitespace-nowrap text-[13px] font-medium",
                           colAlign === 'center' && "text-center",
                           colAlign === 'right' && "text-right",
                           colAlign === 'left' && "text-left",
@@ -685,7 +681,7 @@ export function VFDataTable<T extends Record<string, any>>({
       </div>
 
       {/* Pagination Footer Controls (server or automatic client pagination) */}
-      {resolvedPagination && !isLoading && (resolvedPagination.totalItems > 0 || processedData.length > 0) && (
+      {hasFooter && resolvedPagination && (
         <VFPagination
           currentPage={resolvedPagination.currentPage}
           totalPages={resolvedPagination.totalPages}

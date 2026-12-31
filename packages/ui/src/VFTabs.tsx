@@ -58,7 +58,7 @@ export function VFTabs({
       <div
         role="tablist"
         className={cn(
-          "inline-flex h-8 max-w-full box-border items-center gap-0.5 rounded-[4px] border border-border bg-slate-200 p-0.5 overflow-x-auto no-scrollbar shrink-0",
+          "inline-flex h-8 max-w-full box-border items-center gap-0.5 rounded-[4px] border border-slate-200 bg-slate-100 p-0.5 overflow-x-auto no-scrollbar shrink-0",
           !hasContent && !rightActions && className
         )}
         {...(!hasContent && !rightActions ? props : {})}
@@ -75,10 +75,10 @@ export function VFTabs({
               disabled={item.disabled}
               onClick={() => handleTabClick(item.id, item.disabled)}
               className={cn(
-                "inline-flex h-full items-center gap-1 rounded-[2px] px-2.5 text-xs font-bold leading-[1.2] transition-[background-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] outline-none select-none cursor-pointer whitespace-nowrap shrink-0",
+                "inline-flex h-full items-center gap-1 rounded-[2px] px-2.5 text-xs font-semibold leading-[1.25] transition-[background-color,color,border-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] outline-none select-none cursor-pointer whitespace-nowrap shrink-0",
                 isActive
-                  ? "bg-white text-slate-950 border border-border shadow-xs"
-                  : "text-slate-700 hover:text-slate-950 border border-transparent",
+                  ? "bg-white text-slate-950 font-bold border border-slate-300 shadow-2xs"
+                  : "text-slate-600 hover:text-slate-950 border border-transparent",
                 item.disabled && "opacity-40 cursor-not-allowed"
               )}
             >
@@ -122,7 +122,7 @@ export function VFTabs({
     return (
       <div className={cn("flex flex-col w-full bg-transparent", className)} {...props}>
         {/* Top Sub-Navigation Header - Clean open tabs without outer enclosing box */}
-        <div className="w-full border-b border-border bg-white px-3 flex items-center justify-between shrink-0 sticky top-0 z-20 h-[40px] shadow-2xs">
+        <div className="w-full border-b border-slate-200 bg-white px-3 flex items-center justify-between shrink-0 sticky top-0 z-20 h-[40px]">
           <div
             className="flex items-center gap-4 max-w-full overflow-x-auto no-scrollbar h-full"
             role="tablist"
@@ -154,7 +154,7 @@ export function VFTabs({
                     )}
                     <span>{item.label}</span>
                     {item.badge !== undefined && (
-                      <span className="ml-0.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-[3px] text-[10px] font-mono font-semibold bg-muted text-muted-foreground border border-border leading-[1.2]">
+                      <span className="ml-0.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-[3px] text-[10px] font-mono font-semibold bg-slate-100 text-slate-700 border border-slate-200 leading-[1.2]">
                         {item.badge}
                       </span>
                     )}
@@ -187,7 +187,7 @@ export function VFTabs({
   return (
     <div className={cn("w-full space-y-2.5", className)} {...props}>
       <div
-        className="flex items-center max-w-full overflow-x-auto no-scrollbar border-b border-border gap-4"
+        className="flex items-center max-w-full overflow-x-auto no-scrollbar border-b border-slate-200 gap-4"
         role="tablist"
       >
         {items.map((item) => {

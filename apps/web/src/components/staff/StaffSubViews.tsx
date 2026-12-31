@@ -104,10 +104,10 @@ export function StaffReportsView({ staff }: { staff: StaffRecord[] }) {
       ) : (
         <>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <VFStatCard title={hi ? 'चयनित स्टाफ़' : 'Matched Staff'} value={String(filtered.length)} accentColor="blue" icon={<FileSpreadsheet className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'सक्रिय' : 'Active'} value={String(activeCount)} accentColor="emerald" icon={<Check className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'निकासित' : 'Exited'} value={String(exitedCount)} accentColor="rose" icon={<UserX className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'विभाग' : 'Departments'} value={String(departments.length)} accentColor="indigo" icon={<Building2 className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'चयनित स्टाफ़' : 'Matched Staff'} value={String(filtered.length)} accentColor="none" icon={<FileSpreadsheet className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'सक्रिय' : 'Active'} value={String(activeCount)} accentColor="none" icon={<Check className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'निकासित' : 'Exited'} value={String(exitedCount)} accentColor="none" icon={<UserX className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'विभाग' : 'Departments'} value={String(departments.length)} accentColor="none" icon={<Building2 className="h-[18px] w-[18px]" />} />
       </div>
 
       <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
@@ -221,9 +221,9 @@ export function StaffRoleAccessView({ staff }: { staff: StaffRecord[] }) {
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 shrink-0">
-        <VFStatCard title={hi ? 'कुल स्टाफ खाते' : 'Staff Accounts'} value={String(staff.length)} accentColor="blue" icon={<Users className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'सक्रिय' : 'Active'} value={String(staff.filter((s) => String(s.status).toLowerCase() === 'active').length)} accentColor="emerald" icon={<Check className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'पहुँच नियंत्रण' : 'Access Control'} value="RBAC" accentColor="indigo" icon={<ShieldCheck className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'कुल स्टाफ खाते' : 'Staff Accounts'} value={String(staff.length)} accentColor="none" icon={<Users className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'सक्रिय' : 'Active'} value={String(staff.filter((s) => String(s.status).toLowerCase() === 'active').length)} accentColor="none" icon={<Check className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'पहुँच नियंत्रण' : 'Access Control'} value="RBAC" accentColor="none" icon={<ShieldCheck className="h-[18px] w-[18px]" />} />
       </div>
 
       <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
@@ -259,26 +259,25 @@ export function StaffRoleAccessView({ staff }: { staff: StaffRecord[] }) {
           </div>
         </div>
         <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1">
-          <VFTableHead>
-            <VFTableRow>
-              <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky>{hi ? 'स्टाफ सदस्य' : 'Staff Member'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky>{hi ? 'विभाग' : 'Department'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky>{hi ? 'ईमेल' : 'Email'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
-              <VFTableHeaderCell sticky align="right">{hi ? 'एक्सेस' : 'Access'}</VFTableHeaderCell>
-            </VFTableRow>
-          </VFTableHead>
-          <VFTableBody>
-            {filtered.map((member) => (
-              <VFTableRow key={member.id}>
-                <VFTableCell align="center">
-                  <VFPersonPhoto src={member.avatarUrl} name={member.name} size="sm" />
-                </VFTableCell>
-                <VFTableCell>
-                  <p className="text-xs font-bold text-slate-950">{member.name}</p>
-                  <p className="text-[11px] text-slate-600">{member.designation}</p>
-                </VFTableCell>
+            <VFTableHead>
+              <VFTableRow>
+                <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{hi ? 'स्टाफ सदस्य' : 'Staff Member'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{hi ? 'पद' : 'Designation'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{hi ? 'विभाग' : 'Department'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{hi ? 'ईमेल' : 'Email'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky align="right">{hi ? 'एक्सेस' : 'Access'}</VFTableHeaderCell>
+              </VFTableRow>
+            </VFTableHead>
+            <VFTableBody>
+              {filtered.map((member) => (
+                <VFTableRow key={member.id}>
+                  <VFTableCell align="center">
+                    <VFPersonPhoto src={member.avatarUrl} name={member.name} size="sm" />
+                  </VFTableCell>
+                  <VFTableCell className="text-xs font-bold text-slate-950">{member.name}</VFTableCell>
+                  <VFTableCell className="text-xs text-slate-600">{member.designation || '—'}</VFTableCell>
                 <VFTableCell className="text-xs text-slate-800">{member.department || '—'}</VFTableCell>
                 <VFTableCell className="font-mono text-xs text-slate-700">{member.email || '—'}</VFTableCell>
                 <VFTableCell align="center">

@@ -79,7 +79,7 @@ from .views import IsSchoolAdminOnly
 
 def _has_hr_role(request, membership, action: str = "view") -> bool:
     roles = effective_roles(request)
-    if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL, UserType.SCHOOL_EXECUTIVE}:
+    if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL}:
         return True
     return evaluate_staff_responsibility(
         membership, work_division=WorkDivision.STAFF_HR, action=action, effective_user_types=roles
@@ -120,7 +120,7 @@ class LeaveTypeMasterListCreateView(APIView):
         qs = LeaveTypeMaster.objects.for_school(request.school.id)
         if request.query_params.get("active_only") == "1":
             qs = qs.filter(active=True)
-        data = LeaveTypeMasterSerializer(qs, many=True).data
+        data = LeaveTypeMasterSerializer(qs[:200], many=True).data
         return Response({"success": True, "data": data, "results": data})
 
     def post(self, request):
@@ -174,7 +174,7 @@ class ShiftMasterListCreateView(APIView):
         qs = ShiftMaster.objects.for_school(request.school.id)
         if request.query_params.get("active_only") == "1":
             qs = qs.filter(active=True)
-        data = ShiftMasterSerializer(qs, many=True).data
+        data = ShiftMasterSerializer(qs[:200], many=True).data
         return Response({"success": True, "data": data, "results": data})
 
     def post(self, request):
@@ -227,7 +227,7 @@ class SalaryTypeMasterListCreateView(APIView):
         qs = SalaryTypeMaster.objects.for_school(request.school.id)
         if request.query_params.get("active_only") == "1":
             qs = qs.filter(active=True)
-        data = SalaryTypeMasterSerializer(qs, many=True).data
+        data = SalaryTypeMasterSerializer(qs[:200], many=True).data
         return Response({"success": True, "data": data, "results": data})
 
     def post(self, request):
@@ -295,7 +295,7 @@ class GeofenceSettingView(APIView):
         branch = getattr(request, "branch", None)
         qs = GeofenceSetting.objects.for_school(request.school.id).select_related("branch")
         current = qs.filter(branch=branch).first() if branch else qs.filter(branch__isnull=True).first()
-        all_settings = GeofenceSettingSerializer(qs, many=True).data
+        all_settings = GeofenceSettingSerializer(qs[:100], many=True).data
         return Response(
             {
                 "success": True,
@@ -335,7 +335,7 @@ class SalaryHeadMasterListCreateView(APIView):
         head_type = request.query_params.get("head_type")
         if head_type in (SalaryHeadMaster.HeadType.EARNING, SalaryHeadMaster.HeadType.DEDUCTION):
             qs = qs.filter(head_type=head_type)
-        data = SalaryHeadMasterSerializer(qs, many=True).data
+        data = SalaryHeadMasterSerializer(qs[:200], many=True).data
         return Response({"success": True, "data": data, "results": data})
 
     def post(self, request):
@@ -399,7 +399,7 @@ class SalaryStructureMasterListCreateView(APIView):
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
         qs = SalaryStructureMaster.objects.for_school(request.school.id).select_related("salary_type").prefetch_related("lines__salary_head")
-        data = SalaryStructureMasterSerializer(qs, many=True).data
+        data = SalaryStructureMasterSerializer(qs[:100], many=True).data
         return Response({"success": True, "data": data, "results": data})
 
     @transaction.atomic
@@ -463,7 +463,7 @@ class StatutoryPfEsicSettingListCreateView(APIView):
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
         qs = StatutoryPfEsicSetting.objects.for_school(request.school.id)
-        data = StatutoryPfEsicSettingSerializer(qs, many=True).data
+        data = StatutoryPfEsicSettingSerializer(qs[:100], many=True).data
         return Response({"success": True, "data": data, "results": data})
 
     def post(self, request):
@@ -504,7 +504,7 @@ class IncomeTaxSlabListCreateView(APIView):
         regime = request.query_params.get("regime")
         if regime in (IncomeTaxSlab.Regime.NEW, IncomeTaxSlab.Regime.OLD):
             qs = qs.filter(regime=regime)
-        data = IncomeTaxSlabSerializer(qs, many=True).data
+        data = IncomeTaxSlabSerializer(qs[:200], many=True).data
         return Response({"success": True, "data": data, "results": data})
 
     def post(self, request):
@@ -542,7 +542,7 @@ class ProfessionalTaxSlabListCreateView(APIView):
         state = request.query_params.get("state_name")
         if state:
             qs = qs.filter(state_name__iexact=state)
-        data = ProfessionalTaxSlabSerializer(qs, many=True).data
+        data = ProfessionalTaxSlabSerializer(qs[:200], many=True).data
         return Response({"success": True, "data": data, "results": data})
 
     def post(self, request):
@@ -573,6 +573,7 @@ class ProfessionalTaxSlabDetailView(APIView):
 
 class StatutoryPreviewView(APIView):
     permission_classes = [IsSchoolAdminOnly]
+    required_action = "view"
 
     def post(self, request):
         resolve_user_tenant_context(request, require_school=True)
@@ -594,7 +595,7 @@ class EmployeeLoanAdvanceListCreateView(APIView):
         staff_id = request.query_params.get("staff_id")
         if staff_id:
             qs = qs.filter(staff_id=staff_id)
-        data = EmployeeLoanAdvanceSerializer(qs, many=True).data
+        data = EmployeeLoanAdvanceSerializer(qs[:200], many=True).data
         return Response({"success": True, "data": data, "results": data})
 
     def post(self, request):
@@ -602,7 +603,8 @@ class EmployeeLoanAdvanceListCreateView(APIView):
         ser = EmployeeLoanAdvanceSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         v = ser.validated_data
-        staff = get_object_or_404(StaffProfile.objects.for_school(request.school.id), id=v.pop("staff_id"))
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        staff = get_object_or_404(StaffProfile.objects.for_school(request.school.id).for_branch(branch_id), id=v.pop("staff_id"))
         principal = Decimal(v["principal_amount"])
         tenure = v["tenure_months"]
         installment = v.get("monthly_installment") or (principal / Decimal(tenure)).quantize(Decimal("0.01"))
@@ -624,7 +626,10 @@ class EmployeeLoanAdvanceDetailView(APIView):
 
     def patch(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        obj = get_object_or_404(EmployeeLoanAdvance.objects.for_school(request.school.id).select_related("staff"), id=pk)
+        obj = get_object_or_404(
+            _scope_branch(EmployeeLoanAdvance.objects.for_school(request.school.id).select_related("staff"), request),
+            id=pk,
+        )
         ser = EmployeeLoanAdvanceSerializer(obj, data=request.data, partial=True)
         ser.is_valid(raise_exception=True)
         v = ser.validated_data
@@ -638,10 +643,14 @@ class EmployeeLoanAdvanceDetailView(APIView):
 
 class EmployeeLoanRepaymentView(APIView):
     permission_classes = [IsSchoolAdminOnly]
+    required_action = "edit"
 
     def post(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        loan = get_object_or_404(EmployeeLoanAdvance.objects.for_school(request.school.id).select_related("staff"), id=pk)
+        loan = get_object_or_404(
+            _scope_branch(EmployeeLoanAdvance.objects.for_school(request.school.id).select_related("staff"), request),
+            id=pk,
+        )
         ser = LoanRepaymentSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         updated = record_loan_repayment(
@@ -671,7 +680,7 @@ class MonthlyAmountSettingListCreateView(APIView):
         staff_id = request.query_params.get("staff_id")
         if staff_id:
             qs = qs.filter(staff_id=staff_id)
-        data = MonthlyAmountSettingSerializer(qs, many=True).data
+        data = MonthlyAmountSettingSerializer(qs[:200], many=True).data
         return Response({"success": True, "data": data, "results": data})
 
     def post(self, request):
@@ -679,7 +688,8 @@ class MonthlyAmountSettingListCreateView(APIView):
         ser = MonthlyAmountSettingSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         v = ser.validated_data
-        staff = get_object_or_404(StaffProfile.objects.for_school(request.school.id), id=v.pop("staff_id"))
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        staff = get_object_or_404(StaffProfile.objects.for_school(request.school.id).for_branch(branch_id), id=v.pop("staff_id"))
         head_id = v.pop("salary_head_id", None)
         head = get_object_or_404(SalaryHeadMaster.objects.for_school(request.school.id), id=head_id) if head_id else None
         obj = MonthlyAmountSetting.objects.create(
@@ -698,7 +708,10 @@ class MonthlyAmountSettingDetailView(APIView):
 
     def patch(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        obj = get_object_or_404(MonthlyAmountSetting.objects.for_school(request.school.id).select_related("staff", "salary_head"), id=pk)
+        obj = get_object_or_404(
+            _scope_branch(MonthlyAmountSetting.objects.for_school(request.school.id).select_related("staff", "salary_head"), request),
+            id=pk,
+        )
         ser = MonthlyAmountSettingSerializer(obj, data=request.data, partial=True)
         ser.is_valid(raise_exception=True)
         v = ser.validated_data
@@ -714,7 +727,7 @@ class MonthlyAmountSettingDetailView(APIView):
 
     def delete(self, request, pk):
         resolve_user_tenant_context(request, require_school=True)
-        obj = get_object_or_404(MonthlyAmountSetting.objects.for_school(request.school.id), id=pk)
+        obj = get_object_or_404(_scope_branch(MonthlyAmountSetting.objects.for_school(request.school.id), request), id=pk)
         obj.delete()
         return Response({"success": True, "data": {"id": str(pk), "deleted": True}})
 
@@ -743,7 +756,7 @@ class LeaveAllotmentListCreateView(APIView):
         staff_id = request.query_params.get("staff_id")
         if staff_id and _has_hr_role(request, membership, "view"):
             qs = qs.filter(staff_id=staff_id)
-        data = LeaveAllotmentSerializer(qs, many=True).data
+        data = LeaveAllotmentSerializer(qs[:200], many=True).data
         return Response({"success": True, "data": data, "results": data})
 
     def post(self, request):
@@ -751,7 +764,8 @@ class LeaveAllotmentListCreateView(APIView):
         ser = LeaveAllotmentSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         v = ser.validated_data
-        staff = get_object_or_404(StaffProfile.objects.for_school(request.school.id), id=v.pop("staff_id"))
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        staff = get_object_or_404(StaffProfile.objects.for_school(request.school.id).for_branch(branch_id), id=v.pop("staff_id"))
         leave_type = get_object_or_404(LeaveTypeMaster.objects.for_school(request.school.id), id=v.pop("leave_type_id"))
         try:
             obj = LeaveAllotment.objects.create(
@@ -773,7 +787,10 @@ class LeaveAllotmentDetailView(APIView):
 
     def patch(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        obj = get_object_or_404(LeaveAllotment.objects.for_school(request.school.id).select_related("staff", "leave_type"), id=pk)
+        obj = get_object_or_404(
+            _scope_branch(LeaveAllotment.objects.for_school(request.school.id).select_related("staff", "leave_type"), request),
+            id=pk,
+        )
         ser = LeaveAllotmentSerializer(obj, data=request.data, partial=True)
         ser.is_valid(raise_exception=True)
         v = ser.validated_data
@@ -787,7 +804,7 @@ class LeaveAllotmentDetailView(APIView):
 
     def delete(self, request, pk):
         resolve_user_tenant_context(request, require_school=True)
-        obj = get_object_or_404(LeaveAllotment.objects.for_school(request.school.id), id=pk)
+        obj = get_object_or_404(_scope_branch(LeaveAllotment.objects.for_school(request.school.id), request), id=pk)
         obj.delete()
         return Response({"success": True, "data": {"id": str(pk), "deleted": True}})
 
@@ -810,7 +827,7 @@ class ShiftAllotmentListCreateView(APIView):
         staff_id = request.query_params.get("staff_id")
         if staff_id and _has_hr_role(request, membership, "view"):
             qs = qs.filter(staff_id=staff_id)
-        data = ShiftAllotmentSerializer(qs, many=True).data
+        data = ShiftAllotmentSerializer(qs[:200], many=True).data
         return Response({"success": True, "data": data, "results": data})
 
     def post(self, request):
@@ -818,7 +835,8 @@ class ShiftAllotmentListCreateView(APIView):
         ser = ShiftAllotmentSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         v = ser.validated_data
-        staff = get_object_or_404(StaffProfile.objects.for_school(request.school.id), id=v.pop("staff_id"))
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        staff = get_object_or_404(StaffProfile.objects.for_school(request.school.id).for_branch(branch_id), id=v.pop("staff_id"))
         shift = get_object_or_404(ShiftMaster.objects.for_school(request.school.id), id=v.pop("shift_id"))
         obj = ShiftAllotment.objects.create(
             school=request.school,
@@ -840,7 +858,10 @@ class ShiftAllotmentDetailView(APIView):
 
     def patch(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        obj = get_object_or_404(ShiftAllotment.objects.for_school(request.school.id).select_related("staff", "shift"), id=pk)
+        obj = get_object_or_404(
+            _scope_branch(ShiftAllotment.objects.for_school(request.school.id).select_related("staff", "shift"), request),
+            id=pk,
+        )
         ser = ShiftAllotmentSerializer(obj, data=request.data, partial=True)
         ser.is_valid(raise_exception=True)
         v = ser.validated_data
@@ -856,7 +877,7 @@ class ShiftAllotmentDetailView(APIView):
 
     def delete(self, request, pk):
         resolve_user_tenant_context(request, require_school=True)
-        obj = get_object_or_404(ShiftAllotment.objects.for_school(request.school.id), id=pk)
+        obj = get_object_or_404(_scope_branch(ShiftAllotment.objects.for_school(request.school.id), request), id=pk)
         obj.delete()
         return Response({"success": True, "data": {"id": str(pk), "deleted": True}})
 
@@ -893,7 +914,12 @@ class StaffPunchLogListCreateView(APIView):
                     raise ForbiddenActionError(message="You can only record punch logs for yourself.")
                 staff = self_staff
             else:
-                staff = get_object_or_404(StaffProfile.objects.for_school(request.school.id), id=requested_staff_id)
+                staff = get_object_or_404(
+                    StaffProfile.objects.for_school(request.school.id).for_branch(
+                        getattr(getattr(request, "branch", None), "id", None)
+                    ),
+                    id=requested_staff_id,
+                )
         else:
             staff = _get_self_staff_profile(request, membership)
             if not staff:
@@ -929,7 +955,10 @@ class StaffPunchLogVerifyView(APIView):
 
     def post(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        obj = get_object_or_404(StaffPunchLog.objects.for_school(request.school.id).select_related("staff"), id=pk)
+        obj = get_object_or_404(
+            _scope_branch(StaffPunchLog.objects.for_school(request.school.id).select_related("staff"), request),
+            id=pk,
+        )
         obj.is_verified = True
         obj.verified_by_id = membership.user_id
         obj.verified_by_name = membership.user.full_name
@@ -970,7 +999,8 @@ class StaffAttendanceRegisterListCreateView(APIView):
         ser = StaffAttendanceRegisterSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         v = ser.validated_data
-        staff = get_object_or_404(StaffProfile.objects.for_school(request.school.id), id=v.pop("staff_id"))
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        staff = get_object_or_404(StaffProfile.objects.for_school(request.school.id).for_branch(branch_id), id=v.pop("staff_id"))
         shift_id = v.pop("shift_id", None)
         shift = get_object_or_404(ShiftMaster.objects.for_school(request.school.id), id=shift_id) if shift_id else staff.shift
         att_date = v.pop("attendance_date")
@@ -1001,7 +1031,10 @@ class StaffAttendanceRegisterVerifyView(APIView):
 
     def post(self, request, pk):
         membership = resolve_user_tenant_context(request, require_school=True)
-        obj = get_object_or_404(StaffAttendanceRegister.objects.for_school(request.school.id).select_related("staff", "shift"), id=pk)
+        obj = get_object_or_404(
+            _scope_branch(StaffAttendanceRegister.objects.for_school(request.school.id).select_related("staff", "shift"), request),
+            id=pk,
+        )
         obj.is_verified = True
         obj.verified_by_id = membership.user_id
         obj.verified_by_name = membership.user.full_name
@@ -1065,8 +1098,11 @@ class StaffAttendanceReportView(APIView):
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
         today = timezone.localdate()
-        year = int(request.query_params.get("year") or today.year)
-        month = int(request.query_params.get("month") or today.month)
+        try:
+            year = int(request.query_params.get("year") or today.year)
+            month = int(request.query_params.get("month") or today.month)
+        except (TypeError, ValueError) as exc:
+            raise VidyaFlowError(message="Invalid year or month.", code="INVALID_PERIOD", status_code=status.HTTP_400_BAD_REQUEST) from exc
         if not (2000 <= year <= 2100) or not (1 <= month <= 12):
             raise VidyaFlowError(message="Invalid year or month.", code="INVALID_PERIOD", status_code=status.HTTP_400_BAD_REQUEST)
         dept = request.query_params.get("department") or ""

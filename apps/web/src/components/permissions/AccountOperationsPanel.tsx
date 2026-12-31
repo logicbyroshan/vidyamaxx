@@ -21,14 +21,25 @@ import {
   VFTabs,
 } from '@vidyafloww/ui';
 import {
+  AlertCircle,
   Download,
   FileSpreadsheet,
   KeyRound,
   UserPlus,
   Users,
 } from 'lucide-react';
+import { ROLES, type Role } from '@vidyafloww/constants';
 import { useTranslation } from '../../hooks/useTranslation';
 import { showToast } from '../../layouts/ToastContainer';
+import { getEffectiveUserRoles, useGlobalStore } from '../../stores/globalStore';
+
+const ACCOUNT_ADMIN_ROLES: Role[] = [
+  ROLES.PLATFORM_ADMIN,
+  ROLES.PLATFORM_EXECUTIVE,
+  ROLES.SCHOOL_ADMIN,
+  ROLES.PRINCIPAL,
+  ROLES.DEMO,
+];
 
 type AccountSubTab = 'bulk-login' | 'staff-credentials' | 'user-id-report';
 
@@ -103,6 +114,9 @@ export function AccountOperationsPanel() {
   const hi = lang === 'hi';
   const tr = (en: string, hiText: string) => (hi ? hiText : en);
   const queryClient = useQueryClient();
+  const { activeMembership, memberships, currentUser } = useGlobalStore();
+  const effectiveRoles = getEffectiveUserRoles(activeMembership, memberships, currentUser?.user_type);
+  const canManageAccounts = effectiveRoles.some((r) => ACCOUNT_ADMIN_ROLES.includes(r));
 
   const [subTab, setSubTab] = React.useState<AccountSubTab>('bulk-login');
 
@@ -131,12 +145,20 @@ export function AccountOperationsPanel() {
   const [reportStatus, setReportStatus] = React.useState<'all' | 'active' | 'pending' | 'inactive' | 'unlinked'>('all');
   const [reportSearch, setReportSearch] = React.useState('');
 
+  const closeStaffDrawer = React.useCallback(() => {
+    setEditingStaff(null);
+    setCredEmail('');
+    setCredPhone('');
+    setCredActive(true);
+    setCredUnlock(false);
+  }, []);
+
   const eligibleQuery = useQuery({
-    queryKey: ['accounts', 'eligible', bulkEntityType, bulkSearch],
-    enabled: subTab === 'bulk-login',
+    queryKey: ['accounts', 'eligible', activeMembership?.school_id, bulkEntityType, bulkSearch],
+    enabled: canManageAccounts && subTab === 'bulk-login',
     queryFn: async () => {
       const res = await apiClient.get('/api/v1/permissions/accounts/eligible/', {
-        params: { entity_type: bulkEntityType, search: bulkSearch || undefined },
+        params: { entity_type: bulkEntityType, search: bulkSearch || undefined, page_size: 100 },
       });
       return (res.data?.results ?? []) as EligibleRecord[];
     },
@@ -178,11 +200,11 @@ export function AccountOperationsPanel() {
   });
 
   const staffCredQuery = useQuery({
-    queryKey: ['accounts', 'staff', staffSearch],
-    enabled: subTab === 'staff-credentials',
+    queryKey: ['accounts', 'staff', activeMembership?.school_id, staffSearch],
+    enabled: canManageAccounts && subTab === 'staff-credentials',
     queryFn: async () => {
       const res = await apiClient.get('/api/v1/permissions/accounts/staff/', {
-        params: { search: staffSearch || undefined },
+        params: { search: staffSearch || undefined, page_size: 100 },
       });
       return (res.data?.results ?? []) as StaffCredentialRow[];
     },
@@ -204,7 +226,7 @@ export function AccountOperationsPanel() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      setEditingStaff(null);
+      closeStaffDrawer();
       showToast({
         type: 'success',
         title: tr('Staff credentials updated', 'स्टाफ क्रेडेंशियल अपडेट किए गए'),
@@ -220,14 +242,15 @@ export function AccountOperationsPanel() {
   });
 
   const userIdReportQuery = useQuery({
-    queryKey: ['accounts', 'user-id-report', reportEntity, reportStatus, reportSearch],
-    enabled: subTab === 'user-id-report',
+    queryKey: ['accounts', 'user-id-report', activeMembership?.school_id, reportEntity, reportStatus, reportSearch],
+    enabled: canManageAccounts && subTab === 'user-id-report',
     queryFn: async () => {
       const res = await apiClient.get('/api/v1/permissions/accounts/user-id-report/', {
         params: {
           entity_type: reportEntity,
           login_status: reportStatus,
           search: reportSearch || undefined,
+          page_size: 100,
         },
       });
       return res.data as {
@@ -270,6 +293,22 @@ export function AccountOperationsPanel() {
   const eligibleRows = eligibleQuery.data ?? [];
   const selectedCount = Object.values(selectedIds).filter(Boolean).length;
   const allSelected = eligibleRows.length > 0 && eligibleRows.every((r) => selectedIds[r.record_id]);
+
+  if (!canManageAccounts) {
+    return (
+      <VFCard className="border border-border rounded-[4px]" bodyClassName="p-8">
+        <VFEmptyState
+          compact
+          icon={<AlertCircle className="h-5 w-5 text-destructive" />}
+          title={tr('Access Restricted', 'एक्सेस प्रतिबंधित')}
+          description={tr(
+            'Only School Admins, Principals, or Platform Administrators can manage accounts and credentials.',
+            'केवल स्कूल एडमिन, प्रिंसिपल या प्लेटफ़ॉर्म एडमिन ही खाते व क्रेडेंशियल प्रबंधित कर सकते हैं।'
+          )}
+        />
+      </VFCard>
+    );
+  }
 
   return (
     <div className="space-y-3">
@@ -382,6 +421,14 @@ export function AccountOperationsPanel() {
 
               {eligibleQuery.isLoading ? (
                 <VFLoadingSkeleton className="h-32 w-full" />
+              ) : eligibleQuery.isError ? (
+                <VFEmptyState
+                  compact
+                  icon={<AlertCircle className="h-5 w-5 text-destructive" />}
+                  title={tr('Failed to load eligible accounts', 'पात्र खाते लोड नहीं हो सके')}
+                  description={tr('Retry once the connection or permissions check succeeds.', 'कनेक्शन या अनुमति सत्यापन के बाद पुनः प्रयास करें।')}
+                  primaryAction={{ label: tr('Retry', 'पुनः प्रयास'), onClick: () => void eligibleQuery.refetch() }}
+                />
               ) : eligibleRows.length === 0 ? (
                 <VFEmptyState
                   title={tr('No unlinked records found', 'कोई अनलिंक्ड रिकॉर्ड नहीं मिला')}
@@ -568,6 +615,14 @@ export function AccountOperationsPanel() {
 
           {staffCredQuery.isLoading ? (
             <VFLoadingSkeleton className="h-32 w-full" />
+          ) : staffCredQuery.isError ? (
+            <VFEmptyState
+              compact
+              icon={<AlertCircle className="h-5 w-5 text-destructive" />}
+              title={tr('Failed to load staff credentials', 'स्टाफ क्रेडेंशियल लोड नहीं हो सके')}
+              description={tr('Retry once the connection or permissions check succeeds.', 'कनेक्शन या अनुमति सत्यापन के बाद पुनः प्रयास करें।')}
+              primaryAction={{ label: tr('Retry', 'पुनः प्रयास'), onClick: () => void staffCredQuery.refetch() }}
+            />
           ) : (staffCredQuery.data ?? []).length === 0 ? (
             <VFEmptyState
               title={tr('No staff records found', 'कोई स्टाफ रिकॉर्ड नहीं मिला')}
@@ -701,6 +756,14 @@ export function AccountOperationsPanel() {
 
           {userIdReportQuery.isLoading ? (
             <VFLoadingSkeleton className="h-36 w-full" />
+          ) : userIdReportQuery.isError ? (
+            <VFEmptyState
+              compact
+              icon={<AlertCircle className="h-5 w-5 text-destructive" />}
+              title={tr('Failed to load user ID report', 'यूज़र आईडी रिपोर्ट लोड नहीं हो सकी')}
+              description={tr('Retry once the connection or permissions check succeeds.', 'कनेक्शन या अनुमति सत्यापन के बाद पुनः प्रयास करें।')}
+              primaryAction={{ label: tr('Retry', 'पुनः प्रयास'), onClick: () => void userIdReportQuery.refetch() }}
+            />
           ) : (userIdReportQuery.data?.results ?? []).length === 0 ? (
             <VFEmptyState
               title={tr('No matching user IDs', 'कोई मिलान करने वाला यूज़र आईडी नहीं')}
@@ -744,7 +807,7 @@ export function AccountOperationsPanel() {
       {/* Staff Credential Drawer */}
       <VFDrawer
         isOpen={Boolean(editingStaff)}
-        onClose={() => setEditingStaff(null)}
+        onClose={closeStaffDrawer}
         title={
           editingStaff
             ? tr(`Credentials: ${editingStaff.full_name}`, `क्रेडेंशियल: ${editingStaff.full_name}`)
@@ -758,7 +821,7 @@ export function AccountOperationsPanel() {
         bodyClassName="p-3 space-y-3 text-xs"
         footerActions={
           <div className="flex justify-end gap-2 w-full">
-            <VFButton variant="outline" size="sm" className="h-8 rounded-[4px]" onClick={() => setEditingStaff(null)}>
+            <VFButton variant="outline" size="sm" className="h-8 rounded-[4px]" onClick={closeStaffDrawer}>
               {tr('Cancel', 'रद्द करें')}
             </VFButton>
             <VFButton

@@ -19,8 +19,8 @@ import {
   VFTableRow,
   VFTabs,
 } from '@vidyafloww/ui';
-import { Calculator, Download, Landmark, Plus, Trash2, Wallet } from 'lucide-react';
-import { toast } from 'sonner';
+import { Calculator, Download, Landmark, Plus, RefreshCw, Trash2, Wallet } from 'lucide-react';
+import { showToast } from '../../layouts/ToastContainer';
 import { useTranslation } from '../../hooks/useTranslation';
 
 const BASE = '/api/v1/staff/payroll';
@@ -128,7 +128,7 @@ export function PayrollSetupPanel() {
   const staffQuery = useQuery({
     queryKey: ['hr-staff-options'],
     queryFn: async () =>
-      extractApiList<StaffOption>(await apiClient.get('/api/v1/staff/', { params: { page_size: 200 } })),
+      extractApiList<StaffOption>(await apiClient.get('/api/v1/staff/', { params: { page: 1, page_size: 100 } })),
   });
   const headsQuery = useQuery({
     queryKey: ['payroll-heads'],
@@ -167,14 +167,15 @@ export function PayrollSetupPanel() {
       setHeadCode('');
       setHeadName('');
       queryClient.invalidateQueries({ queryKey: ['payroll-heads'] });
-      toast.success(tr('Salary head created.', 'वेतन मद बनाया गया।'));
+      showToast({ type: 'success', title: tr('Salary head created.', 'वेतन मद बनाया गया।') });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message }),
   });
 
   const deleteHead = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`${BASE}/heads/${id}/`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['payroll-heads'] }),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message }),
   });
 
   // ─── Salary Structure Form ───────────────────────────────────────────────
@@ -196,18 +197,18 @@ export function PayrollSetupPanel() {
       setStructCode('');
       setStructName('');
       queryClient.invalidateQueries({ queryKey: ['payroll-structures'] });
-      toast.success(tr('Salary structure created.', 'वेतन संरचना बनाई गई।'));
+      showToast({ type: 'success', title: tr('Salary structure created.', 'वेतन संरचना बनाई गई।') });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message }),
   });
 
   const deleteStructure = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`${BASE}/structures/${id}/`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payroll-structures'] });
-      toast.success(tr('Salary structure removed.', 'वेतन संरचना हटाई गई।'));
+      showToast({ type: 'success', title: tr('Salary structure removed.', 'वेतन संरचना हटाई गई।') });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message }),
   });
 
   // ─── Loan / Advance Form ─────────────────────────────────────────────────
@@ -230,9 +231,9 @@ export function PayrollSetupPanel() {
     onSuccess: () => {
       setLoanRef('');
       queryClient.invalidateQueries({ queryKey: ['payroll-loans'] });
-      toast.success(tr('Loan/Advance recorded.', 'ऋण/अग्रिम दर्ज हुआ।'));
+      showToast({ type: 'success', title: tr('Loan/Advance recorded.', 'ऋण/अग्रिम दर्ज हुआ।') });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message }),
   });
 
   const repayLoan = useMutation({
@@ -240,9 +241,9 @@ export function PayrollSetupPanel() {
       apiClient.post(`${BASE}/loans/${id}/repay/`, { amount, notes: 'Installment repayment' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payroll-loans'] });
-      toast.success(tr('Repayment recorded.', 'किस्त दर्ज की गई।'));
+      showToast({ type: 'success', title: tr('Repayment recorded.', 'किस्त दर्ज की गई।') });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message }),
   });
 
   // ─── Monthly Amount Form ─────────────────────────────────────────────────
@@ -266,18 +267,18 @@ export function PayrollSetupPanel() {
     onSuccess: () => {
       setMaLabel('');
       queryClient.invalidateQueries({ queryKey: ['payroll-monthly-amounts'] });
-      toast.success(tr('Monthly amount saved.', 'मासिक राशि सहेजी गई।'));
+      showToast({ type: 'success', title: tr('Monthly amount saved.', 'मासिक राशि सहेजी गई।') });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message }),
   });
 
   const deleteMonthly = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`${BASE}/monthly-amounts/${id}/`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payroll-monthly-amounts'] });
-      toast.success(tr('Monthly override removed.', 'मासिक राशि हटाई गई।'));
+      showToast({ type: 'success', title: tr('Monthly override removed.', 'मासिक राशि हटाई गई।') });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message }),
   });
 
   return (
@@ -330,7 +331,14 @@ export function PayrollSetupPanel() {
             <VFInput className="h-8" type="number" label={tr('Default Value (INR / %)', 'डिफ़ॉल्ट मान')} value={headDefault} onChange={(e) => setHeadDefault(e.target.value)} />
           </div>
 
-          {headsQuery.isLoading ? (
+          {headsQuery.isError ? (
+            <div role="alert" className="flex items-center justify-between gap-2 rounded-[4px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              <span>{tr('Failed to load salary heads.', 'वेतन मद लोड नहीं हो सके।')}</span>
+              <VFButton size="sm" variant="outline" className="h-7 px-2 text-xs bg-white" leftIcon={<RefreshCw className="h-3 w-3" />} onClick={() => void headsQuery.refetch()}>
+                {tr('Retry', 'पुनः प्रयास')}
+              </VFButton>
+            </div>
+          ) : headsQuery.isLoading ? (
             <VFLoadingTable rows={3} cols={5} />
           ) : (headsQuery.data ?? []).length === 0 ? (
             <VFEmptyState compact description="" title={tr('No salary heads configured', 'कोई वेतन मद नहीं')} />
@@ -456,7 +464,8 @@ export function PayrollSetupPanel() {
             <VFTable>
               <VFTableHead>
                 <VFTableRow>
-                  <VFTableHeaderCell>{tr('Staff', 'स्टाफ')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{tr('Emp Code', 'आईडी')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{tr('Staff Name', 'स्टाफ')}</VFTableHeaderCell>
                   <VFTableHeaderCell>{tr('Ref', 'संदर्भ')}</VFTableHeaderCell>
                   <VFTableHeaderCell align="right">{tr('Principal', 'मूलधन')}</VFTableHeaderCell>
                   <VFTableHeaderCell align="right">{tr('EMI', 'किस्त')}</VFTableHeaderCell>
@@ -468,7 +477,8 @@ export function PayrollSetupPanel() {
               <VFTableBody>
                 {(loansQuery.data ?? []).map((l) => (
                   <VFTableRow key={l.id}>
-                    <VFTableCell className="font-semibold">{l.staff_name} ({l.employee_code})</VFTableCell>
+                    <VFTableCell className="font-mono text-xs text-muted-foreground">{l.employee_code}</VFTableCell>
+                    <VFTableCell className="font-semibold">{l.staff_name}</VFTableCell>
                     <VFTableCell className="font-mono text-xs">{l.reference_code}</VFTableCell>
                     <VFTableCell align="right" className="font-mono">₹{l.principal_amount}</VFTableCell>
                     <VFTableCell align="right" className="font-mono">₹{l.monthly_installment}</VFTableCell>
@@ -527,7 +537,8 @@ export function PayrollSetupPanel() {
             <VFTable>
               <VFTableHead>
                 <VFTableRow>
-                  <VFTableHeaderCell>{tr('Staff', 'स्टाफ')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{tr('Emp Code', 'आईडी')}</VFTableHeaderCell>
+                  <VFTableHeaderCell>{tr('Staff Name', 'स्टाफ')}</VFTableHeaderCell>
                   <VFTableHeaderCell align="center">{tr('Period', 'अवधि')}</VFTableHeaderCell>
                   <VFTableHeaderCell align="center">{tr('Type', 'प्रकार')}</VFTableHeaderCell>
                   <VFTableHeaderCell>{tr('Label', 'विवरण')}</VFTableHeaderCell>
@@ -538,7 +549,8 @@ export function PayrollSetupPanel() {
               <VFTableBody>
                 {(monthlyQuery.data ?? []).map((m) => (
                   <VFTableRow key={m.id}>
-                    <VFTableCell className="font-semibold">{m.staff_name} ({m.employee_code})</VFTableCell>
+                    <VFTableCell className="font-mono text-xs text-muted-foreground">{m.employee_code}</VFTableCell>
+                    <VFTableCell className="font-semibold">{m.staff_name}</VFTableCell>
                     <VFTableCell align="center" className="font-mono text-xs">{m.period_year}-{String(m.period_month).padStart(2, '0')}</VFTableCell>
                     <VFTableCell align="center"><VFBadge variant={m.item_type === 'EARNING' ? 'success' : 'warning'}>{m.item_type}</VFBadge></VFTableCell>
                     <VFTableCell>{m.label}</VFTableCell>
@@ -604,15 +616,15 @@ export function StatutoryTaxPanel() {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payroll-pf-esic'] });
-      toast.success(tr('PF/ESIC setting saved.', 'PF/ESIC सेटिंग सहेजी गई।'));
+      showToast({ type: 'success', title: tr('PF/ESIC setting saved.', 'PF/ESIC सेटिंग सहेजी गई।') });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message }),
   });
 
   const deletePfEsic = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`${BASE}/statutory/pf-esic/${id}/`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['payroll-pf-esic'] }),
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message }),
   });
 
   // Income Tax Slab Form
@@ -637,15 +649,15 @@ export function StatutoryTaxPanel() {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payroll-income-tax'] });
-      toast.success(tr('Income tax slab added.', 'आयकर स्लैब जोड़ा गया।'));
+      showToast({ type: 'success', title: tr('Income tax slab added.', 'आयकर स्लैब जोड़ा गया।') });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message }),
   });
 
   const deleteItSlab = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`${BASE}/statutory/income-tax/${id}/`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['payroll-income-tax'] }),
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message }),
   });
 
   // Professional Tax Slab Form
@@ -665,15 +677,15 @@ export function StatutoryTaxPanel() {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payroll-professional-tax'] });
-      toast.success(tr('Professional tax slab added.', 'प्रोफेशनल टैक्स स्लैब जोड़ा गया।'));
+      showToast({ type: 'success', title: tr('Professional tax slab added.', 'प्रोफेशनल टैक्स स्लैब जोड़ा गया।') });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message }),
   });
 
   const deletePtSlab = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`${BASE}/statutory/professional-tax/${id}/`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['payroll-professional-tax'] }),
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message }),
   });
 
   // Statutory Preview
@@ -693,7 +705,7 @@ export function StatutoryTaxPanel() {
       return res.data.data;
     },
     onSuccess: (data) => setPreviewResult(data),
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message }),
   });
 
   return (
@@ -738,8 +750,12 @@ export function StatutoryTaxPanel() {
             <VFTableHead>
               <VFTableRow>
                 <VFTableHeaderCell>{tr('Effective From', 'प्रभावी तिथि')}</VFTableHeaderCell>
-                <VFTableHeaderCell>{tr('PF (Emp / Empr / Cap)', 'PF नियम')}</VFTableHeaderCell>
-                <VFTableHeaderCell>{tr('ESIC (Emp / Empr / Cap)', 'ESIC नियम')}</VFTableHeaderCell>
+                <VFTableHeaderCell align="right">{tr('PF Emp %', 'PF कर्म. %')}</VFTableHeaderCell>
+                <VFTableHeaderCell align="right">{tr('PF Empr %', 'PF नियो. %')}</VFTableHeaderCell>
+                <VFTableHeaderCell align="right">{tr('PF Cap', 'PF सीमा')}</VFTableHeaderCell>
+                <VFTableHeaderCell align="right">{tr('ESIC Emp %', 'ESIC कर्म. %')}</VFTableHeaderCell>
+                <VFTableHeaderCell align="right">{tr('ESIC Empr %', 'ESIC नियो. %')}</VFTableHeaderCell>
+                <VFTableHeaderCell align="right">{tr('ESIC Cap', 'ESIC सीमा')}</VFTableHeaderCell>
                 <VFTableHeaderCell align="center">{tr('Status', 'स्थिति')}</VFTableHeaderCell>
                 <VFTableHeaderCell align="right">{tr('Action', 'कार्रवाई')}</VFTableHeaderCell>
               </VFTableRow>
@@ -748,12 +764,12 @@ export function StatutoryTaxPanel() {
               {(pfQuery.data ?? []).map((rule) => (
                 <VFTableRow key={rule.id}>
                   <VFTableCell className="font-mono text-xs">{rule.effective_from}</VFTableCell>
-                  <VFTableCell className="text-xs">
-                    {rule.pf_enabled ? `${rule.pf_employee_rate}% / ${rule.pf_employer_rate}% (Cap ₹${rule.pf_wage_ceiling})` : tr('Disabled', 'बंद')}
-                  </VFTableCell>
-                  <VFTableCell className="text-xs">
-                    {rule.esic_enabled ? `${rule.esic_employee_rate}% / ${rule.esic_employer_rate}% (Cap ₹${rule.esic_wage_ceiling})` : tr('Disabled', 'बंद')}
-                  </VFTableCell>
+                  <VFTableCell align="right" className="font-mono text-xs">{rule.pf_enabled ? `${rule.pf_employee_rate}%` : '—'}</VFTableCell>
+                  <VFTableCell align="right" className="font-mono text-xs">{rule.pf_enabled ? `${rule.pf_employer_rate}%` : '—'}</VFTableCell>
+                  <VFTableCell align="right" className="font-mono text-xs">{rule.pf_enabled ? `₹${rule.pf_wage_ceiling}` : '—'}</VFTableCell>
+                  <VFTableCell align="right" className="font-mono text-xs">{rule.esic_enabled ? `${rule.esic_employee_rate}%` : '—'}</VFTableCell>
+                  <VFTableCell align="right" className="font-mono text-xs">{rule.esic_enabled ? `${rule.esic_employer_rate}%` : '—'}</VFTableCell>
+                  <VFTableCell align="right" className="font-mono text-xs">{rule.esic_enabled ? `₹${rule.esic_wage_ceiling}` : '—'}</VFTableCell>
                   <VFTableCell align="center">
                     <VFBadge variant={rule.active ? 'success' : 'outline'}>{rule.active ? tr('Active', 'सक्रिय') : tr('Inactive', 'निष्क्रिय')}</VFBadge>
                   </VFTableCell>
@@ -791,8 +807,10 @@ export function StatutoryTaxPanel() {
           <VFTable>
             <VFTableHead>
               <VFTableRow>
-                <VFTableHeaderCell>{tr('FY / Regime', 'वर्ष / व्यवस्था')}</VFTableHeaderCell>
-                <VFTableHeaderCell align="right">{tr('Range', 'सीमा')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{tr('FY', 'वित्त वर्ष')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{tr('Regime', 'व्यवस्था')}</VFTableHeaderCell>
+                <VFTableHeaderCell align="right">{tr('Min Income', 'न्यूनतम')}</VFTableHeaderCell>
+                <VFTableHeaderCell align="right">{tr('Max Income', 'अधिकतम')}</VFTableHeaderCell>
                 <VFTableHeaderCell align="right">{tr('Rate', 'दर')}</VFTableHeaderCell>
                 <VFTableHeaderCell align="right">{tr('Action', 'कार्रवाई')}</VFTableHeaderCell>
               </VFTableRow>
@@ -800,8 +818,10 @@ export function StatutoryTaxPanel() {
             <VFTableBody>
               {(itQuery.data ?? []).map((s) => (
                 <VFTableRow key={s.id}>
-                  <VFTableCell className="text-xs font-semibold">{s.financial_year} ({s.regime})</VFTableCell>
-                  <VFTableCell align="right" className="font-mono text-xs">{s.min_income} – {s.max_income || '∞'}</VFTableCell>
+                  <VFTableCell className="font-mono text-xs font-semibold">{s.financial_year}</VFTableCell>
+                  <VFTableCell className="text-xs">{s.regime}</VFTableCell>
+                  <VFTableCell align="right" className="font-mono text-xs">{s.min_income}</VFTableCell>
+                  <VFTableCell align="right" className="font-mono text-xs">{s.max_income || '∞'}</VFTableCell>
                   <VFTableCell align="right" className="font-mono font-bold">{s.rate_percent}%</VFTableCell>
                   <VFTableCell align="right">
                     <VFButton size="sm" variant="ghost" className="h-7 px-2 text-destructive" onClick={() => deleteItSlab.mutate(s.id)}>
@@ -858,10 +878,10 @@ export function StatutoryTaxPanel() {
         </div>
         {previewResult && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            <VFStatCard title="PF (Employee)" value={`₹${previewResult.pf_employee ?? '0.00'}`} accentColor="blue" icon={<Wallet className="h-4 w-4" />} />
-            <VFStatCard title="ESIC (Employee)" value={`₹${previewResult.esic_employee ?? '0.00'}`} accentColor="indigo" icon={<Wallet className="h-4 w-4" />} />
-            <VFStatCard title="Professional Tax" value={`₹${previewResult.professional_tax ?? '0.00'}`} accentColor="amber" icon={<Landmark className="h-4 w-4" />} />
-            <VFStatCard title="Monthly TDS" value={`₹${previewResult.monthly_tds ?? '0.00'}`} accentColor="rose" icon={<Calculator className="h-4 w-4" />} />
+            <VFStatCard title="PF (Employee)" value={`₹${previewResult.pf_employee ?? '0.00'}`} accentColor="none" icon={<Wallet className="h-4 w-4" />} />
+            <VFStatCard title="ESIC (Employee)" value={`₹${previewResult.esic_employee ?? '0.00'}`} accentColor="none" icon={<Wallet className="h-4 w-4" />} />
+            <VFStatCard title="Professional Tax" value={`₹${previewResult.professional_tax ?? '0.00'}`} accentColor="none" icon={<Landmark className="h-4 w-4" />} />
+            <VFStatCard title="Monthly TDS" value={`₹${previewResult.monthly_tds ?? '0.00'}`} accentColor="none" icon={<Calculator className="h-4 w-4" />} />
           </div>
         )}
       </VFCard>
@@ -934,9 +954,9 @@ export function PayrollReportsPanel() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success(tr('CSV downloaded.', 'CSV डाउनलोड हुई।'));
+      showToast({ type: 'success', title: tr('CSV downloaded.', 'CSV डाउनलोड हुई।') });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : tr('CSV export failed.', 'CSV निर्यात विफल रहा।'));
+      showToast({ type: 'error', title: err instanceof Error ? err.message : tr('CSV export failed.', 'CSV निर्यात विफल रहा।') });
     }
   };
 
@@ -960,15 +980,24 @@ export function PayrollReportsPanel() {
         }
         bodyClassName="p-0"
       >
-        {(bankPayoutQuery.data?.rows ?? []).length === 0 ? (
+        {bankPayoutQuery.isError ? (
+          <div role="alert" className="m-3 flex items-center justify-between gap-2 rounded-[4px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <span>{tr('Failed to load bank payout report.', 'बैंक भुगतान रिपोर्ट लोड नहीं हो सकी।')}</span>
+            <VFButton size="sm" variant="outline" className="h-7 px-2 text-xs bg-white" leftIcon={<RefreshCw className="h-3 w-3" />} onClick={() => void bankPayoutQuery.refetch()}>
+              {tr('Retry', 'पुनः प्रयास')}
+            </VFButton>
+          </div>
+        ) : (bankPayoutQuery.data?.rows ?? []).length === 0 ? (
           <div className="p-6"><VFEmptyState compact description="" title={tr('No bank payout rows for selected period', 'चयनित अवधि के लिए कोई डेटा नहीं')} /></div>
         ) : (
           <VFTable>
             <VFTableHead>
               <VFTableRow>
                 <VFTableHeaderCell>{tr('Payslip #', 'पेस्लिप #')}</VFTableHeaderCell>
-                <VFTableHeaderCell>{tr('Staff', 'स्टाफ')}</VFTableHeaderCell>
-                <VFTableHeaderCell>{tr('Bank / IFSC', 'बैंक / IFSC')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{tr('Emp Code', 'आईडी')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{tr('Staff Name', 'स्टाफ')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{tr('Bank', 'बैंक')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{tr('IFSC', 'IFSC')}</VFTableHeaderCell>
                 <VFTableHeaderCell>{tr('Account', 'खाता')}</VFTableHeaderCell>
                 <VFTableHeaderCell align="right">{tr('Net Pay', 'शुद्ध वेतन')}</VFTableHeaderCell>
               </VFTableRow>
@@ -977,8 +1006,10 @@ export function PayrollReportsPanel() {
               {(bankPayoutQuery.data?.rows ?? []).map((r) => (
                 <VFTableRow key={r.payslip_number}>
                   <VFTableCell className="font-mono text-xs">{r.payslip_number}</VFTableCell>
-                  <VFTableCell className="font-semibold">{r.staff_name} ({r.employee_code})</VFTableCell>
-                  <VFTableCell className="text-xs">{r.bank_name || '—'} / {r.bank_ifsc || '—'}</VFTableCell>
+                  <VFTableCell className="font-mono text-xs text-muted-foreground">{r.employee_code}</VFTableCell>
+                  <VFTableCell className="font-semibold">{r.staff_name}</VFTableCell>
+                  <VFTableCell className="text-xs">{r.bank_name || '—'}</VFTableCell>
+                  <VFTableCell className="font-mono text-xs">{r.bank_ifsc || '—'}</VFTableCell>
                   <VFTableCell className="font-mono text-xs">{r.bank_account_masked || '—'}</VFTableCell>
                   <VFTableCell align="right" className="font-mono font-bold">₹{r.net_pay_inr}</VFTableCell>
                 </VFTableRow>
@@ -997,7 +1028,14 @@ export function PayrollReportsPanel() {
         }
         bodyClassName="p-0"
       >
-        {(consolidationQuery.data?.by_department ?? []).length === 0 ? (
+        {consolidationQuery.isError ? (
+          <div role="alert" className="m-3 flex items-center justify-between gap-2 rounded-[4px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <span>{tr('Failed to load salary consolidation report.', 'वेतन समेकन रिपोर्ट लोड नहीं हो सकी।')}</span>
+            <VFButton size="sm" variant="outline" className="h-7 px-2 text-xs bg-white" leftIcon={<RefreshCw className="h-3 w-3" />} onClick={() => void consolidationQuery.refetch()}>
+              {tr('Retry', 'पुनः प्रयास')}
+            </VFButton>
+          </div>
+        ) : (consolidationQuery.data?.by_department ?? []).length === 0 ? (
           <div className="p-6"><VFEmptyState compact description="" title={tr('No consolidation rows for selected period', 'चयनित अवधि के लिए कोई डेटा नहीं')} /></div>
         ) : (
           <VFTable>

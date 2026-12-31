@@ -2,9 +2,9 @@ import * as React from 'react';
 import { Command } from 'cmdk';
 import { motion, AnimatePresence } from 'framer-motion';
 import { VFBadge } from '@vidyafloww/ui';
-import { API_ENDPOINTS, MODULE_REGISTRY, canAccessRouteForRoles } from '@vidyafloww/constants';
+import { API_ENDPOINTS, MODULE_REGISTRY, ROLES } from '@vidyafloww/constants';
 import { getEffectiveUserRoles, useGlobalStore } from '../stores/globalStore';
-import { useSchoolDisabledModules } from '../lib/schoolModules';
+import { useSchoolModuleSettings } from '../lib/schoolModules';
 import { isWorkspaceTargetAllowed } from '../lib/workspaceAccess';
 import { apiClient, extractApiList, getAuthToken } from '@vidyafloww/api';
 import {
@@ -130,14 +130,34 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
   >([]);
   const [isSearchingLive, setIsSearchingLive] = React.useState(false);
 
+  const moduleScopeId = activeMembership?.school_id || currentUser?.active_school_id || 'platform';
+  const isDemo = effectiveRoles.includes(ROLES.DEMO);
+  const needsModuleSettings = !isDemo && moduleScopeId !== 'platform';
+  const moduleSettingsQuery = useSchoolModuleSettings(moduleScopeId);
+  const moduleAccessKnown = !needsModuleSettings || moduleSettingsQuery.isSuccess;
+  const disabledModules = React.useMemo(
+    () => (isDemo ? [] : (moduleSettingsQuery.data?.disabled ?? [])),
+    [isDemo, moduleSettingsQuery.data?.disabled],
+  );
+
   const canCollectFees = React.useMemo(
     () =>
       isWorkspaceTargetAllowed(
         '/finance',
-        { effectiveRoles, responsibilities, disabledModules: [], teacherModules, executiveAccess },
-        { view: 'collection', moduleId: 'fees' },
+        { effectiveRoles, responsibilities, disabledModules, teacherModules, executiveAccess, moduleAccessKnown },
+        { view: 'collection', moduleId: 'finance' },
       ),
-    [effectiveRoles, responsibilities, teacherModules, executiveAccess],
+    [effectiveRoles, responsibilities, disabledModules, teacherModules, executiveAccess, moduleAccessKnown],
+  );
+
+  const canOpenPayroll = React.useMemo(
+    () =>
+      isWorkspaceTargetAllowed(
+        '/teachers',
+        { effectiveRoles, responsibilities, disabledModules, teacherModules, executiveAccess, moduleAccessKnown },
+        { view: 'payroll', moduleId: 'payroll' },
+      ),
+    [effectiveRoles, responsibilities, disabledModules, teacherModules, executiveAccess, moduleAccessKnown],
   );
 
   // Reset search when closed
@@ -149,7 +169,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
     }
   }, [isOpen]);
 
-  // Debounced live search against Django students, staff & classes endpoints
+  // Debounced, abortable, permission-gated bounded live search against Django endpoints
   React.useEffect(() => {
     const trimmed = search.trim();
     if (!isOpen || !getAuthToken() || trimmed.length < 2) {
@@ -157,20 +177,48 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
       setIsSearchingLive(false);
       return;
     }
+    const accessContext = {
+      effectiveRoles,
+      responsibilities,
+      disabledModules,
+      teacherModules,
+      executiveAccess,
+      moduleAccessKnown,
+    };
+    const canSearchStudents = isWorkspaceTargetAllowed('/students', accessContext, { moduleId: 'students' });
+    const canSearchStaff = isWorkspaceTargetAllowed('/teachers', accessContext, { moduleId: 'teachers' });
+    const canSearchClasses = isWorkspaceTargetAllowed('/academics', accessContext, { moduleId: 'academics' });
+    if (!canSearchStudents && !canSearchStaff && !canSearchClasses) {
+      setLiveRecords([]);
+      setIsSearchingLive(false);
+      return;
+    }
     let cancelled = false;
+    const controller = new AbortController();
     setIsSearchingLive(true);
     const timer = setTimeout(async () => {
       try {
-        const canSearchStaff = canAccessRouteForRoles('/teachers', effectiveRoles, responsibilities);
-        const canSearchClasses = canAccessRouteForRoles('/academics', effectiveRoles, responsibilities);
         const [stuRes, staffRes, classRes] = await Promise.allSettled([
-          apiClient.get(API_ENDPOINTS.STUDENTS.LIST, { params: { search: trimmed, page_size: 8 } }),
-          canSearchStaff
-            ? apiClient.get(API_ENDPOINTS.STAFF.LIST, { params: { search: trimmed, page_size: 6 } })
+          canSearchStudents
+            ? apiClient.get(API_ENDPOINTS.STUDENTS.LIST, {
+                params: { search: trimmed, page_size: 8 },
+                signal: controller.signal,
+              })
             : Promise.resolve(null),
-          canSearchClasses ? apiClient.get(API_ENDPOINTS.ACADEMICS.CLASSES) : Promise.resolve(null),
+          canSearchStaff
+            ? apiClient.get(API_ENDPOINTS.STAFF.LIST, {
+                params: { search: trimmed, page_size: 6 },
+                signal: controller.signal,
+              })
+            : Promise.resolve(null),
+          canSearchClasses
+            ? apiClient.get(API_ENDPOINTS.ACADEMICS.CLASSES, {
+                params: { search: trimmed, page_size: 20 },
+                signal: controller.signal,
+              })
+            : Promise.resolve(null),
         ]);
-        if (cancelled) return;
+        if (cancelled || controller.signal.aborted) return;
         const found: Array<{
           id: string;
           label: string;
@@ -181,7 +229,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
           admNo?: string;
           searchTokens: string;
         }> = [];
-        if (stuRes.status === 'fulfilled') {
+        if (stuRes.status === 'fulfilled' && stuRes.value) {
           const rows = extractApiList<Record<string, unknown>>(stuRes.value);
           for (const s of rows.slice(0, 6)) {
             const fullName = String(s.full_name || '');
@@ -244,20 +292,17 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
         }
         setLiveRecords(found);
       } catch {
-        if (!cancelled) setLiveRecords([]);
+        if (!cancelled && !controller.signal.aborted) setLiveRecords([]);
       } finally {
-        if (!cancelled) setIsSearchingLive(false);
+        if (!cancelled && !controller.signal.aborted) setIsSearchingLive(false);
       }
     }, 220);
     return () => {
       cancelled = true;
+      controller.abort();
       clearTimeout(timer);
     };
-  }, [search, isOpen, effectiveRoles, responsibilities, isHindi]);
-
-  const disabledModules = useSchoolDisabledModules(
-    activeMembership?.school_id || currentUser?.active_school_id || 'platform'
-  );
+  }, [search, isOpen, effectiveRoles, responsibilities, disabledModules, teacherModules, executiveAccess, moduleAccessKnown, isHindi]);
 
   const commands = React.useMemo(() => {
     const parseTarget = (targetRoute: string, explicitId?: string) => {
@@ -477,6 +522,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
           disabledModules,
           teacherModules,
           executiveAccess,
+          moduleAccessKnown,
         },
         {
           view: cmd.view,
@@ -484,7 +530,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
         }
       )
     );
-  }, [navigate, onClose, effectiveRoles, responsibilities, disabledModules, teacherModules, executiveAccess]);
+  }, [navigate, onClose, effectiveRoles, responsibilities, disabledModules, teacherModules, executiveAccess, moduleAccessKnown]);
 
   // Filter commands by active category tab
   const filteredCommands = React.useMemo(() => {
@@ -637,7 +683,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
                         <p className="font-bold text-foreground truncate leading-tight">{rec.label}</p>
                         <p className="text-[11px] text-muted-foreground truncate">{rec.sublabel}</p>
                       </div>
-                      {rec.type === 'Faculty' && canAccessRouteForRoles('/teachers', effectiveRoles, responsibilities) && (
+                      {rec.type === 'Faculty' && canOpenPayroll && (
                         <button
                           type="button"
                           onClick={(e) => {

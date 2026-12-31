@@ -50,7 +50,7 @@ import {
   XCircle,
   type LucideIcon,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../layouts/ToastContainer';
 import { useTranslation } from '../hooks/useTranslation';
 import { getEffectiveUserRoles, useGlobalStore } from '../stores/globalStore';
 import { PaymentSandboxPanel } from './integrations/PaymentSandboxPanel';
@@ -550,16 +550,12 @@ export default function Integrations() {
       } else {
         queryClient.invalidateQueries({ queryKey: ['school-integrations-catalog', schoolId] });
       }
-      toast.success(
-        clearKey
+      showToast({ type: 'success', title: clearKey
           ? tr('Credentials cleared.', 'क्रेडेंशियल हटाए गए।')
-          : tr('Integration saved.', 'एकीकरण सहेजा गया।'),
-      );
+          : tr('Integration saved.', 'एकीकरण सहेजा गया।') });
     },
     onError: (err) => {
-      toast.error(
-        err instanceof ApiError ? err.message : tr('Failed to save integration.', 'एकीकरण सहेजा नहीं जा सका।'),
-      );
+      showToast({ type: 'error', title: err instanceof ApiError ? err.message : tr('Failed to save integration.', 'एकीकरण सहेजा नहीं जा सका।') });
     },
   });
 
@@ -577,15 +573,13 @@ export default function Integrations() {
       setLastTestResult(result);
       queryClient.invalidateQueries({ queryKey: ['school-integrations-catalog', schoolId] });
       if (result.ok) {
-        toast.success(result.message);
+        showToast({ type: 'success', title: result.message });
       } else {
-        toast.error(result.message);
+        showToast({ type: 'error', title: result.message });
       }
     },
     onError: (err) => {
-      toast.error(
-        err instanceof ApiError ? err.message : tr('Connection test failed.', 'कनेक्शन जांच विफल रही।'),
-      );
+      showToast({ type: 'error', title: err instanceof ApiError ? err.message : tr('Connection test failed.', 'कनेक्शन जांच विफल रही।') });
     },
   });
 

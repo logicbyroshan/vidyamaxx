@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   VFBadge,
   VFButton,
@@ -9,7 +10,9 @@ import {
 } from '@vidyafloww/ui';
 import {
   AlertCircle,
+  Ban,
   Check,
+  ClipboardCheck,
   LayoutGrid,
   Lock,
   RefreshCw,
@@ -19,11 +22,360 @@ import {
 import { apiClient } from '@vidyafloww/api';
 import {
   API_ENDPOINTS,
-  DEFAULT_TEACHER_MODULE_IDS,
   TEACHER_ASSIGNABLE_MODULES,
 } from '@vidyafloww/constants';
+import {
+  TEACHER_TASK_CATALOG,
+  TEACHER_TASK_KEYS,
+  sanitizeTeacherTaskMap,
+  type TeacherTaskAction,
+  type TeacherTaskGrantMap,
+  type TeacherTaskKey,
+} from '../../hooks/useTeacherTasks';
 import { useTranslation } from '../../hooks/useTranslation';
+import { showToast } from '../../layouts/ToastContainer';
 import { useGlobalStore } from '../../stores/globalStore';
+
+const TASK_ACTION_LABELS: Record<TeacherTaskAction, { en: string; hi: string }> = {
+  view: { en: 'View', hi: 'देखें' },
+  create: { en: 'Create', hi: 'बनाएँ' },
+  edit: { en: 'Edit', hi: 'बदलें' },
+};
+
+function sortActions(actions: Iterable<TeacherTaskAction>): TeacherTaskAction[] {
+  const order: TeacherTaskAction[] = ['view', 'create', 'edit'];
+  const set = new Set(actions);
+  return order.filter((a) => set.has(a));
+}
+
+function isTaskFullyAdministerable(
+  current: TeacherTaskGrantMap,
+  available: TeacherTaskGrantMap,
+  key: TeacherTaskKey,
+): boolean {
+  const currentActions = current[key] ?? [];
+  if (currentActions.length === 0) return true;
+  const availSet = new Set(available[key] ?? []);
+  return currentActions.every((a) => availSet.has(a));
+}
+
+interface BranchOperationalTasksSectionProps {
+  membershipId: string;
+  teacherName: string;
+  onSaved?: () => void;
+}
+
+function BranchOperationalTasksSection({
+  membershipId,
+  teacherName,
+  onSaved,
+}: BranchOperationalTasksSectionProps) {
+  const { lang } = useTranslation();
+  const isHindi = lang === 'hi';
+  const tr = (en: string, hi: string) => (isHindi ? hi : en);
+  const queryClient = useQueryClient();
+  const activeBranchId = useGlobalStore((s) => s.activeBranchId);
+
+  const [loading, setLoading] = React.useState(false);
+  const [loadError, setLoadError] = React.useState(false);
+  const [errorMessage, setErrorMessage] = React.useState('');
+  const [saving, setSaving] = React.useState(false);
+  const [serverTasks, setServerTasks] = React.useState<TeacherTaskGrantMap>({});
+  const [availableTasks, setAvailableTasks] = React.useState<TeacherTaskGrantMap>({});
+  const [draftTasks, setDraftTasks] = React.useState<TeacherTaskGrantMap>({});
+
+  const resetState = React.useCallback(() => {
+    setServerTasks({});
+    setAvailableTasks({});
+    setDraftTasks({});
+  }, []);
+
+  const loadTasks = React.useCallback(async () => {
+    if (!membershipId || !activeBranchId) {
+      resetState();
+      setLoadError(false);
+      setErrorMessage('');
+      return;
+    }
+    setLoading(true);
+    setLoadError(false);
+    setErrorMessage('');
+    resetState();
+    try {
+      const res = await apiClient.get<{ tasks?: unknown; available?: unknown }>(
+        `/api/v1/permissions/delegation/tasks/${membershipId}/`,
+      );
+      const cleanTasks = sanitizeTeacherTaskMap(res.data?.tasks);
+      const cleanAvailable = sanitizeTeacherTaskMap(res.data?.available);
+      setServerTasks(cleanTasks);
+      setAvailableTasks(cleanAvailable);
+      setDraftTasks(cleanTasks);
+    } catch (err: unknown) {
+      resetState();
+      setLoadError(true);
+      const msg =
+        (err as { response?: { data?: { message?: string; detail?: string } } })?.response?.data?.message ||
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        tr(
+          'Unable to load branch operational tasks for this teacher.',
+          'इस शिक्षक के लिए शाखा कार्य लोड नहीं हो सके।',
+        );
+      setErrorMessage(msg);
+    } finally {
+      setLoading(false);
+    }
+  }, [membershipId, activeBranchId, resetState]);
+
+  React.useEffect(() => {
+    void loadTasks();
+  }, [loadTasks]);
+
+  const hasAnyAvailable = TEACHER_TASK_KEYS.some((k) => (availableTasks[k] ?? []).length > 0);
+  const hasAnyRevokable = TEACHER_TASK_KEYS.some(
+    (k) =>
+      (draftTasks[k] ?? []).length > 0 &&
+      (availableTasks[k] ?? []).length > 0 &&
+      isTaskFullyAdministerable(serverTasks, availableTasks, k),
+  );
+
+  const toggleAction = (key: TeacherTaskKey, action: TeacherTaskAction) => {
+    const availActions = availableTasks[key] ?? [];
+    if (!availActions.includes(action)) return;
+    if (!isTaskFullyAdministerable(serverTasks, availableTasks, key)) return;
+
+    setDraftTasks((prev) => {
+      const next: TeacherTaskGrantMap = { ...prev };
+      const current = new Set<TeacherTaskAction>(prev[key] ?? []);
+      if (current.has(action)) {
+        if (action === 'view') {
+          // Unchecking view auto-unchecks dependent actions (create/edit)
+          delete next[key];
+          return next;
+        }
+        current.delete(action);
+      } else {
+        current.add(action);
+        // Checking create/edit auto-checks view prerequisite
+        if ((action === 'create' || action === 'edit') && availActions.includes('view')) {
+          current.add('view');
+        }
+      }
+      if (!current.has('view') || current.size === 0) {
+        delete next[key];
+      } else {
+        next[key] = sortActions(current);
+      }
+      return next;
+    });
+  };
+
+  const handleRevokeAdministered = () => {
+    setDraftTasks((prev) => {
+      const next: TeacherTaskGrantMap = {};
+      for (const key of TEACHER_TASK_KEYS) {
+        const existingServer = serverTasks[key] ?? [];
+        const existingDraft = prev[key] ?? [];
+        if (existingServer.length > 0 && !isTaskFullyAdministerable(serverTasks, availableTasks, key)) {
+          // Preserve out-of-authority grants untouched
+          next[key] = [...existingServer];
+        } else if (existingDraft.length > 0 && (availableTasks[key] ?? []).length === 0) {
+          next[key] = [...existingDraft];
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleSaveTasks = async () => {
+    if (!activeBranchId || loadError || loading || !hasAnyAvailable) return;
+    setSaving(true);
+    try {
+      const payload: TeacherTaskGrantMap = {};
+      for (const key of TEACHER_TASK_KEYS) {
+        if ((serverTasks[key] ?? []).length > 0 && !isTaskFullyAdministerable(serverTasks, availableTasks, key)) {
+          // Always preserve existing grants outside the actor's authority untouched
+          payload[key] = sortActions(serverTasks[key] ?? []);
+          continue;
+        }
+        const availSet = new Set(availableTasks[key] ?? []);
+        const selected = (draftTasks[key] ?? []).filter((a) => availSet.has(a));
+        if (selected.includes('view') && selected.length > 0) {
+          payload[key] = sortActions(selected);
+        }
+      }
+
+      const res = await apiClient.put<{ tasks?: unknown; available?: unknown }>(
+        `/api/v1/permissions/delegation/tasks/${membershipId}/`,
+        { tasks: payload },
+      );
+      const cleanTasks = sanitizeTeacherTaskMap(res.data?.tasks);
+      const cleanAvailable = sanitizeTeacherTaskMap(res.data?.available);
+      setServerTasks(cleanTasks);
+      setAvailableTasks(cleanAvailable);
+      setDraftTasks(cleanTasks);
+      await queryClient.invalidateQueries({ queryKey: ['permissions', 'delegation-tasks'] });
+      showToast({
+        title: tr('Branch Tasks Saved', 'शाखा कार्य सेव हुए'),
+        description: `${teacherName} — ${tr('operational tasks updated.', 'शाखा कार्य अनुमतियाँ अपडेट हुईं।')}`,
+        type: 'success',
+      });
+      onSaved?.();
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string; detail?: string } } })?.response?.data?.message ||
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        tr('Could not update branch operational tasks.', 'शाखा कार्य अपडेट नहीं हो सके।');
+      showToast({
+        title: tr('Task Update Rejected', 'कार्य अपडेट अस्वीकृत'),
+        description: msg,
+        type: 'error',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+      <div className="px-4 py-2.5 bg-slate-50 border-b border-border flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <ClipboardCheck className="h-4 w-4 text-primary" />
+          <h4 className="text-xs font-black uppercase tracking-wider text-foreground">
+            {tr('Branch Operational Tasks', 'शाखा संचालन कार्य')}
+          </h4>
+        </div>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {!loadError && hasAnyRevokable && (
+            <button
+              type="button"
+              onClick={handleRevokeAdministered}
+              className="inline-flex items-center gap-1 h-7 px-2 rounded-[4px] border border-rose-200 bg-rose-50 text-[11px] font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+            >
+              <Ban className="h-3 w-3" />
+              {tr('Revoke Administered Tasks', 'प्रशासित कार्य हटाएँ')}
+            </button>
+          )}
+          <VFButton
+            size="sm"
+            variant="outline"
+            className="h-7 px-2 rounded-[4px]"
+            disabled={loading || !activeBranchId}
+            leftIcon={<RefreshCw className={cn('h-3 w-3', loading && 'animate-spin')} />}
+            onClick={() => void loadTasks()}
+          >
+            {tr('Refresh', 'रिफ़्रेश')}
+          </VFButton>
+          <VFButton
+            size="sm"
+            className="h-7 px-2.5 rounded-[4px] font-bold"
+            disabled={!activeBranchId || loading || loadError || saving || !hasAnyAvailable}
+            leftIcon={<Check className="h-3 w-3" />}
+            onClick={() => void handleSaveTasks()}
+          >
+            {saving ? tr('Saving...', 'सेव हो रहा है...') : tr('Save Tasks', 'कार्य सेव करें')}
+          </VFButton>
+        </div>
+      </div>
+
+      <div className="p-3 space-y-2">
+        {!activeBranchId ? (
+          <p className="text-xs text-muted-foreground">
+            {tr(
+              'Select an active school branch to manage branch operational task grants.',
+              'शाखा कार्य अनुमतियाँ प्रबंधित करने के लिए एक सक्रिय शाखा चुनें।',
+            )}
+          </p>
+        ) : loading ? (
+          <p className="text-xs text-muted-foreground">
+            {tr('Loading branch operational tasks...', 'शाखा कार्य लोड हो रहे हैं...')}
+          </p>
+        ) : loadError ? (
+          <div className="p-2.5 rounded-[4px] border border-destructive/40 bg-destructive/5 flex items-center justify-between gap-2 text-xs text-destructive">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <p>{errorMessage}</p>
+            </div>
+            <VFButton size="sm" variant="outline" className="h-7 rounded-[4px] shrink-0" onClick={() => void loadTasks()}>
+              {tr('Retry', 'पुनः प्रयास')}
+            </VFButton>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {!hasAnyAvailable && (
+              <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-[4px] px-2.5 py-1.5">
+                {tr(
+                  'Your current role or scope cannot administer branch operational tasks.',
+                  'आपकी वर्तमान भूमिका या दायरे में शाखा कार्य आवंटित करने का अधिकार नहीं है।',
+                )}
+              </p>
+            )}
+            {TEACHER_TASK_KEYS.map((key) => {
+              const meta = TEACHER_TASK_CATALOG[key];
+              const availActions = availableTasks[key] ?? [];
+              const serverActions = serverTasks[key] ?? [];
+              const draftActions = draftTasks[key] ?? [];
+              const administerable = isTaskFullyAdministerable(serverTasks, availableTasks, key);
+              const outOfAuthorityActions = serverActions.filter((a) => !availActions.includes(a));
+              const hasOutOfAuthority = outOfAuthorityActions.length > 0;
+              const visibleActions = hasOutOfAuthority
+                ? sortActions([...availActions, ...serverActions])
+                : availActions;
+
+              return (
+                <div
+                  key={key}
+                  className={cn(
+                    'p-2.5 rounded-[4px] border flex flex-wrap items-center justify-between gap-2',
+                    draftActions.length > 0
+                      ? 'bg-orange-50/40 border-orange-200'
+                      : 'bg-slate-50/50 border-border',
+                  )}
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-bold text-foreground">
+                        {tr(meta.labelEn, meta.labelHi)}
+                      </span>
+                      {hasOutOfAuthority && (
+                        <VFBadge variant="outline" className="rounded-[3px] text-[10px] text-amber-800 border-amber-300 bg-amber-50">
+                          <Lock className="h-2.5 w-2.5 mr-1" />
+                          {tr('Outside your authority (preserved)', 'आपके अधिकार से बाहर (सुरक्षित)')}
+                        </VFBadge>
+                      )}
+                    </div>
+                    <p className="text-[10px] font-mono text-muted-foreground">{key}</p>
+                  </div>
+
+                  {visibleActions.length === 0 ? (
+                    <span className="text-[11px] text-muted-foreground">
+                      {tr('Unavailable', 'उपलब्ध नहीं')}
+                    </span>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-3">
+                      {visibleActions.map((action) => {
+                        const checked = draftActions.includes(action);
+                        const locked = hasOutOfAuthority || !administerable || !availActions.includes(action);
+                        return (
+                          <VFCheckbox
+                            key={action}
+                            label={tr(TASK_ACTION_LABELS[action].en, TASK_ACTION_LABELS[action].hi)}
+                            checked={checked}
+                            disabled={locked}
+                            onChange={() => toggleAction(key, action)}
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 interface ClassSectionOption {
   id: string;
@@ -72,14 +424,15 @@ export function AccessDelegationDrawer({
   const { lang } = useTranslation();
   const isHindi = lang === 'hi';
   const tr = (en: string, hi: string) => (isHindi ? hi : en);
-  const { addNotification } = useGlobalStore();
 
   const [loading, setLoading] = React.useState(false);
+  const [loadError, setLoadError] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [actorRole, setActorRole] = React.useState<string>('');
-  const [actorRestricted, setActorRestricted] = React.useState(false);
+  const [actorRestricted, setActorRestricted] = React.useState(true);
   const [targets, setTargets] = React.useState<DelegationTarget[]>([]);
   const [assignableClasses, setAssignableClasses] = React.useState<AssignableClassOption[]>([]);
+  const [assignableTeacherModules, setAssignableTeacherModules] = React.useState<string[]>([]);
   const [roleFilter, setRoleFilter] = React.useState<'all' | 'SCHOOL_EXECUTIVE' | 'TEACHER'>(defaultFilter);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
 
@@ -88,55 +441,121 @@ export function AccessDelegationDrawer({
   const [selectedGradeIds, setSelectedGradeIds] = React.useState<string[]>([]);
   const [selectedSectionIds, setSelectedSectionIds] = React.useState<string[]>([]);
   const [customModulesMode, setCustomModulesMode] = React.useState(false);
-  const [selectedModules, setSelectedModules] = React.useState<string[]>(DEFAULT_TEACHER_MODULE_IDS);
+  const [selectedModules, setSelectedModules] = React.useState<string[]>([]);
   const [alsoSchoolExecutive, setAlsoSchoolExecutive] = React.useState(false);
+
+  const resetDraft = React.useCallback(() => {
+    setAllClassesMode(false);
+    setSelectedGradeIds([]);
+    setSelectedSectionIds([]);
+    setCustomModulesMode(false);
+    setSelectedModules([]);
+    setAlsoSchoolExecutive(false);
+  }, []);
+
+  const isAdmin =
+    actorRole === 'SCHOOL_ADMIN' ||
+    actorRole === 'PLATFORM_ADMIN' ||
+    actorRole === 'PRINCIPAL';
+
+  const allowedModuleOptions = React.useMemo(() => {
+    const allowedSet = new Set(assignableTeacherModules);
+    return TEACHER_ASSIGNABLE_MODULES.filter((m) => allowedSet.has(m.id));
+  }, [assignableTeacherModules]);
+
+  const allowedModuleIds = React.useMemo(
+    () => allowedModuleOptions.map((m) => m.id),
+    [allowedModuleOptions],
+  );
 
   const loadTargets = React.useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const res = await apiClient.get<{
         actor_role: string;
         actor_restricted: boolean;
         targets: DelegationTarget[];
         assignable_classes: AssignableClassOption[];
-      }>(API_ENDPOINTS.PERMISSIONS.DELEGATION_TARGETS);
+        assignable_teacher_modules?: string[];
+      }>(API_ENDPOINTS.PERMISSIONS.DELEGATION_TARGETS, {
+        params: { page_size: 100 },
+      });
       const data = res.data;
-      setActorRole(data.actor_role || '');
-      setActorRestricted(Boolean(data.actor_restricted));
-      const rows = Array.isArray(data.targets) ? data.targets : [];
-      setTargets(rows);
-      setAssignableClasses(Array.isArray(data.assignable_classes) ? data.assignable_classes : []);
+      const role = typeof data?.actor_role === 'string' ? data.actor_role : '';
+      const rawTargets = Array.isArray(data?.targets) ? data.targets : [];
+      const rawClasses = Array.isArray(data?.assignable_classes) ? data.assignable_classes : [];
+      const rawModules = Array.isArray(data?.assignable_teacher_modules)
+        ? data.assignable_teacher_modules.filter((m): m is string => typeof m === 'string')
+        : [];
+      const actorIsAdmin =
+        role === 'SCHOOL_ADMIN' || role === 'PLATFORM_ADMIN' || role === 'PRINCIPAL';
+      const normalizedTargets = rawTargets
+        .filter((t) => actorIsAdmin || t.user_type === 'TEACHER')
+        .map((t) => ({
+          ...t,
+          class_scope: t.class_scope
+            ? {
+                restricted: Boolean(t.class_scope.restricted),
+                grade_class_ids: Array.isArray(t.class_scope.grade_class_ids)
+                  ? t.class_scope.grade_class_ids
+                  : [],
+                section_ids: Array.isArray(t.class_scope.section_ids)
+                  ? t.class_scope.section_ids
+                  : [],
+              }
+            : { restricted: true, grade_class_ids: [], section_ids: [] },
+          teacher_modules: Array.isArray(t.teacher_modules) ? t.teacher_modules : null,
+        }));
+
+      setActorRole(role);
+      setActorRestricted(Boolean(data?.actor_restricted) || !actorIsAdmin);
+      setTargets(normalizedTargets);
+      setAssignableClasses(rawClasses);
+      setAssignableTeacherModules(rawModules);
 
       setSelectedId((prev) => {
         if (initialTargetEmail) {
-          const matchedByEmail = rows.find(
-            (r) => r.email && r.email.toLowerCase() === initialTargetEmail.toLowerCase()
+          const matchedByEmail = normalizedTargets.find(
+            (r) => r.email && r.email.toLowerCase() === initialTargetEmail.toLowerCase(),
           );
           if (matchedByEmail) return matchedByEmail.membership_id;
         }
-        if (prev && rows.some((r) => r.membership_id === prev)) return prev;
+        if (prev && normalizedTargets.some((r) => r.membership_id === prev)) return prev;
         const preferred =
           defaultFilter !== 'all'
-            ? rows.find((r) => r.user_type === defaultFilter)
-            : rows[0];
-        return preferred?.membership_id ?? rows[0]?.membership_id ?? null;
+            ? normalizedTargets.find((r) => r.user_type === defaultFilter)
+            : normalizedTargets[0];
+        return preferred?.membership_id ?? normalizedTargets[0]?.membership_id ?? null;
       });
     } catch {
-      addNotification({
+      // Fail closed: clear stale authority state so nothing can be edited or saved
+      setLoadError(true);
+      setActorRole('');
+      setActorRestricted(true);
+      setTargets([]);
+      setAssignableClasses([]);
+      setAssignableTeacherModules([]);
+      setSelectedId(null);
+      resetDraft();
+      showToast({
         title: tr('Failed to load access settings', 'एक्सेस सेटिंग्स लोड नहीं हुईं'),
         type: 'error',
       });
     } finally {
       setLoading(false);
     }
-  }, [defaultFilter, initialTargetEmail, addNotification]);
+  }, [defaultFilter, initialTargetEmail, resetDraft]);
 
   React.useEffect(() => {
     if (isOpen) {
       setRoleFilter(defaultFilter);
       void loadTargets();
+    } else {
+      setSelectedId(null);
+      resetDraft();
     }
-  }, [isOpen, defaultFilter, loadTargets]);
+  }, [isOpen, defaultFilter, loadTargets, resetDraft]);
 
   const selectedTarget = React.useMemo(
     () => targets.find((t) => t.membership_id === selectedId) ?? null,
@@ -144,30 +563,48 @@ export function AccessDelegationDrawer({
   );
 
   React.useEffect(() => {
-    if (!selectedTarget) return;
+    if (!selectedTarget) {
+      resetDraft();
+      return;
+    }
     const isExecTarget =
       selectedTarget.user_type === 'SCHOOL_EXECUTIVE' || Boolean(selectedTarget.is_school_executive);
-    setAlsoSchoolExecutive(Boolean(selectedTarget.is_school_executive));
-    setAllClassesMode(isExecTarget && !selectedTarget.class_scope.restricted);
-    setSelectedGradeIds(selectedTarget.class_scope.grade_class_ids || []);
-    setSelectedSectionIds(selectedTarget.class_scope.section_ids || []);
+    setAlsoSchoolExecutive(isAdmin && Boolean(selectedTarget.is_school_executive));
+    setAllClassesMode(isAdmin && !actorRestricted && isExecTarget && !selectedTarget.class_scope.restricted);
+    setSelectedGradeIds([...(selectedTarget.class_scope.grade_class_ids || [])]);
+    setSelectedSectionIds([...(selectedTarget.class_scope.section_ids || [])]);
     if (selectedTarget.teacher_modules !== null) {
       setCustomModulesMode(true);
-      setSelectedModules(selectedTarget.teacher_modules);
+      setSelectedModules([...selectedTarget.teacher_modules]);
     } else {
       setCustomModulesMode(false);
-      setSelectedModules(DEFAULT_TEACHER_MODULE_IDS);
+      setSelectedModules([...allowedModuleIds]);
     }
-  }, [selectedTarget]);
+  }, [selectedTarget, isAdmin, actorRestricted, allowedModuleIds, resetDraft]);
 
   const filteredTargets = React.useMemo(() => {
-    if (roleFilter === 'all') return targets;
-    return targets.filter((t) => t.user_type === roleFilter);
-  }, [targets, roleFilter]);
+    const scoped = isAdmin ? targets : targets.filter((t) => t.user_type === 'TEACHER');
+    if (roleFilter === 'all') return scoped;
+    return scoped.filter((t) => t.user_type === roleFilter);
+  }, [targets, roleFilter, isAdmin]);
 
-  const isAdmin = actorRole === 'SCHOOL_ADMIN' || actorRole === 'PLATFORM_ADMIN';
+  const wholeClassIds = React.useMemo(
+    () => new Set(assignableClasses.filter((gc) => gc.can_assign_whole_class).map((gc) => gc.id)),
+    [assignableClasses],
+  );
+  const assignableSectionIds = React.useMemo(
+    () => new Set(assignableClasses.flatMap((gc) => gc.sections.map((s) => s.id))),
+    [assignableClasses],
+  );
+  const hasOutOfScopeAssignments = React.useMemo(() => {
+    if (!selectedTarget || !actorRestricted) return false;
+    const gOut = (selectedTarget.class_scope.grade_class_ids || []).some((id) => !wholeClassIds.has(id));
+    const sOut = (selectedTarget.class_scope.section_ids || []).some((id) => !assignableSectionIds.has(id));
+    return gOut || sOut;
+  }, [selectedTarget, actorRestricted, wholeClassIds, assignableSectionIds]);
 
   const toggleGrade = (gradeId: string, sectionIdsOfGrade: string[]) => {
+    if (!wholeClassIds.has(gradeId)) return;
     setSelectedGradeIds((prev) => {
       if (prev.includes(gradeId)) {
         return prev.filter((id) => id !== gradeId);
@@ -180,31 +617,45 @@ export function AccessDelegationDrawer({
 
   const toggleSection = (sectionId: string, parentGradeId: string) => {
     if (selectedGradeIds.includes(parentGradeId)) return;
+    if (!assignableSectionIds.has(sectionId)) return;
     setSelectedSectionIds((prev) =>
       prev.includes(sectionId) ? prev.filter((id) => id !== sectionId) : [...prev, sectionId]
     );
   };
 
   const toggleModule = (modId: string) => {
+    if (!allowedModuleIds.includes(modId)) return;
     setSelectedModules((prev) =>
       prev.includes(modId) ? prev.filter((id) => id !== modId) : [...prev, modId]
     );
   };
 
+  const handleRevokeClasses = () => {
+    setAllClassesMode(false);
+    setSelectedGradeIds([]);
+    setSelectedSectionIds([]);
+  };
+
   const handleSave = async () => {
-    if (!selectedTarget) return;
+    if (!selectedTarget || loadError || loading || hasOutOfScopeAssignments) return;
     setSaving(true);
     try {
       const effectiveExec =
-        selectedTarget.user_type === 'SCHOOL_EXECUTIVE' ||
-        (selectedTarget.user_type === 'TEACHER' && alsoSchoolExecutive);
+        isAdmin &&
+        (selectedTarget.user_type === 'SCHOOL_EXECUTIVE' ||
+          (selectedTarget.user_type === 'TEACHER' && alsoSchoolExecutive));
+      const safeAllClasses = effectiveExec && !actorRestricted && allClassesMode;
+      const safeGradeIds = safeAllClasses ? [] : selectedGradeIds.filter((id) => wholeClassIds.has(id));
+      const safeSectionIds = safeAllClasses ? [] : selectedSectionIds.filter((id) => assignableSectionIds.has(id));
       const payload: Record<string, unknown> = {
-        all_classes: effectiveExec ? allClassesMode : false,
-        grade_class_ids: allClassesMode ? [] : selectedGradeIds,
-        section_ids: allClassesMode ? [] : selectedSectionIds,
+        all_classes: safeAllClasses,
+        grade_class_ids: safeGradeIds,
+        section_ids: safeSectionIds,
       };
       if (selectedTarget.user_type === 'TEACHER') {
-        payload.teacher_modules = customModulesMode ? selectedModules : null;
+        payload.teacher_modules = customModulesMode
+          ? selectedModules.filter((id) => allowedModuleIds.includes(id))
+          : null;
         if (isAdmin) {
           payload.also_school_executive = alsoSchoolExecutive;
         }
@@ -215,7 +666,7 @@ export function AccessDelegationDrawer({
         payload
       );
 
-      addNotification({
+      showToast({
         title: tr('Access & Permissions Saved', 'एक्सेस एवं अनुमतियाँ सेव हुईं'),
         description: `${selectedTarget.full_name} — ${tr('updated successfully.', 'सफलतापूर्वक अपडेट किया गया।')}`,
         type: 'success',
@@ -226,7 +677,7 @@ export function AccessDelegationDrawer({
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
         tr('Could not update access permissions.', 'अनुमतियाँ अपडेट नहीं हो सकीं।');
-      addNotification({
+      showToast({
         title: tr('Update Rejected', 'अपडेट अस्वीकृत'),
         description: msg,
         type: 'error',
@@ -299,7 +750,7 @@ export function AccessDelegationDrawer({
             <VFButton
               size="sm"
               className="rounded-[4px] font-bold"
-              disabled={!selectedTarget || saving}
+              disabled={!selectedTarget || loadError || loading || saving || hasOutOfScopeAssignments}
               leftIcon={<Check className="h-3.5 w-3.5" />}
               onClick={() => void handleSave()}
             >
@@ -310,13 +761,42 @@ export function AccessDelegationDrawer({
       }
     >
       <div className="space-y-2.5">
-        {actorRestricted && (
+        {loadError && (
+          <div className="p-3 rounded-[4px] border border-destructive/40 bg-destructive/5 flex items-center justify-between gap-2.5 text-xs text-destructive">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <p>
+                {tr(
+                  'Failed to verify delegation permissions. Editing is locked until access settings load successfully.',
+                  'अनुमति सेटिंग्स सत्यापित नहीं हो सकीं। लोड होने तक संपादन बंद है।'
+                )}
+              </p>
+            </div>
+            <VFButton size="sm" variant="outline" className="h-7 rounded-[4px] shrink-0" onClick={() => void loadTargets()}>
+              {tr('Retry', 'पुनः प्रयास')}
+            </VFButton>
+          </div>
+        )}
+
+        {!loadError && actorRestricted && (
           <div className="p-3 rounded-[4px] border border-amber-300 bg-amber-50 flex items-start gap-2.5 text-xs text-amber-900">
             <AlertCircle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
             <p>
               {tr(
                 'Your Executive account is restricted to specific classes by the School Admin. You can only assign those same classes/sections to Teachers.',
                 'आपका एक्जीक्यूटिव खाता स्कूल एडमिन द्वारा सीमित कक्षाओं तक प्रतिबंधित है। आप शिक्षकों को केवल वही कक्षाएँ दे सकते हैं।'
+              )}
+            </p>
+          </div>
+        )}
+
+        {hasOutOfScopeAssignments && (
+          <div className="p-3 rounded-[4px] border border-amber-300 bg-amber-50 flex items-start gap-2.5 text-xs text-amber-900">
+            <AlertCircle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+            <p>
+              {tr(
+                'This account holds class/section assignments outside your delegated scope. Only a School Admin or Principal can modify this record.',
+                'इस खाते के पास आपके दायरे से बाहर की कक्षा/सेक्शन अनुमतियाँ हैं। केवल स्कूल एडमिन या प्रिंसिपल इसमें बदलाव कर सकते हैं।'
               )}
             </p>
           </div>
@@ -452,39 +932,51 @@ export function AccessDelegationDrawer({
                         {tr('Student Class & Section Access', 'छात्र कक्षा एवं सेक्शन एक्सेस')}
                       </h4>
                     </div>
-                    {selectedTarget.user_type === 'SCHOOL_EXECUTIVE' || alsoSchoolExecutive ? (
-                      <div className="inline-flex h-7 items-center gap-0.5 rounded-[4px] border border-border bg-white p-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {(selectedTarget.user_type === 'SCHOOL_EXECUTIVE' || alsoSchoolExecutive) && isAdmin && !actorRestricted ? (
+                        <div className="inline-flex h-7 items-center gap-0.5 rounded-[4px] border border-border bg-white p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setAllClassesMode(true)}
+                            className={cn(
+                              'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
+                              allClassesMode ? 'bg-primary text-white' : 'text-muted-foreground'
+                            )}
+                          >
+                            {tr('All Students (Default)', 'सभी छात्र (डिफ़ॉल्ट)')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAllClassesMode(false)}
+                            className={cn(
+                              'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
+                              !allClassesMode ? 'bg-primary text-white' : 'text-muted-foreground'
+                            )}
+                          >
+                            {tr('Selected Classes', 'चयनित कक्षाएँ')}
+                          </button>
+                        </div>
+                      ) : (
+                        <VFBadge variant="outline" className="rounded-[3px] text-[10px]">
+                          <Lock className="h-3 w-3 mr-1" />
+                          {tr('Scoped Access Only', 'केवल सीमित एक्सेस')}
+                        </VFBadge>
+                      )}
+                      {!hasOutOfScopeAssignments && (allClassesMode || selectedGradeIds.length > 0 || selectedSectionIds.length > 0) && (
                         <button
                           type="button"
-                          onClick={() => setAllClassesMode(true)}
-                          className={cn(
-                            'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
-                            allClassesMode ? 'bg-primary text-white' : 'text-muted-foreground'
-                          )}
+                          onClick={handleRevokeClasses}
+                          className="inline-flex items-center gap-1 h-7 px-2 rounded-[4px] border border-rose-200 bg-rose-50 text-[11px] font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
                         >
-                          {tr('All Students (Default)', 'सभी छात्र (डिफ़ॉल्ट)')}
+                          <Ban className="h-3 w-3" />
+                          {tr('Revoke Classes', 'कक्षाएँ हटाएँ')}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setAllClassesMode(false)}
-                          className={cn(
-                            'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
-                            !allClassesMode ? 'bg-primary text-white' : 'text-muted-foreground'
-                          )}
-                        >
-                          {tr('Selected Classes', 'चयनित कक्षाएँ')}
-                        </button>
-                      </div>
-                    ) : (
-                      <VFBadge variant="outline" className="rounded-[3px] text-[10px]">
-                        <Lock className="h-3 w-3 mr-1" />
-                        {tr('Default: No Students', 'डिफ़ॉल्ट: कोई छात्र नहीं')}
-                      </VFBadge>
-                    )}
+                      )}
+                    </div>
                   </div>
 
                   <div className="p-4">
-                    {(selectedTarget.user_type === 'SCHOOL_EXECUTIVE' || alsoSchoolExecutive) && allClassesMode ? (
+                    {(selectedTarget.user_type === 'SCHOOL_EXECUTIVE' || alsoSchoolExecutive) && isAdmin && !actorRestricted && allClassesMode ? (
                       <p className="text-xs text-muted-foreground">
                         {tr(
                           'Can view all students across all classes in the school. Switch to "Selected Classes" above to restrict visibility.',
@@ -562,7 +1054,7 @@ export function AccessDelegationDrawer({
                           type="button"
                           onClick={() => {
                             setCustomModulesMode(false);
-                            setSelectedModules(DEFAULT_TEACHER_MODULE_IDS);
+                            setSelectedModules([...allowedModuleIds]);
                           }}
                           className={cn(
                             'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
@@ -596,7 +1088,7 @@ export function AccessDelegationDrawer({
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => setSelectedModules(DEFAULT_TEACHER_MODULE_IDS)}
+                              onClick={() => setSelectedModules([...allowedModuleIds])}
                               className="font-bold text-primary hover:underline cursor-pointer"
                             >
                               {tr('Select All', 'सभी चुनें')}
@@ -605,39 +1097,54 @@ export function AccessDelegationDrawer({
                             <button
                               type="button"
                               onClick={() => setSelectedModules([])}
-                              className="font-bold text-muted-foreground hover:text-foreground hover:underline cursor-pointer"
+                              className="font-bold text-rose-700 hover:underline cursor-pointer"
                             >
-                              {tr('Clear All', 'सभी हटाएं')}
+                              {tr('Revoke All Modules', 'सभी मॉड्यूल हटाएँ')}
                             </button>
                           </div>
                         )}
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                        {TEACHER_ASSIGNABLE_MODULES.map((mod) => {
-                          const checked = !customModulesMode || selectedModules.includes(mod.id);
-                          return (
-                            <div
-                              key={mod.id}
-                              className={cn(
-                                'px-2.5 py-2 rounded-[4px] border flex items-center transition-colors',
-                                checked
-                                  ? 'bg-orange-50/50 border-orange-200 text-foreground'
-                                  : 'bg-white border-border text-muted-foreground'
-                              )}
-                            >
-                              <VFCheckbox
-                                label={mod.label}
-                                checked={checked}
-                                disabled={!customModulesMode}
-                                onChange={() => toggleModule(mod.id)}
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
+                      {allowedModuleOptions.length === 0 ? (
+                        <p className="text-xs text-muted-foreground py-2">
+                          {tr('No teacher modules are currently assignable within your scope.', 'आपके दायरे में कोई शिक्षक मॉड्यूल आवंटित करने योग्य नहीं है।')}
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          {allowedModuleOptions.map((mod) => {
+                            const checked = !customModulesMode || selectedModules.includes(mod.id);
+                            return (
+                              <div
+                                key={mod.id}
+                                className={cn(
+                                  'px-2.5 py-2 rounded-[4px] border flex items-center transition-colors',
+                                  checked
+                                    ? 'bg-orange-50/50 border-orange-200 text-foreground'
+                                    : 'bg-white border-border text-muted-foreground'
+                                )}
+                              >
+                                <VFCheckbox
+                                  label={mod.label}
+                                  checked={checked}
+                                  disabled={!customModulesMode}
+                                  onChange={() => toggleModule(mod.id)}
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   </div>
+                )}
+
+                {/* Branch Operational Tasks Card (Teachers only) */}
+                {selectedTarget.user_type === 'TEACHER' && (
+                  <BranchOperationalTasksSection
+                    membershipId={selectedTarget.membership_id}
+                    teacherName={selectedTarget.full_name}
+                    onSaved={onSaved}
+                  />
                 )}
               </>
             )}
@@ -666,36 +1173,106 @@ export function TeacherAccessPanel({
   const { lang } = useTranslation();
   const isHindi = lang === 'hi';
   const tr = (en: string, hi: string) => (isHindi ? hi : en);
-  const { addNotification } = useGlobalStore();
 
   const [loading, setLoading] = React.useState(false);
+  const [loadError, setLoadError] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [actorRole, setActorRole] = React.useState<string>('');
-  const [actorRestricted, setActorRestricted] = React.useState(false);
+  const [actorRestricted, setActorRestricted] = React.useState(true);
   const [target, setTarget] = React.useState<DelegationTarget | null>(null);
   const [assignableClasses, setAssignableClasses] = React.useState<AssignableClassOption[]>([]);
+  const [assignableTeacherModules, setAssignableTeacherModules] = React.useState<string[]>([]);
 
   const [allClassesMode, setAllClassesMode] = React.useState(false);
   const [selectedGradeIds, setSelectedGradeIds] = React.useState<string[]>([]);
   const [selectedSectionIds, setSelectedSectionIds] = React.useState<string[]>([]);
   const [customModulesMode, setCustomModulesMode] = React.useState(false);
-  const [selectedModules, setSelectedModules] = React.useState<string[]>(DEFAULT_TEACHER_MODULE_IDS);
+  const [selectedModules, setSelectedModules] = React.useState<string[]>([]);
   const [alsoSchoolExecutive, setAlsoSchoolExecutive] = React.useState(false);
+
+  const resetPanelDraft = React.useCallback(() => {
+    setTarget(null);
+    setAllClassesMode(false);
+    setSelectedGradeIds([]);
+    setSelectedSectionIds([]);
+    setCustomModulesMode(false);
+    setSelectedModules([]);
+    setAlsoSchoolExecutive(false);
+  }, []);
+
+  const isPanelAdmin =
+    actorRole === 'SCHOOL_ADMIN' ||
+    actorRole === 'PLATFORM_ADMIN' ||
+    actorRole === 'PRINCIPAL';
+
+  const panelModuleOptions = React.useMemo(() => {
+    const allowedSet = new Set(assignableTeacherModules);
+    return TEACHER_ASSIGNABLE_MODULES.filter((m) => allowedSet.has(m.id));
+  }, [assignableTeacherModules]);
+
+  const panelModuleIds = React.useMemo(
+    () => panelModuleOptions.map((m) => m.id),
+    [panelModuleOptions],
+  );
+
+  const panelWholeClassIds = React.useMemo(
+    () => new Set(assignableClasses.filter((gc) => gc.can_assign_whole_class).map((gc) => gc.id)),
+    [assignableClasses],
+  );
+  const panelAssignableSectionIds = React.useMemo(
+    () => new Set(assignableClasses.flatMap((gc) => gc.sections.map((s) => s.id))),
+    [assignableClasses],
+  );
+  const panelHasOutOfScope = React.useMemo(() => {
+    if (!target || !actorRestricted) return false;
+    const gOut = (target.class_scope.grade_class_ids || []).some((id) => !panelWholeClassIds.has(id));
+    const sOut = (target.class_scope.section_ids || []).some((id) => !panelAssignableSectionIds.has(id));
+    return gOut || sOut;
+  }, [target, actorRestricted, panelWholeClassIds, panelAssignableSectionIds]);
 
   const loadForTeacher = React.useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
+    resetPanelDraft();
     try {
       const res = await apiClient.get<{
         actor_role?: string;
         actor_restricted: boolean;
         targets: DelegationTarget[];
         assignable_classes: AssignableClassOption[];
-      }>(API_ENDPOINTS.PERMISSIONS.DELEGATION_TARGETS);
+        assignable_teacher_modules?: string[];
+      }>(API_ENDPOINTS.PERMISSIONS.DELEGATION_TARGETS, {
+        params: { page_size: 100 },
+      });
       const data = res.data;
-      setActorRole(data.actor_role || '');
-      setActorRestricted(Boolean(data.actor_restricted));
-      setAssignableClasses(Array.isArray(data.assignable_classes) ? data.assignable_classes : []);
-      const rows = Array.isArray(data.targets) ? data.targets : [];
+      const role = typeof data?.actor_role === 'string' ? data.actor_role : '';
+      const actorIsAdmin =
+        role === 'SCHOOL_ADMIN' || role === 'PLATFORM_ADMIN' || role === 'PRINCIPAL';
+      const rawModules = Array.isArray(data?.assignable_teacher_modules)
+        ? data.assignable_teacher_modules.filter((m): m is string => typeof m === 'string')
+        : [];
+      const rows = (Array.isArray(data?.targets) ? data.targets : [])
+        .filter((r) => actorIsAdmin || r.user_type === 'TEACHER')
+        .map((r) => ({
+          ...r,
+          class_scope: r.class_scope
+            ? {
+                restricted: Boolean(r.class_scope.restricted),
+                grade_class_ids: Array.isArray(r.class_scope.grade_class_ids)
+                  ? r.class_scope.grade_class_ids
+                  : [],
+                section_ids: Array.isArray(r.class_scope.section_ids)
+                  ? r.class_scope.section_ids
+                  : [],
+              }
+            : { restricted: true, grade_class_ids: [], section_ids: [] },
+          teacher_modules: Array.isArray(r.teacher_modules) ? r.teacher_modules : null,
+        }));
+
+      setActorRole(role);
+      setActorRestricted(Boolean(data?.actor_restricted) || !actorIsAdmin);
+      setAssignableClasses(Array.isArray(data?.assignable_classes) ? data.assignable_classes : []);
+      setAssignableTeacherModules(rawModules);
 
       const emailNorm = (teacherEmail || '').trim().toLowerCase();
       const nameNorm = (teacherName || '').trim().toLowerCase();
@@ -712,33 +1289,41 @@ export function TeacherAccessPanel({
       if (matched) {
         const isExecTarget =
           matched.user_type === 'SCHOOL_EXECUTIVE' || Boolean(matched.is_school_executive);
-        setAlsoSchoolExecutive(Boolean(matched.is_school_executive));
-        setAllClassesMode(isExecTarget && !matched.class_scope.restricted);
-        setSelectedGradeIds(matched.class_scope.grade_class_ids || []);
-        setSelectedSectionIds(matched.class_scope.section_ids || []);
+        const restrictedFlag = Boolean(data?.actor_restricted) || !actorIsAdmin;
+        setAlsoSchoolExecutive(actorIsAdmin && Boolean(matched.is_school_executive));
+        setAllClassesMode(actorIsAdmin && !restrictedFlag && isExecTarget && !matched.class_scope.restricted);
+        setSelectedGradeIds([...(matched.class_scope.grade_class_ids || [])]);
+        setSelectedSectionIds([...(matched.class_scope.section_ids || [])]);
         if (matched.teacher_modules !== null) {
           setCustomModulesMode(true);
-          setSelectedModules(matched.teacher_modules);
+          setSelectedModules([...matched.teacher_modules]);
         } else {
           setCustomModulesMode(false);
-          setSelectedModules(DEFAULT_TEACHER_MODULE_IDS);
+          setSelectedModules(TEACHER_ASSIGNABLE_MODULES.filter((m) => rawModules.includes(m.id)).map((m) => m.id));
         }
       }
     } catch {
-      addNotification({
+      setLoadError(true);
+      setActorRole('');
+      setActorRestricted(true);
+      setAssignableClasses([]);
+      setAssignableTeacherModules([]);
+      resetPanelDraft();
+      showToast({
         title: tr('Failed to load access settings', 'एक्सेस सेटिंग्स लोड नहीं हुईं'),
         type: 'error',
       });
     } finally {
       setLoading(false);
     }
-  }, [teacherEmail, teacherName, addNotification]);
+  }, [teacherEmail, teacherName, resetPanelDraft]);
 
   React.useEffect(() => {
     void loadForTeacher();
   }, [loadForTeacher]);
 
   const toggleGrade = (gradeId: string, sectionIdsOfGrade: string[]) => {
+    if (!panelWholeClassIds.has(gradeId)) return;
     setSelectedGradeIds((prev) => {
       if (prev.includes(gradeId)) return prev.filter((id) => id !== gradeId);
       setSelectedSectionIds((sPrev) => sPrev.filter((sid) => !sectionIdsOfGrade.includes(sid)));
@@ -748,40 +1333,44 @@ export function TeacherAccessPanel({
 
   const toggleSection = (sectionId: string, parentGradeId: string) => {
     if (selectedGradeIds.includes(parentGradeId)) return;
+    if (!panelAssignableSectionIds.has(sectionId)) return;
     setSelectedSectionIds((prev) =>
       prev.includes(sectionId) ? prev.filter((id) => id !== sectionId) : [...prev, sectionId],
     );
   };
 
   const toggleModule = (modId: string) => {
+    if (!panelModuleIds.includes(modId)) return;
     setSelectedModules((prev) =>
       prev.includes(modId) ? prev.filter((id) => id !== modId) : [...prev, modId],
     );
   };
 
-  const isPanelAdmin = actorRole === 'SCHOOL_ADMIN' || actorRole === 'PLATFORM_ADMIN';
-
   const handleSave = async () => {
-    if (!target) return;
+    if (!target || loadError || loading || panelHasOutOfScope) return;
     setSaving(true);
     try {
       const effectiveExec =
-        target.user_type === 'SCHOOL_EXECUTIVE' ||
-        (target.user_type === 'TEACHER' && alsoSchoolExecutive);
+        isPanelAdmin &&
+        (target.user_type === 'SCHOOL_EXECUTIVE' ||
+          (target.user_type === 'TEACHER' && alsoSchoolExecutive));
+      const safeAllClasses = effectiveExec && !actorRestricted && allClassesMode;
       const payload: Record<string, unknown> = {
-        all_classes: effectiveExec ? allClassesMode : false,
-        grade_class_ids: allClassesMode ? [] : selectedGradeIds,
-        section_ids: allClassesMode ? [] : selectedSectionIds,
+        all_classes: safeAllClasses,
+        grade_class_ids: safeAllClasses ? [] : selectedGradeIds.filter((id) => panelWholeClassIds.has(id)),
+        section_ids: safeAllClasses ? [] : selectedSectionIds.filter((id) => panelAssignableSectionIds.has(id)),
       };
       if (target.user_type === 'TEACHER') {
-        payload.teacher_modules = customModulesMode ? selectedModules : null;
+        payload.teacher_modules = customModulesMode
+          ? selectedModules.filter((id) => panelModuleIds.includes(id))
+          : null;
         if (isPanelAdmin) {
           payload.also_school_executive = alsoSchoolExecutive;
         }
       }
 
       await apiClient.put(API_ENDPOINTS.PERMISSIONS.DELEGATION_UPDATE(target.membership_id), payload);
-      addNotification({
+      showToast({
         title: tr('Access & Modules Saved', 'एक्सेस एवं मॉड्यूल सेव हुए'),
         description: `${target.full_name} — ${tr('updated successfully.', 'सफलतापूर्वक अपडेट किया गया।')}`,
         type: 'success',
@@ -792,7 +1381,7 @@ export function TeacherAccessPanel({
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
         tr('Could not update access permissions.', 'अनुमतियाँ अपडेट नहीं हो सकीं।');
-      addNotification({
+      showToast({
         title: tr('Update Rejected', 'अपडेट अस्वीकृत'),
         description: msg,
         type: 'error',
@@ -806,6 +1395,23 @@ export function TeacherAccessPanel({
     return (
       <div className="p-3 text-center text-xs text-muted-foreground">
         {tr('Loading access & module permissions...', 'एक्सेस एवं मॉड्यूल अनुमतियाँ लोड हो रही हैं...')}
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="p-3">
+        <VFEmptyState
+          compact
+          icon={<AlertCircle className="h-5 w-5 text-destructive" />}
+          title={tr('Unable to verify permissions', 'अनुमतियाँ सत्यापित नहीं हो सकीं')}
+          description={tr(
+            'Editing is locked until delegation settings load from the server.',
+            'सर्वर से अनुमति सेटिंग्स लोड होने तक संपादन बंद है।',
+          )}
+          primaryAction={{ label: tr('Retry', 'पुनः प्रयास'), onClick: () => void loadForTeacher() }}
+        />
       </div>
     );
   }
@@ -838,6 +1444,18 @@ export function TeacherAccessPanel({
         </div>
       )}
 
+      {panelHasOutOfScope && (
+        <div className="p-3 rounded-[4px] border border-amber-300 bg-amber-50 flex items-start gap-2.5 text-xs text-amber-900">
+          <AlertCircle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+          <p>
+            {tr(
+              'This account holds class/section assignments outside your delegated scope. Only a School Admin or Principal can modify this record.',
+              'इस खाते के पास आपके दायरे से बाहर की कक्षा/सेक्शन अनुमतियाँ हैं। केवल स्कूल एडमिन या प्रिंसिपल इसमें बदलाव कर सकते हैं।',
+            )}
+          </p>
+        </div>
+      )}
+
       {/* Header Row with Account Info & Save Action */}
       <div className="p-3.5 rounded-[4px] border border-border bg-white flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
@@ -853,15 +1471,27 @@ export function TeacherAccessPanel({
           </div>
           <p className="text-[11px] text-muted-foreground truncate mt-0.5">{target.email}</p>
         </div>
-        <VFButton
-          size="sm"
-          className="h-8 rounded-[4px] font-bold"
-          disabled={saving}
-          leftIcon={<Check className="h-3.5 w-3.5" />}
-          onClick={() => void handleSave()}
-        >
-          {saving ? tr('Saving...', 'सेव हो रहा है...') : tr('Save Access', 'एक्सेस सेव करें')}
-        </VFButton>
+        <div className="flex items-center gap-2">
+          <VFButton
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-[4px]"
+            disabled={loading}
+            leftIcon={<RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />}
+            onClick={() => void loadForTeacher()}
+          >
+            {tr('Refresh', 'रिफ़्रेश')}
+          </VFButton>
+          <VFButton
+            size="sm"
+            className="h-8 rounded-[4px] font-bold"
+            disabled={saving || loading || loadError || panelHasOutOfScope}
+            leftIcon={<Check className="h-3.5 w-3.5" />}
+            onClick={() => void handleSave()}
+          >
+            {saving ? tr('Saving...', 'सेव हो रहा है...') : tr('Save Access', 'एक्सेस सेव करें')}
+          </VFButton>
+        </div>
       </div>
 
       {/* Combined Teacher + School Executive Role */}
@@ -902,39 +1532,55 @@ export function TeacherAccessPanel({
               {tr('Student Class & Section Access', 'छात्र कक्षा एवं सेक्शन एक्सेस')}
             </h4>
           </div>
-          {target.user_type === 'SCHOOL_EXECUTIVE' || alsoSchoolExecutive ? (
-            <div className="inline-flex h-7 items-center gap-0.5 rounded-[4px] border border-border bg-white p-0.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            {(target.user_type === 'SCHOOL_EXECUTIVE' || alsoSchoolExecutive) && isPanelAdmin && !actorRestricted ? (
+              <div className="inline-flex h-7 items-center gap-0.5 rounded-[4px] border border-border bg-white p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setAllClassesMode(true)}
+                  className={cn(
+                    'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
+                    allClassesMode ? 'bg-primary text-white' : 'text-muted-foreground',
+                  )}
+                >
+                  {tr('All Students', 'सभी छात्र')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAllClassesMode(false)}
+                  className={cn(
+                    'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
+                    !allClassesMode ? 'bg-primary text-white' : 'text-muted-foreground',
+                  )}
+                >
+                  {tr('Selected Classes', 'चयनित कक्षाएँ')}
+                </button>
+              </div>
+            ) : (
+              <VFBadge variant="outline" className="rounded-[3px] text-[10px]">
+                <Lock className="h-3 w-3 mr-1" />
+                {tr('Scoped Access Only', 'केवल सीमित एक्सेस')}
+              </VFBadge>
+            )}
+            {!panelHasOutOfScope && (allClassesMode || selectedGradeIds.length > 0 || selectedSectionIds.length > 0) && (
               <button
                 type="button"
-                onClick={() => setAllClassesMode(true)}
-                className={cn(
-                  'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
-                  allClassesMode ? 'bg-primary text-white' : 'text-muted-foreground',
-                )}
+                onClick={() => {
+                  setAllClassesMode(false);
+                  setSelectedGradeIds([]);
+                  setSelectedSectionIds([]);
+                }}
+                className="inline-flex items-center gap-1 h-7 px-2 rounded-[4px] border border-rose-200 bg-rose-50 text-[11px] font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
               >
-                {tr('All Students', 'सभी छात्र')}
+                <Ban className="h-3 w-3" />
+                {tr('Revoke Classes', 'कक्षाएँ हटाएँ')}
               </button>
-              <button
-                type="button"
-                onClick={() => setAllClassesMode(false)}
-                className={cn(
-                  'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
-                  !allClassesMode ? 'bg-primary text-white' : 'text-muted-foreground',
-                )}
-              >
-                {tr('Selected Classes', 'चयनित कक्षाएँ')}
-              </button>
-            </div>
-          ) : (
-            <VFBadge variant="outline" className="rounded-[3px] text-[10px]">
-              <Lock className="h-3 w-3 mr-1" />
-              {tr('Default: No Students', 'डिफ़ॉल्ट: कोई छात्र नहीं')}
-            </VFBadge>
-          )}
+            )}
+          </div>
         </div>
 
         <div className="p-4">
-          {(target.user_type === 'SCHOOL_EXECUTIVE' || alsoSchoolExecutive) && allClassesMode ? (
+          {(target.user_type === 'SCHOOL_EXECUTIVE' || alsoSchoolExecutive) && isPanelAdmin && !actorRestricted && allClassesMode ? (
             <p className="text-xs text-muted-foreground">
               {tr(
                 'Can view all students across all classes. Switch to "Selected Classes" to restrict visibility.',
@@ -1010,7 +1656,7 @@ export function TeacherAccessPanel({
                 type="button"
                 onClick={() => {
                   setCustomModulesMode(false);
-                  setSelectedModules(DEFAULT_TEACHER_MODULE_IDS);
+                  setSelectedModules([...panelModuleIds]);
                 }}
                 className={cn(
                   'h-6 px-2.5 rounded-[3px] text-[11px] font-bold cursor-pointer',
@@ -1044,7 +1690,7 @@ export function TeacherAccessPanel({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setSelectedModules(DEFAULT_TEACHER_MODULE_IDS)}
+                    onClick={() => setSelectedModules([...panelModuleIds])}
                     className="font-bold text-primary hover:underline cursor-pointer"
                   >
                     {tr('Select All', 'सभी चुनें')}
@@ -1053,39 +1699,54 @@ export function TeacherAccessPanel({
                   <button
                     type="button"
                     onClick={() => setSelectedModules([])}
-                    className="font-bold text-muted-foreground hover:text-foreground hover:underline cursor-pointer"
+                    className="font-bold text-rose-700 hover:underline cursor-pointer"
                   >
-                    {tr('Clear All', 'सभी हटाएं')}
+                    {tr('Revoke All Modules', 'सभी मॉड्यूल हटाएँ')}
                   </button>
                 </div>
               )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {TEACHER_ASSIGNABLE_MODULES.map((mod) => {
-                const checked = !customModulesMode || selectedModules.includes(mod.id);
-                return (
-                  <div
-                    key={mod.id}
-                    className={cn(
-                      'px-2.5 py-2 rounded-[4px] border flex items-center transition-colors',
-                      checked
-                        ? 'bg-orange-50/50 border-orange-200 text-foreground'
-                        : 'bg-white border-border text-muted-foreground',
-                    )}
-                  >
-                    <VFCheckbox
-                      label={mod.label}
-                      checked={checked}
-                      disabled={!customModulesMode}
-                      onChange={() => toggleModule(mod.id)}
-                    />
-                  </div>
-                );
-              })}
-            </div>
+            {panelModuleOptions.length === 0 ? (
+              <p className="text-xs text-muted-foreground py-2">
+                {tr('No teacher modules are currently assignable within your scope.', 'आपके दायरे में कोई शिक्षक मॉड्यूल आवंटित करने योग्य नहीं है।')}
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {panelModuleOptions.map((mod) => {
+                  const checked = !customModulesMode || selectedModules.includes(mod.id);
+                  return (
+                    <div
+                      key={mod.id}
+                      className={cn(
+                        'px-2.5 py-2 rounded-[4px] border flex items-center transition-colors',
+                        checked
+                          ? 'bg-orange-50/50 border-orange-200 text-foreground'
+                          : 'bg-white border-border text-muted-foreground',
+                      )}
+                    >
+                      <VFCheckbox
+                        label={mod.label}
+                        checked={checked}
+                        disabled={!customModulesMode}
+                        onChange={() => toggleModule(mod.id)}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
+      )}
+
+      {/* Branch Operational Tasks (Teachers only) */}
+      {target.user_type === 'TEACHER' && (
+        <BranchOperationalTasksSection
+          membershipId={target.membership_id}
+          teacherName={target.full_name}
+          onSaved={onSaved}
+        />
       )}
     </div>
   );

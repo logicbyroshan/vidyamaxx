@@ -51,11 +51,18 @@ import { FamilyDashboard } from '../pages/FamilyDashboard';
 import { useSchoolModuleSettings } from '../lib/schoolModules';
 import {
   ARCHIVED_SHORTCUTS,
+  PRINCIPAL_QUICK_ACTIONS,
+  SCHOOL_EXECUTIVE_QUICK_ACTIONS,
   TEACHER_QUICK_ACTIONS,
   QuickActionsCard,
   isDashboardRouteAccessible,
   type DashboardAccessOptions,
 } from '../components/dashboard/QuickActionsCard';
+import {
+  TEACHER_TASK_CATALOG,
+  useTeacherTasks,
+  type TeacherTaskAction,
+} from '../hooks/useTeacherTasks';
 
 export const Route = createFileRoute('/')({
   component: DashboardPage,
@@ -454,9 +461,14 @@ function useTeacherClassroomWorkspace(
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
   const canOpen = (route: string) => isDashboardRouteAccessible(route, access);
+  const showStudents = enabled && canOpen('/students');
+  const showAttendance = enabled && isDashboardRouteAccessible('/attendance', access, { view: 'students' });
+  const showAcademics = enabled && canOpen('/academics');
   const showTimetable = enabled && canOpen(TEACHER_ROUTES.timetable);
   const showTasks = enabled && canOpen(TEACHER_ROUTES.tasks);
   const showLeave = enabled && canOpen(TEACHER_ROUTES.leave);
+  const shouldLoadSummary =
+    enabled && (showStudents || showAttendance || showAcademics || showTasks || showTimetable);
 
   const [loading, setLoading] = React.useState(enabled);
   const [timetable, setTimetable] = React.useState<TeacherTimetableRow[]>([]);
@@ -508,7 +520,7 @@ function useTeacherClassroomWorkspace(
     setUnavailable([]);
     const load = async <T,>(id: string, url: string, setRows: (rows: T[]) => void) => {
       try {
-        const response = await apiClient.get(url, { params, signal });
+        const response = await apiClient.get(url, { params: { ...params, page_size: 100 }, signal });
         if (!signal.aborted) setRows(extractApiList<T>(response));
       } catch {
         if (!signal.aborted) {
@@ -518,6 +530,10 @@ function useTeacherClassroomWorkspace(
       }
     };
     const loadSummary = async () => {
+      if (!shouldLoadSummary) {
+        if (!signal.aborted) setSummaryStats(null);
+        return;
+      }
       try {
         const res = await apiClient.get('/api/v1/analytics/teacher-dashboard/', { params, signal });
         if (!signal.aborted) setSummaryStats(res.data?.data ?? res.data);
@@ -531,7 +547,7 @@ function useTeacherClassroomWorkspace(
       showTasks && load('tasks', '/api/v1/operations/tasks/', setTasks),
     ]).then(() => { if (!signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [enabled, activeSession, showTimetable, showTasks]);
+  }, [enabled, activeSession, shouldLoadSummary, showTimetable, showTasks]);
 
   const handleToggleTask = async (task: TeacherTaskRow) => {
     setTogglingTaskId(task.id);
@@ -600,7 +616,8 @@ function useTeacherClassroomWorkspace(
 
   const cards: React.ReactNode[] = [];
   if (enabled) {
-    // 1. My Class Attendance (Teacher's own class-teacher section ONLY)
+    // 1. My Class Attendance (Teacher's own class-teacher section ONLY; fail-closed if attendance revoked)
+    if (showAttendance) {
     const clsAtt = summaryStats?.class_attendance;
     const clsLabel = summaryStats?.class_teacher_of?.[0] || '';
     const leaveRows = summaryStats?.students_on_leave ?? [];
@@ -672,8 +689,10 @@ function useTeacherClassroomWorkspace(
         )}
       </VFCard>,
     );
+    }
 
-    // 2. My Subjects & Syllabus Progress (moved out of stat cards!)
+    // 2. My Subjects & Syllabus Progress (fail-closed if academics revoked)
+    if (showAcademics) {
     const assignedSubjects = summaryStats?.assigned_subjects ?? [];
     cards.push(
       <VFCard
@@ -732,6 +751,7 @@ function useTeacherClassroomWorkspace(
         )}
       </VFCard>,
     );
+    }
 
     if (showTasks) {
       cards.push(
@@ -877,30 +897,30 @@ function useTeacherClassroomWorkspace(
     metrics: [
       {
         id: 'total-students',
-        visible: true,
+        visible: showStudents,
         title: isHindi ? 'कुल छात्र' : 'Total Students',
         value: summaryStats?.class_total_students ?? 0,
         icon: Users,
-        accent: 'blue',
+        accent: 'none',
       },
       {
         id: 'present-today',
-        visible: true,
+        visible: showAttendance,
         title: isHindi ? 'आज उपस्थित' : 'Present Today',
         value:
           summaryStats?.class_attendance && summaryStats.class_attendance.total > 0
             ? `${summaryStats.class_attendance.present} / ${summaryStats.class_attendance.total}`
             : '0 / 0',
         icon: CalendarCheck,
-        accent: 'emerald',
+        accent: 'none',
       },
       {
         id: 'students-on-leave',
-        visible: true,
+        visible: showAttendance,
         title: isHindi ? 'छात्र अवकाश पर' : 'Students on Leave',
         value: summaryStats?.students_on_leave_count ?? 0,
         icon: CalendarOff,
-        accent: 'amber',
+        accent: 'none',
       },
       {
         id: 'tasks',
@@ -908,7 +928,7 @@ function useTeacherClassroomWorkspace(
         title: isHindi ? 'लंबित कार्य' : 'Pending Tasks',
         value: summaryStats ? summaryStats.pending_tasks_count : pendingTasks.length,
         icon: ListChecks,
-        accent: 'purple',
+        accent: 'none',
       },
       {
         id: 'my-classes',
@@ -918,10 +938,81 @@ function useTeacherClassroomWorkspace(
           ? `${summaryStats.class_teacher_of[0]} (${todayPeriods.length})`
           : todayPeriods.length,
         icon: Calendar,
-        accent: 'cyan',
+        accent: 'none',
       },
     ] as const,
   };
+}
+
+function DelegatedBranchTasksCard({ isHindi }: { isHindi: boolean }) {
+  const { tasks, taskKeys, isLoading, isError } = useTeacherTasks();
+
+  if (isLoading || isError || taskKeys.length === 0) {
+    return null;
+  }
+
+  const actionLabel = (action: TeacherTaskAction) => {
+    if (action === 'create') return isHindi ? 'बनाएँ' : 'Create';
+    if (action === 'edit') return isHindi ? 'संपादित करें' : 'Edit';
+    return isHindi ? 'देखें' : 'View';
+  };
+
+  return (
+    <VFCard
+      title={
+        <div className="flex items-center gap-2 min-w-0">
+          <Shield className="h-4 w-4 text-slate-700 shrink-0" />
+          <span className="truncate">
+            {isHindi ? 'सौंपे गए शाखा कार्य' : 'Delegated Branch Tasks'}
+          </span>
+          <VFBadge variant="outline" className="rounded-[3px] text-[10px] font-mono shrink-0">
+            {taskKeys.length}
+          </VFBadge>
+        </div>
+      }
+      className="border border-slate-200 bg-white shadow-xs rounded-[4px] shrink-0"
+      bodyClassName="p-2.5"
+    >
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {taskKeys.map((taskKey) => {
+          const meta = TEACHER_TASK_CATALOG[taskKey];
+          const actions = tasks[taskKey] ?? [];
+          if (!meta || actions.length === 0) return null;
+          return (
+            <div
+              key={taskKey}
+              className="flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[4px] border border-slate-200 bg-slate-50/60"
+            >
+              <div className="min-w-0 space-y-1.5">
+                <p className="text-xs font-bold text-slate-900 truncate">
+                  {isHindi ? meta.labelHi : meta.labelEn}
+                </p>
+                <div className="flex items-center gap-1 flex-wrap">
+                  {actions.map((action) => (
+                    <VFBadge
+                      key={action}
+                      variant="outline"
+                      className="rounded-[3px] text-[10px] px-1.5 py-0 min-h-[18px] bg-white border-slate-300 text-slate-700"
+                    >
+                      {actionLabel(action)}
+                    </VFBadge>
+                  ))}
+                </div>
+              </div>
+              <Link
+                to={meta.route as never}
+                search={(meta.view ? { view: meta.view } : {}) as never}
+                className={CARD_HEADER_BTN}
+              >
+                {isHindi ? 'खोलें' : 'Open'}
+                <ArrowRight className="h-3 w-3 text-slate-700" />
+              </Link>
+            </div>
+          );
+        })}
+      </div>
+    </VFCard>
+  );
 }
 
 function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
@@ -950,17 +1041,17 @@ function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
   const platformSections = getPlatformGovernanceSections(t, isHindi, canOpen);
 
   const metrics = isTeacher ? teacherWorkspace.metrics : [
-    { id: 'permissions', visible: platformSections.length > 0, title: isHindi ? 'उपलब्ध प्रशासनिक मॉड्यूल' : 'Governance modules', value: platformSections.length, icon: Shield, accent: 'blue' },
-    { id: 'notifications', visible: true, title: isHindi ? 'अपठित सूचनाएँ' : 'Unread notifications', value: unreadNotifCount, icon: Bell, accent: 'cyan' },
-    { id: 'session', visible: Boolean(activeSession), title: isHindi ? 'सक्रिय सत्र' : 'Active session', value: activeSession, icon: Calendar, accent: 'emerald' },
+    { id: 'permissions', visible: platformSections.length > 0, title: isHindi ? 'उपलब्ध प्रशासनिक मॉड्यूल' : 'Governance modules', value: platformSections.length, icon: Shield, accent: 'none' },
+    { id: 'notifications', visible: true, title: isHindi ? 'अपठित सूचनाएँ' : 'Unread notifications', value: unreadNotifCount, icon: Bell, accent: 'none' },
+    { id: 'session', visible: Boolean(activeSession), title: isHindi ? 'सक्रिय सत्र' : 'Active session', value: activeSession, icon: Calendar, accent: 'none' },
   ] as const;
-  const statsContent = metrics.filter((metric) => metric.visible).map(({ id, title, icon: Icon, value, accent }) => (
+  const statsContent = metrics.filter((metric) => metric.visible).map(({ id, title, icon: Icon, value }) => (
     <VFStatCard
       key={id}
       title={title}
       value={teacherWorkspace.unavailable.includes(id) ? (isHindi ? 'अनुपलब्ध' : 'Unavailable') : value}
       icon={<Icon className="h-5 w-5" />}
-      accentColor={accent}
+      accentColor="none"
       isLoading={isTeacher ? teacherWorkspace.loading : false}
     />
   ));
@@ -979,6 +1070,7 @@ function WorkspaceDashboard({ isTeacher }: { isTeacher: boolean }) {
             {teacherWorkspace.tasksCard && (
               <div className="shrink-0">{teacherWorkspace.tasksCard}</div>
             )}
+            <DelegatedBranchTasksCard isHindi={isHindi} />
           </div>
         ) : (
           <div className="w-full lg:w-[70%] flex-[2.4] min-w-0 min-h-0 flex flex-col gap-2.5 overflow-y-auto no-scrollbar">
@@ -1114,6 +1206,7 @@ function SchoolDashboard() {
     ? getPlatformGovernanceSections(t, isHindi, canOpen)
     : [];
   const [schoolDashTab, setSchoolDashTab] = React.useState<'overview' | 'classroom' | 'platform'>('overview');
+  const [isAllNotifsOpen, setIsAllNotifsOpen] = React.useState(false);
   const summary = useQuery({
     queryKey: ['school-dashboard', activeMembership?.id, activeBranchId, activeSession],
     enabled: Boolean(activeMembership?.school_id),
@@ -1150,68 +1243,108 @@ function SchoolDashboard() {
     !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE);
   const canViewSummary = (route: string) =>
     isOversightOnly ||
-    route === '/attendance' ||
-    canOpen(route);
-  const kpiTarget = (route: string) => (canOpen(route) ? route : '/reports');
+    (route === '/attendance'
+      ? canOpen('/attendance') || isDashboardRouteAccessible('/reports', access, { view: 'attendance-reports' })
+      : canOpen(route));
+  const canViewExpenses = isOversightOnly || canOpen('/accounting');
+  const kpiTarget = (route: string) =>
+    canOpen(route) ? route : canOpen('/reports') ? '/reports' : null;
+  const wrapKpi = (key: string, route: string, card: React.ReactNode) => {
+    const target = kpiTarget(route);
+    if (!target) return <div key={key} className="h-full">{card}</div>;
+    return (
+      <Link key={key} to={target} className="block group/kpi focus:outline-none">
+        {card}
+      </Link>
+    );
+  };
 
   const metrics = [
-    canViewSummary('/students') && (
-      <Link key="students" to={kpiTarget('/students')} className="block group/kpi focus:outline-none">
+    canViewSummary('/students') &&
+      wrapKpi(
+        'students',
+        '/students',
         <VFStatCard
           title={t('nav.students')}
           value={data?.total_students !== undefined ? formatNumber(data.total_students) : '—'}
-          accentColor="blue"
+          accentColor="none"
           icon={<GraduationCap className="h-5 w-5" />}
           isLoading={summary.isPending}
           className="h-full transition-colors group-hover/kpi:border-primary/60"
-        />
-      </Link>
-    ),
-    canViewSummary('/teachers') && (
-      <Link key="staff" to={kpiTarget('/teachers')} className="block group/kpi focus:outline-none">
+        />,
+      ),
+    canViewSummary('/teachers') &&
+      wrapKpi(
+        'staff',
+        '/teachers',
         <VFStatCard
           title={tr('Total Staff', 'कुल स्टाफ')}
           value={data?.total_staff !== undefined ? formatNumber(data.total_staff) : '—'}
-          accentColor="cyan"
+          accentColor="none"
           icon={<Users className="h-5 w-5" />}
           isLoading={summary.isPending}
           className="h-full transition-colors group-hover/kpi:border-primary/60"
-        />
-      </Link>
-    ),
+        />,
+      ),
     canViewSummary('/attendance') && (
-      <Link
-        key="student-att"
-        to={canOpen('/attendance') ? '/attendance' : '/reports'}
-        search={(canOpen('/attendance') ? { view: 'overview' } : { view: 'attendance-reports' }) as never}
-        className="block group/kpi focus:outline-none"
-      >
-        <VFStatCard
-          title={tr('Student Attendance', 'छात्र उपस्थिति')}
-          value={studentAttText}
-          accentColor="emerald"
-          icon={<CalendarCheck className="h-5 w-5" />}
-          isLoading={summary.isPending}
-          className="h-full transition-colors group-hover/kpi:border-primary/60"
-        />
-      </Link>
+      canOpen('/attendance') || canOpen('/reports') ? (
+        <Link
+          key="student-att"
+          to={canOpen('/attendance') ? '/attendance' : '/reports'}
+          search={(canOpen('/attendance') ? { view: 'overview' } : { view: 'attendance-reports' }) as never}
+          className="block group/kpi focus:outline-none"
+        >
+          <VFStatCard
+            title={tr('Student Attendance', 'छात्र उपस्थिति')}
+            value={studentAttText}
+            accentColor="none"
+            icon={<CalendarCheck className="h-5 w-5" />}
+            isLoading={summary.isPending}
+            className="h-full transition-colors group-hover/kpi:border-primary/60"
+          />
+        </Link>
+      ) : (
+        <div key="student-att" className="h-full">
+          <VFStatCard
+            title={tr('Student Attendance', 'छात्र उपस्थिति')}
+            value={studentAttText}
+            accentColor="none"
+            icon={<CalendarCheck className="h-5 w-5" />}
+            isLoading={summary.isPending}
+            className="h-full"
+          />
+        </div>
+      )
     ),
     canViewSummary('/teachers') && (
-      <Link
-        key="staff-att"
-        to={kpiTarget('/teachers')}
-        search={canOpen('/teachers') ? ({ view: 'attendance' } as never) : undefined}
-        className="block group/kpi focus:outline-none"
-      >
-        <VFStatCard
-          title={tr('Staff Attendance', 'स्टाफ उपस्थिति')}
-          value={staffAttText}
-          accentColor="amber"
-          icon={<Clock className="h-5 w-5" />}
-          isLoading={summary.isPending}
-          className="h-full transition-colors group-hover/kpi:border-primary/60"
-        />
-      </Link>
+      kpiTarget('/teachers') ? (
+        <Link
+          key="staff-att"
+          to={kpiTarget('/teachers')!}
+          search={canOpen('/teachers') ? ({ view: 'attendance' } as never) : undefined}
+          className="block group/kpi focus:outline-none"
+        >
+          <VFStatCard
+            title={tr('Staff Attendance', 'स्टाफ उपस्थिति')}
+            value={staffAttText}
+            accentColor="none"
+            icon={<Clock className="h-5 w-5" />}
+            isLoading={summary.isPending}
+            className="h-full transition-colors group-hover/kpi:border-primary/60"
+          />
+        </Link>
+      ) : (
+        <div key="staff-att" className="h-full">
+          <VFStatCard
+            title={tr('Staff Attendance', 'स्टाफ उपस्थिति')}
+            value={staffAttText}
+            accentColor="none"
+            icon={<Clock className="h-5 w-5" />}
+            isLoading={summary.isPending}
+            className="h-full"
+          />
+        </div>
+      )
     ),
   ].filter(Boolean);
 
@@ -1260,17 +1393,41 @@ function SchoolDashboard() {
     },
   ].filter((row) => canViewSummary(row.route));
   const shortcutItems = React.useMemo(() => {
-    const ids = [...(dashboardShortcuts ?? [])];
-    if (hasDualTeacherExecutive) {
-      for (const id of ['enroll-student', 'collect-fee', 'add-staff', 'assign-proxy', 'create-task']) {
-        if (!ids.includes(id)) ids.push(id);
+    const isPrincipal = effectiveRoles.includes(ROLES.PRINCIPAL);
+    const isExecutiveOnly =
+      effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) && !isPrincipal;
+    const rolePreset = isPrincipal
+      ? PRINCIPAL_QUICK_ACTIONS
+      : isExecutiveOnly
+        ? SCHOOL_EXECUTIVE_QUICK_ACTIONS
+        : ARCHIVED_SHORTCUTS;
+
+    // For Principal / School Executive, prefer their role-curated actions and
+    // merge any custom user-selected shortcuts that pass access checks.
+    if (isPrincipal || isExecutiveOnly) {
+      const merged = [...rolePreset];
+      for (const id of dashboardShortcuts ?? []) {
+        const extra = ARCHIVED_SHORTCUTS.find((shortcut) => shortcut.id === id);
+        if (extra && !merged.some((item) => item.id === extra.id)) {
+          merged.push(extra);
+        }
       }
+      if (hasDualTeacherExecutive) {
+        for (const extra of TEACHER_QUICK_ACTIONS) {
+          if (!merged.some((item) => item.id === extra.id)) {
+            merged.push(extra);
+          }
+        }
+      }
+      return merged;
     }
+
+    const ids = [...(dashboardShortcuts ?? [])];
     const mapped = ids
       .map((id) => ARCHIVED_SHORTCUTS.find((shortcut) => shortcut.id === id))
       .filter((item): item is NonNullable<typeof item> => Boolean(item));
     return mapped.length > 0 ? mapped : ARCHIVED_SHORTCUTS;
-  }, [dashboardShortcuts, hasDualTeacherExecutive]);
+  }, [dashboardShortcuts, effectiveRoles, hasDualTeacherExecutive]);
 
   const showClassroomTab = hasTeacherScope && teacherWorkspace.cards.length > 0;
   const showPlatformTab = hasPlatformScope && platformSections.length > 0;
@@ -1386,21 +1543,21 @@ function SchoolDashboard() {
                       <VFStatCard
                         title={tr('Total Assessed', 'कुल निर्धारित शुल्क')}
                         value={formatInr(feeAssessedNum)}
-                        accentColor="blue"
+                        accentColor="none"
                         icon={<Wallet className="h-[18px] w-[18px]" />}
                         isLoading={summary.isPending}
                       />
                       <VFStatCard
                         title={tr('Fee Collected', 'संग्रहीत शुल्क')}
                         value={formatInr(feePaidNum)}
-                        accentColor="emerald"
+                        accentColor="none"
                         icon={<CheckCircle2 className="h-[18px] w-[18px]" />}
                         isLoading={summary.isPending}
                       />
                       <VFStatCard
                         title={tr('Yet to Collect', 'शेष वसूली')}
                         value={formatInr(feeDueNum)}
-                        accentColor="amber"
+                        accentColor="none"
                         icon={<Clock className="h-[18px] w-[18px]" />}
                         isLoading={summary.isPending}
                       />
@@ -1410,24 +1567,39 @@ function SchoolDashboard() {
                   {/* Core Operational Counters (Leave, Classes/Sections, Admissions, Complaints) */}
                   {rows.length > 0 && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {rows.map(({ route, label, icon: Icon, value, detail }) => (
-                        <Link
-                          key={route}
-                          to={kpiTarget(route)}
-                          className="flex items-center gap-3 p-2.5 rounded-[4px] border border-border bg-white hover:border-primary/60 hover:bg-orange-50/30 transition-colors"
-                        >
-                          <span className="h-8 w-8 rounded-[4px] border border-orange-200 bg-orange-50 text-primary flex items-center justify-center shrink-0">
-                            <Icon className="h-4 w-4" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-xs font-bold text-foreground">{label}</p>
-                            {detail && <p className="truncate text-[11px] text-muted-foreground">{detail}</p>}
+                      {rows.map(({ route, label, icon: Icon, value, detail }) => {
+                        const target = kpiTarget(route);
+                        const content = (
+                          <>
+                            <span className="h-8 w-8 rounded-[4px] border border-orange-200 bg-orange-50 text-primary flex items-center justify-center shrink-0">
+                              <Icon className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-xs font-bold text-foreground">{label}</p>
+                              {detail && <p className="truncate text-[11px] text-muted-foreground">{detail}</p>}
+                            </div>
+                            <span className="text-sm font-black font-mono tabular-nums text-foreground shrink-0">
+                              {value === undefined ? '—' : typeof value === 'number' ? formatNumber(value) : value}
+                            </span>
+                          </>
+                        );
+                        return target ? (
+                          <Link
+                            key={route}
+                            to={target}
+                            className="flex items-center gap-3 p-2.5 rounded-[4px] border border-border bg-white hover:border-primary/60 hover:bg-orange-50/30 transition-colors"
+                          >
+                            {content}
+                          </Link>
+                        ) : (
+                          <div
+                            key={route}
+                            className="flex items-center gap-3 p-2.5 rounded-[4px] border border-border bg-white"
+                          >
+                            {content}
                           </div>
-                          <span className="text-sm font-black font-mono tabular-nums text-foreground shrink-0">
-                            {value === undefined ? '—' : typeof value === 'number' ? formatNumber(value) : value}
-                          </span>
-                        </Link>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </VFCard>
@@ -1438,8 +1610,9 @@ function SchoolDashboard() {
           )}
         </div>
 
-        {/* Right Column: Recent Spending & Expenses (replaces Notifications on School Admin dashboard) */}
+        {/* Right Column: Recent Spending & Expenses when authorized, else Notifications (fail-closed) */}
         <div className="w-full lg:w-[30%] flex-[1] min-w-0 min-h-0 flex flex-col overflow-hidden">
+          {canViewExpenses ? (
           <VFCard
             title={
               <div className="flex items-center gap-2 min-w-0">
@@ -1492,8 +1665,22 @@ function SchoolDashboard() {
               </div>
             )}
           </VFCard>
+          ) : (
+            <NotificationsPanel
+              isHindi={isHindi}
+              onViewAll={() => setIsAllNotifsOpen(true)}
+              className="flex-1 min-h-0"
+            />
+          )}
         </div>
       </div>
+      {!canViewExpenses && (
+        <AllNotificationsDialog
+          isOpen={isAllNotifsOpen}
+          onClose={() => setIsAllNotifsOpen(false)}
+          isHindi={isHindi}
+        />
+      )}
     </VFPageContainer>
   );
 }

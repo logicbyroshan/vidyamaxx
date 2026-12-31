@@ -44,13 +44,15 @@ import {
   Calendar,
   BookOpen,
 } from 'lucide-react';
-import { useGlobalStore } from '../stores/globalStore';
+import { useGlobalStore, getEffectiveUserRoles } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
-import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
+import { API_ENDPOINTS, ROLES } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { sanitizeHtml, splitClassSection } from '@vidyafloww/utils';
+import { useSchoolModuleSettings } from '../lib/schoolModules';
+import { isWorkspaceTargetAllowed } from '../lib/workspaceAccess';
 
 export const Route = createFileRoute('/homework')({
   component: HomeworkPage,
@@ -123,10 +125,33 @@ function normalizeClassLabel(raw?: string): string {
 }
 
 export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
-  const { addNotification, activeMembership, memberships, currentUser, activeBranchId } = useGlobalStore();
+  const {
+    addNotification,
+    activeMembership,
+    memberships,
+    currentUser,
+    activeBranchId,
+    responsibilities,
+    teacherModules,
+    executiveAccess,
+  } = useGlobalStore();
+  const schoolId = activeMembership?.school_id || currentUser?.active_school_id;
+  const moduleSettings = useSchoolModuleSettings(schoolId || 'platform');
   const location = useLocation();
   const navigate = useNavigate();
-  const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
+  const effectiveRoles = getEffectiveUserRoles(activeMembership, memberships, currentUser?.user_type);
+  const isDemo = effectiveRoles.includes(ROLES.DEMO);
+  const accessOptions = React.useMemo(
+    () => ({
+      effectiveRoles,
+      responsibilities,
+      teacherModules,
+      executiveAccess,
+      disabledModules: isDemo ? [] : moduleSettings.data?.disabled,
+      moduleAccessKnown: isDemo || !schoolId || Boolean(moduleSettings.data),
+    }),
+    [effectiveRoles, responsibilities, teacherModules, executiveAccess, isDemo, schoolId, moduleSettings.data],
+  );
   const isTeacher =
     effectiveRoles.length > 0
       ? effectiveRoles.includes(ROLES.TEACHER) &&
@@ -143,6 +168,9 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
       : ([ROLES.STUDENT, ROLES.PARENT] as readonly string[]).includes(
           activeMembership?.user_type || currentUser?.user_type || ''
         );
+  const canGiveHomework =
+    !isFamilyRole && isWorkspaceTargetAllowed('/homework', accessOptions, { view: 'give' });
+  const canDeleteHomework = canGiveHomework;
   const { lang } = useTranslation();
   const isHindi = lang === 'hi';
 
@@ -151,7 +179,7 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
   }, [isHindi]);
 
   const urlTab = React.useMemo<'give' | 'review'>(() => {
-    if (isFamilyRole) return 'review';
+    if (!canGiveHomework) return 'review';
     if (embedded) return 'give';
     try {
       const v = new URLSearchParams(location.searchStr || '').get('view');
@@ -160,7 +188,7 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
       // ignore malformed query string
     }
     return 'give';
-  }, [embedded, isFamilyRole, location.searchStr]);
+  }, [embedded, canGiveHomework, location.searchStr]);
 
   const [activeTab, setActiveTabState] = React.useState<'give' | 'review'>(urlTab);
   React.useEffect(() => {
@@ -168,20 +196,20 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
   }, [embedded, urlTab]);
   const setActiveTab = React.useCallback(
     (next: 'give' | 'review') => {
-      const resolved = isFamilyRole ? 'review' : next;
+      const resolved = !canGiveHomework ? 'review' : next;
       setActiveTabState(resolved);
       if (!embedded) {
         navigate({ to: '/homework', search: { view: resolved } as never });
       }
     },
-    [embedded, isFamilyRole, navigate]
+    [embedded, canGiveHomework, navigate]
   );
 
   React.useEffect(() => {
-    if (isFamilyRole && activeTab === 'give') {
+    if (!canGiveHomework && activeTab === 'give') {
       setActiveTabState('review');
     }
-  }, [isFamilyRole, activeTab]);
+  }, [canGiveHomework, activeTab]);
 
   // Dynamic class/subject options scoped for teachers from timetable
   const [assignedClasses, setAssignedClasses] = React.useState<Array<{ label: string; value: string }>>([]);
@@ -189,11 +217,14 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
 
   React.useEffect(() => {
     if (!isTeacher) return;
-    let active = true;
+    const controller = new AbortController();
     apiClient
-      .get(API_ENDPOINTS.TIMETABLE.ENTRIES)
+      .get(API_ENDPOINTS.TIMETABLE.ENTRIES, {
+        params: { page_size: 100 },
+        signal: controller.signal,
+      })
       .then((res) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         const rows = extractApiList<{ class_section_label?: string; subject_name?: string }>(res);
         const clsList = Array.from(new Set(rows.map((r) => normalizeClassLabel(r.class_section_label)).filter(Boolean))).sort();
         const subjList = Array.from(new Set(rows.map((r) => (r.subject_name || '').trim()).filter(Boolean))).sort();
@@ -202,7 +233,7 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
       })
       .catch(() => {});
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [isTeacher, activeBranchId, activeMembership?.id, activeMembership?.school_id]);
 
@@ -237,6 +268,7 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
 
   // ── REVIEW STATE ──────────────────────────────────────────
   const [homeworkList, setHomeworkList] = React.useState<HomeworkRecord[]>([]);
+  const [homeworkLoadError, setHomeworkLoadError] = React.useState(false);
   const [reviewSearch, setReviewSearch] = React.useState<string>('');
   const [reviewStatusFilter, setReviewStatusFilter] = React.useState<string>('All');
   const [detailHW, setDetailHW] = React.useState<HomeworkRecord | null>(null);
@@ -245,9 +277,14 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
   const [deleteTargetHW, setDeleteTargetHW] = React.useState<HomeworkRecord | null>(null);
   const [isDeletingHW, setIsDeletingHW] = React.useState(false);
 
-  const loadHomework = React.useCallback(async () => {
+  const loadHomework = React.useCallback(async (signal?: AbortSignal) => {
+    setHomeworkLoadError(false);
     try {
-      const res = await apiClient.get(API_ENDPOINTS.HOMEWORK.ASSIGNMENTS);
+      const res = await apiClient.get(API_ENDPOINTS.HOMEWORK.ASSIGNMENTS, {
+        params: { page_size: 100 },
+        signal,
+      });
+      if (signal?.aborted) return;
       const rows = extractApiList<{
         id: string;
         assignment_code: string;
@@ -277,12 +314,17 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
         })),
       );
     } catch {
-      setHomeworkList([]);
+      if (!signal?.aborted) {
+        setHomeworkList([]);
+        setHomeworkLoadError(true);
+      }
     }
   }, [activeBranchId, activeMembership?.id, activeMembership?.school_id]);
 
   React.useEffect(() => {
-    loadHomework();
+    const controller = new AbortController();
+    void loadHomework(controller.signal);
+    return () => controller.abort();
   }, [loadHomework]);
 
   React.useEffect(() => {
@@ -290,11 +332,14 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
       setLiveSubmissions(null);
       return;
     }
-    let active = true;
+    const controller = new AbortController();
     apiClient
-      .get(API_ENDPOINTS.HOMEWORK.SUBMISSIONS(detailHW.id))
+      .get(API_ENDPOINTS.HOMEWORK.SUBMISSIONS(detailHW.id), {
+        params: { page_size: 100 },
+        signal: controller.signal,
+      })
       .then((res) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         const rows = extractApiList<{
           roll_number?: string;
           student_name?: string;
@@ -320,10 +365,10 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
         }
       })
       .catch(() => {
-        if (active) setLiveSubmissions(null);
+        if (!controller.signal.aborted) setLiveSubmissions(null);
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [detailHW]);
 
@@ -348,7 +393,7 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
   }, [previewHtml]);
 
   const hasUnsavedHomework =
-    !isFamilyRole &&
+    canGiveHomework &&
     activeTab === 'give' &&
     Boolean(hwTitle.trim() || hwTopic.trim() || hasEditorContent);
 
@@ -554,7 +599,7 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
               }
             }}
             items={[
-              ...(!isFamilyRole
+              ...(canGiveHomework
                 ? [
                     {
                       id: 'give',
@@ -595,7 +640,7 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
         </div>
 
         {/* Right Controls */}
-        {activeTab === 'give' && (
+        {activeTab === 'give' && canGiveHomework && (
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <VFTabs
               variant="pills"
@@ -683,7 +728,7 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
       {/* ══════════════════════════════════════════
           TAB 1 — GIVE HOMEWORK (Structured Composer | Live Student Preview)
           ══════════════════════════════════════════ */}
-      {activeTab === 'give' && (
+      {activeTab === 'give' && canGiveHomework && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 flex-1 min-h-0 overflow-hidden">
           {/* LEFT: Structured Composer */}
           <VFCard
@@ -971,17 +1016,32 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
           className="bg-white border-border/80 flex-1 min-h-0 flex flex-col"
           bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
         >
-          {filteredHomework.length === 0 ? (
+          {homeworkLoadError ? (
+            <div role="alert" className="p-4 flex items-center justify-between gap-2 text-xs text-destructive">
+              <span>{isHindi ? 'होमवर्क सूची लोड नहीं हो सकी।' : 'Could not load homework assignments.'}</span>
+              <VFButton size="sm" variant="outline" className="h-8 rounded-[4px]" onClick={() => void loadHomework()}>
+                {isHindi ? 'पुनः प्रयास' : 'Retry'}
+              </VFButton>
+            </div>
+          ) : filteredHomework.length === 0 ? (
             <div className="p-3">
               <VFEmptyState
                 compact
                 icon={<FileText className="h-5 w-5" />}
                 title={isHindi ? 'कोई होमवर्क नहीं मिला' : 'No homework found'}
-                description={isHindi ? 'नया होमवर्क देने के लिए "होमवर्क दें" टैब पर जाएं।' : 'Switch to "Give Homework" to share formatted homework with your students.'}
-                primaryAction={{
-                  label: isHindi ? 'होमवर्क दें' : 'Give Homework',
-                  onClick: () => setActiveTab('give'),
-                }}
+                description={
+                  canGiveHomework
+                    ? (isHindi ? 'नया होमवर्क देने के लिए "होमवर्क दें" टैब पर जाएं।' : 'Switch to "Give Homework" to share formatted homework with your students.')
+                    : (isHindi ? 'वर्तमान फ़िल्टर के लिए कोई होमवर्क उपलब्ध नहीं है।' : 'No homework assignments match the selected filter.')
+                }
+                primaryAction={
+                  canGiveHomework
+                    ? {
+                        label: isHindi ? 'होमवर्क दें' : 'Give Homework',
+                        onClick: () => setActiveTab('give'),
+                      }
+                    : undefined
+                }
               />
             </div>
           ) : (
@@ -1057,15 +1117,17 @@ export function HomeworkPage({ embedded = false }: { embedded?: boolean }) {
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </VFButton>
-                          <VFButton
-                            size="icon"
-                            variant="danger"
-                            className="h-7 w-7 rounded-[4px]"
-                            title={isHindi ? 'होमवर्क हटाएं' : 'Remove Homework'}
-                            onClick={() => setDeleteTargetHW(hw)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </VFButton>
+                          {canDeleteHomework && (
+                            <VFButton
+                              size="icon"
+                              variant="danger"
+                              className="h-7 w-7 rounded-[4px]"
+                              title={isHindi ? 'होमवर्क हटाएं' : 'Remove Homework'}
+                              onClick={() => setDeleteTargetHW(hw)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </VFButton>
+                          )}
                         </div>
                       </VFTableCell>
                     </VFTableRow>

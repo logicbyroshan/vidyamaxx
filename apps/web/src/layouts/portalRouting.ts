@@ -1,4 +1,4 @@
-import { normalizeUserType, ROLE_TIERS, type UserTier } from '@vidyafloww/constants';
+import { canAccessRoute, normalizeUserType, ROLE_TIERS, type UserTier } from '@vidyafloww/constants';
 
 const DEFAULT_PORTAL_DOMAIN = 'vidyafloww.com';
 const main = `https://${DEFAULT_PORTAL_DOMAIN}`;
@@ -100,10 +100,14 @@ export function portalRedirect(
   if (role === 'DEMO') return null;
   const tier = ROLE_TIERS[role];
   const target = activePortals[tier];
+  const effectivePath = pathname === '/' ? modulePath ?? '' : pathname;
   const familyModule = (path: string) =>
     path === '/forms' || path === '/communication' || (path === '/online-exams' && role === 'STUDENT');
-  if (tier === 'school' || tier === 'teacher' ||
-      (tier === 'end_user' && familyModule(pathname === '/' ? modulePath ?? '' : pathname))) {
+  const canUseModuleHost =
+    role === 'SCHOOL_ADMIN' ||
+    ((tier === 'school' || tier === 'teacher') && canAccessRoute(effectivePath, role)) ||
+    (tier === 'end_user' && familyModule(effectivePath));
+  if (canUseModuleHost) {
     if (modulePath && pathname === '/') return origin + modulePath;
     const host = activeModuleHosts.get(pathname);
     if (host) return host === origin ? null : host + pathname;

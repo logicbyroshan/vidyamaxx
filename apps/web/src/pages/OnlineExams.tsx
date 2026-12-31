@@ -57,7 +57,7 @@ import {
   Target,
   Trash2,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../layouts/ToastContainer';
 import { useOptionalViewParam } from '../lib/useOptionalViewParam';
 import { ROLES, getEffectiveRoles, type Role } from '@vidyafloww/constants';
 import { useTranslation } from '../hooks/useTranslation';
@@ -435,7 +435,7 @@ function OnlineExamsWorkspace({
       setShowCreateForm(false);
       resetComposer();
       await examsQuery.refetch();
-      toast.success(tr('Online exam created.', 'ऑनलाइन परीक्षा बनाई गई।'));
+      showToast({ type: 'success', title: tr('Online exam created.', 'ऑनलाइन परीक्षा बनाई गई।') });
     },
     onError: (err) => {
       setActionError(
@@ -459,12 +459,12 @@ function OnlineExamsWorkspace({
       setActionError(null);
       await examsQuery.refetch();
       if (action === 'publish') {
-        toast.success(tr('Exam published to students.', 'परीक्षा विद्यार्थियों के लिए प्रकाशित हुई।'));
+        showToast({ type: 'success', title: tr('Exam published to students.', 'परीक्षा विद्यार्थियों के लिए प्रकाशित हुई।') });
       } else if (action === 'release') {
-        toast.success(tr('Results released.', 'परिणाम जारी किए गए।'));
+        showToast({ type: 'success', title: tr('Results released.', 'परिणाम जारी किए गए।') });
       } else if (action === 'start') {
         setActiveExamId(examId);
-        toast.success(tr('Exam started. Timer is running.', 'परीक्षा शुरू हो गई है। टाइमर चालू है।'));
+        showToast({ type: 'success', title: tr('Exam started. Timer is running.', 'परीक्षा शुरू हो गई है। टाइमर चालू है।') });
       }
     },
     onError: (err) => {
@@ -1493,14 +1493,12 @@ function StudentExamTaker({
       }
       await onRefetch();
       if (violationCountRef.current >= MAX_VIOLATIONS) {
-        toast.error(
-          tr(
+        showToast({ type: 'error', title: tr(
             'Exam submitted and flagged for 0 marks due to repeated rule violations.',
             'बार-बार नियम उल्लंघन के कारण परीक्षा 0 अंक के लिए चिह्नित होकर जमा हुई।',
-          ),
-        );
+          ) });
       } else {
-        toast.success(tr('Exam submitted successfully.', 'परीक्षा सफलतापूर्वक जमा हो गई।'));
+        showToast({ type: 'success', title: tr('Exam submitted successfully.', 'परीक्षा सफलतापूर्वक जमा हो गई।') });
       }
       onClose();
     },
@@ -2014,11 +2012,9 @@ export function QuestionBankPanel({
       setIsDrawerOpen(false);
       setEditingItem(null);
       await bankQuery.refetch();
-      toast.success(
-        vars.id
+      showToast({ type: 'success', title: vars.id
           ? tr('Question updated in bank.', 'प्रश्न बैंक में प्रश्न अपडेट किया गया।')
-          : tr('Question added to bank.', 'प्रश्न बैंक में नया प्रश्न जोड़ा गया।'),
-      );
+          : tr('Question added to bank.', 'प्रश्न बैंक में नया प्रश्न जोड़ा गया।') });
     },
     onError: (err) => {
       setBankError(
@@ -2042,11 +2038,9 @@ export function QuestionBankPanel({
         setSelectedIds((prev) => prev.filter((sid) => sid !== id));
       }
       await bankQuery.refetch();
-      toast.success(
-        restore
+      showToast({ type: 'success', title: restore
           ? tr('Question restored to active bank.', 'प्रश्न सक्रिय बैंक में पुनर्स्थापित किया गया।')
-          : tr('Question archived.', 'प्रश्न संग्रहीत किया गया।'),
-      );
+          : tr('Question archived.', 'प्रश्न संग्रहीत किया गया।') });
     },
     onError: (err) => {
       setBankError(

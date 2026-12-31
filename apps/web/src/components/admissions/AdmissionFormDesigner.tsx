@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import {
   ADMISSION_FORM_TEMPLATES,
+  CBSE_ADMISSION_REFERENCE_URL,
   type AdmissionDocumentConfig,
   type AdmissionFieldConfig,
   type AdmissionFormDesign,
@@ -170,6 +171,7 @@ export function buildAdmissionFormPrintHtml({
       ? `<div class="instr"><strong>Instructions:</strong><div class="instr-b">${escapeHtml(design.instructions)}</div></div>`
       : '';
 
+  const hasCbseDocs = enabledDocs.some((d) => d.cbseRule || d.requirement === 'conditional' || d.requiresCountersign);
   const docsHtml =
     design.showDocumentsChecklist && enabledDocs.length > 0
       ? `
@@ -177,12 +179,25 @@ export function buildAdmissionFormPrintHtml({
           <div class="sec-t">${hi ? 'दस्तावेज़ सूची (संलग्न प्रतियों पर टिक करें)' : 'Documents Checklist (Tick self-attested copies enclosed)'}</div>
           <div class="docs" style="grid-template-columns: repeat(${isCompact ? 3 : 2}, minmax(0, 1fr));">
             ${enabledDocs
-              .map(
-                (d) =>
-                  `<div class="doc"><span class="chk"></span><span>${escapeHtml(hi ? d.labelHi : d.label)}${d.required ? ' <strong class="req">*</strong>' : ''}</span></div>`,
-              )
+              .map((d) => {
+                const isCond = d.requirement === 'conditional';
+                const tag = d.required
+                  ? ' <strong class="req">*</strong>'
+                  : isCond
+                    ? ` <span class="doc-tag">(${hi ? 'शर्तीय' : 'Cond.'})</span>`
+                    : '';
+                const cs = d.requiresCountersign
+                  ? ` <span class="doc-tag">${hi ? '[गैर-CBSE प्रतिहस्ताक्षर]' : '[Countersign if non-CBSE]'}</span>`
+                  : '';
+                return `<div class="doc"><span class="chk"></span><span>${escapeHtml(hi ? d.labelHi : d.label)}${tag}${cs}</span></div>`;
+              })
               .join('')}
           </div>
+          ${
+            hasCbseDocs
+              ? `<div class="doc-ref">${hi ? '* अनिवार्य · (शर्तीय) प्रवेश श्रेणी के अनुसार · संदर्भ:' : '* Mandatory · (Cond.) applicable by admission category · Ref:'} ${escapeHtml(CBSE_ADMISSION_REFERENCE_URL)}</div>`
+              : ''
+          }
         </div>`
       : '';
 
@@ -332,6 +347,8 @@ export function buildAdmissionFormPrintHtml({
       .cell-box.tall { height: ${isCompact ? '32px' : '42px'}; }
       .docs { display: grid; gap: ${isCompact ? '4px 8px' : '6px 12px'}; font-size: ${isCompact ? '8.5px' : '9.5px'}; padding: 2px 2px; }
       .doc { display: flex; align-items: center; gap: 6px; }
+      .doc-tag { font-size: 7.5px; color: #475569; font-weight: 600; }
+      .doc-ref { font-size: 7.5px; color: #64748b; padding-top: 2px; }
       .chk { width: 10px; height: 10px; border: 1.2px solid #0f172a; display: inline-block; flex-shrink: 0; }
       .decl { border: 1px solid #cbd5e1; background: #f8fafc; padding: ${isCompact ? '5px 8px' : '7px 10px'}; }
       .decl-t { font-size: 9px; font-weight: 800; text-transform: uppercase; margin-bottom: 2px; }
@@ -570,8 +587,9 @@ export function AdmissionFormDesigner({
       </div>
     ) : null;
 
-  const renderPreviewDocs = () =>
-    design.showDocumentsChecklist && enabledDocs.length > 0 ? (
+  const renderPreviewDocs = () => {
+    const hasCbse = enabledDocs.some((d) => d.cbseRule || d.requirement === 'conditional' || d.requiresCountersign);
+    return design.showDocumentsChecklist && enabledDocs.length > 0 ? (
       <div className="space-y-1">
         <div
           className={cn(
@@ -589,12 +607,24 @@ export function AdmissionFormDesigner({
               <span className="truncate">
                 {hi ? d.labelHi : d.label}
                 {d.required && <strong className="text-orange-700"> *</strong>}
+                {!d.required && d.requirement === 'conditional' && (
+                  <span className="text-[6.5px] text-slate-500"> ({t('Cond.', 'शर्तीय')})</span>
+                )}
               </span>
             </div>
           ))}
         </div>
+        {hasCbse && (
+          <p className="text-[6.5px] text-slate-500">
+            {t(
+              '* Mandatory · (Cond.) by admission category · Non-CBSE TC may require countersignature · cbse.gov.in',
+              '* अनिवार्य · (शर्तीय) प्रवेश श्रेणी अनुसार · गैर-CBSE TC पर प्रतिहस्ताक्षर लागू हो सकते हैं',
+            )}
+          </p>
+        )}
       </div>
     ) : null;
+  };
 
   const renderPreviewBottomBlock = () => (
     <div className="space-y-2 mt-auto pt-2">
@@ -645,25 +675,26 @@ export function AdmissionFormDesigner({
     <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
       {/* Designer Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[4px] border border-border bg-white shrink-0">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <VFButton
             variant="outline"
             size="sm"
-            className="h-8 rounded-[4px]"
+            className="h-8 rounded-[4px] shrink-0"
             leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
             onClick={onBack}
           >
             {t('Back', 'वापस')}
           </VFButton>
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground">
-              <LayoutTemplate className="h-4 w-4 text-primary shrink-0" />
-              {t('Form Designer', 'फ़ॉर्म डिज़ाइनर')}
-            </span>
-            <span className="text-[11px] font-mono text-muted-foreground hidden sm:inline">
-              · {appFields.length} {t('fields', 'फ़ील्ड')} · {enabledDocs.length} {t('docs', 'दस्तावेज़')}
-            </span>
-          </div>
+          <span className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground truncate">
+            <LayoutTemplate className="h-4 w-4 text-primary shrink-0" />
+            {t('Form Designer', 'फ़ॉर्म डिज़ाइनर')}
+          </span>
+          <span className="text-[11px] font-mono text-muted-foreground hidden sm:inline shrink-0">
+            · {appFields.length} {t('fields', 'फ़ील्ड')} · {enabledDocs.length} {t('docs', 'दस्तावेज़')}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
           {onConfigureFields && (
             <VFButton
               variant="outline"
@@ -672,12 +703,9 @@ export function AdmissionFormDesigner({
               leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" />}
               onClick={onConfigureFields}
             >
-              {t('Configure Fields', 'फ़ील्ड सेट करें')}
+              {t('Fields', 'फ़ील्ड')}
             </VFButton>
           )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
           <VFButton
             variant="outline"
             size="sm"
@@ -685,16 +713,14 @@ export function AdmissionFormDesigner({
             leftIcon={showPreview ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
             onClick={() => setShowPreview((p) => !p)}
           >
-            {showPreview ? t('Hide Preview', 'प्रीव्यू छिपाएँ') : t('Show Preview', 'प्रीव्यू देखें')}
+            {showPreview ? t('Hide', 'छिपाएँ') : t('Preview', 'प्रीव्यू')}
           </VFButton>
           <VFButton
             variant="outline"
             size="sm"
             className="h-8 rounded-[4px]"
             leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
-            onClick={() => {
-              onResetDesign();
-            }}
+            onClick={onResetDesign}
           >
             {t('Reset', 'रीसेट')}
           </VFButton>
@@ -705,7 +731,7 @@ export function AdmissionFormDesigner({
             leftIcon={<Share2 className="h-3.5 w-3.5" />}
             onClick={onShare}
           >
-            {t('Share Form', 'फ़ॉर्म शेयर करें')}
+            {t('Share', 'शेयर')}
           </VFButton>
           <VFButton
             size="sm"
@@ -713,7 +739,7 @@ export function AdmissionFormDesigner({
             leftIcon={<Printer className="h-3.5 w-3.5" />}
             onClick={handlePrint}
           >
-            {t('Print A4 Form', 'A4 फ़ॉर्म प्रिंट करें')}
+            {t('Print A4', 'प्रिंट A4')}
           </VFButton>
         </div>
       </div>
@@ -744,15 +770,15 @@ export function AdmissionFormDesigner({
                         className={cn(
                           'text-left p-3 rounded-[4px] border transition-colors cursor-pointer space-y-1',
                           active
-                            ? 'border-orange-400 bg-orange-50/70'
-                            : 'border-border bg-white hover:border-slate-400',
+                            ? 'border-slate-900 bg-slate-50'
+                            : 'border-slate-200 bg-white hover:border-slate-400',
                         )}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-black text-foreground">
                             {hi ? tpl.nameHi : tpl.name}
                           </span>
-                          {active && <Check className="h-3.5 w-3.5 text-orange-700 shrink-0" />}
+                          {active && <Check className="h-3.5 w-3.5 text-slate-900 shrink-0" />}
                         </div>
                         <p className="text-[11px] text-muted-foreground leading-snug">
                           {hi ? tpl.taglineHi : tpl.tagline}
@@ -900,7 +926,7 @@ export function AdmissionFormDesigner({
 
         {/* RIGHT COLUMN: Live Full-A4 Preview */}
         {showPreview && (
-          <div className="xl:col-span-7 min-h-0 flex flex-col bg-slate-100/90 border border-border rounded-[4px] overflow-hidden">
+          <div className="xl:col-span-7 min-h-0 flex flex-col bg-slate-100/90 border border-slate-200 rounded-[4px] overflow-hidden">
             <div className="px-3 py-2 bg-white border-b border-border flex items-center justify-between text-[11px] text-muted-foreground shrink-0">
               <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-slate-700">
                 <FileText className="h-3.5 w-3.5 text-primary" />

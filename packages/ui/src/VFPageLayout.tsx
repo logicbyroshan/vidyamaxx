@@ -25,7 +25,7 @@ export function VFPageToolbar({ className, ...props }: React.HTMLAttributes<HTML
   return (
     <div
       className={cn(
-        "px-2.5 py-2 rounded-[4px] bg-card border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0 shadow-[0_2px_6px_rgba(15,23,42,0.08)]",
+        "px-3 py-2 rounded-[4px] bg-card border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
         className
       )}
       {...props}
@@ -62,7 +62,7 @@ export function VFPageHeader({
   return (
     <div
       className={cn(
-        "flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-border/60 gap-1.5 shrink-0",
+        "flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-slate-200 gap-1.5 shrink-0",
         className
       )}
       {...props}

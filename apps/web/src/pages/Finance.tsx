@@ -11,6 +11,7 @@ import {
   Download,
   ExternalLink,
   FileSpreadsheet,
+  History,
   IndianRupee,
   Layers,
   Pencil,
@@ -19,9 +20,14 @@ import {
   Receipt as ReceiptIcon,
   RefreshCw,
   RotateCcw,
+  Search,
+  ShieldAlert,
   Trash2,
+  UserCheck,
+  X,
 } from 'lucide-react';
 import { ApiError, apiClient, extractApiList } from '@vidyafloww/api';
+import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { escapeHtml } from '@vidyafloww/utils';
 import {
   VFBadge,
@@ -49,13 +55,61 @@ import { FeesOverviewView, type FeeView } from '../components/finance/FeesOvervi
 import { printHtmlViaIframe } from '../components/profile/types';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
+import { hasTeacherTask, useTeacherTasks } from '../hooks/useTeacherTasks';
+import { showToast } from '../layouts/ToastContainer';
 
 type Student = {
   id: string;
   admission_number: string;
   full_name: string;
+  current_roll_number?: string;
   class_section_label: string;
 };
+
+type StudentLookupSummary = {
+  invoice_count: number;
+  pending_count: number;
+  overdue_count: number;
+  cleared_count: number;
+  total_gross_inr: string;
+  total_concession_inr: string;
+  total_assessed_inr: string;
+  total_fines_inr: string;
+  total_paid_inr: string;
+  total_due_inr: string;
+  overdue_due_inr: string;
+  active_grants_count: number;
+  active_waiver_inr: string;
+};
+
+type StudentLookupRow = {
+  id: string;
+  admission_number: string;
+  full_name: string;
+  roll_number: string;
+  class_section_label: string;
+  status?: string;
+  summary: StudentLookupSummary;
+};
+
+type PaymentModeOption = {
+  id: string;
+  code: string;
+  name: string;
+  requires_reference: boolean;
+  active: boolean;
+};
+
+type IssuedReceiptSummary = {
+  receipt: Receipt;
+  invoice_number: string;
+  class_section_label: string;
+  remaining_due_inr: string;
+  invoice_status: string;
+  idempotent_replay: boolean;
+};
+
+type CollectionSubTab = 'collect' | 'invoices' | 'history';
 
 type GradeClassItem = {
   id: string;
@@ -124,6 +178,7 @@ type InvoiceRow = {
   academic_session: string | null;
   student_name: string;
   admission_number: string;
+  roll_number?: string;
   class_section_label: string;
   payment_plan: string;
   period_label: string;
@@ -278,7 +333,31 @@ function FinanceWorkspace({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const scope = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
   const branch = useGlobalStore((s) => s.activeBranchId);
+
+  const effectiveRoles = getEffectiveRoles(scope, memberships);
+  const isTeacherTaskOnly =
+    effectiveRoles.includes(ROLES.TEACHER) &&
+    !effectiveRoles.some(
+      (r) =>
+        r === ROLES.PLATFORM_ADMIN ||
+        r === ROLES.PLATFORM_EXECUTIVE ||
+        r === ROLES.SCHOOL_ADMIN ||
+        r === ROLES.SCHOOL_EXECUTIVE ||
+        r === ROLES.PRINCIPAL ||
+        r === ROLES.DEMO,
+    );
+  const teacherTasksState = useTeacherTasks();
+  const canTaskCollectionView =
+    !isTeacherTaskOnly || hasTeacherTask(teacherTasksState.tasks, 'fees.collection', 'view');
+  const canTaskCollectionCreate =
+    !isTeacherTaskOnly || hasTeacherTask(teacherTasksState.tasks, 'fees.collection', 'create');
+  const canTaskHistoryView =
+    !isTeacherTaskOnly || hasTeacherTask(teacherTasksState.tasks, 'fees.history', 'view');
+  const hasAnyTeacherFinanceTask = canTaskCollectionView || canTaskHistoryView;
+  const teacherTasksReady =
+    !isTeacherTaskOnly || (!teacherTasksState.isLoading && teacherTasksState.isKnown);
 
   const scopeKey = [scope?.tenant_id, scope?.school_id, scope?.id, branch];
   const invoicesKey = [BASE, 'invoices', ...scopeKey];
@@ -287,12 +366,26 @@ function FinanceWorkspace({
   const scholarshipsKey = [BASE, 'scholarships', ...scopeKey];
 
   const [localView, setLocalView] = useState<FeeView>('overview');
-  const activeView: FeeView = controlledView ?? localView;
+  const requestedView: FeeView = controlledView ?? localView;
+  const activeView: FeeView = isTeacherTaskOnly
+    ? requestedView === 'history' && canTaskHistoryView
+      ? 'history'
+      : requestedView === 'collection' && canTaskCollectionView
+        ? 'collection'
+        : canTaskCollectionView
+          ? 'collection'
+          : 'history'
+    : requestedView;
   const [search, setSearch] = useState('');
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const navigateFeeView = (view: FeeView) => {
+    if (isTeacherTaskOnly) {
+      if (view === 'collection' && !canTaskCollectionView) return;
+      if (view === 'history' && !canTaskHistoryView) return;
+      if (view !== 'collection' && view !== 'history') return;
+    }
     setSearch('');
     setConfirmError(null);
     setSavedNotice(null);
@@ -304,8 +397,49 @@ function FinanceWorkspace({
   };
   const [invoiceStatusFilter, setInvoiceStatusFilter] = useState<string>('ALL');
   const [refundStatusFilter, setRefundStatusFilter] = useState<'ALL' | 'ISSUED' | 'REVERSED'>('ALL');
+  const [historyStatusFilter, setHistoryStatusFilter] = useState<'ALL' | 'ISSUED' | 'REVERSED'>('ALL');
   const [includeArchivedStructures, setIncludeArchivedStructures] = useState(false);
   const [ledgerTypeFilter, setLedgerTypeFilter] = useState<string>('ALL');
+
+  // Student-first collection state
+  const [collectionSubTab, setCollectionSubTab] = useState<CollectionSubTab>('collect');
+  const [studentLookupText, setStudentLookupText] = useState('');
+  const [debouncedLookup, setDebouncedLookup] = useState('');
+  const [lookupDropdownOpen, setLookupDropdownOpen] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState<StudentLookupRow | null>(null);
+  const [showClearedForStudent, setShowClearedForStudent] = useState(false);
+  const [selectedInvoiceIds, setSelectedInvoiceIds] = useState<string[]>([]);
+  const [collectAmountInput, setCollectAmountInput] = useState('');
+  const [collectReceiptInput, setCollectReceiptInput] = useState('');
+  const [collectPaymentMode, setCollectPaymentMode] = useState('UPI / QR Code');
+  const [collectPeriodInput, setCollectPeriodInput] = useState('');
+  const [collectInstrumentRef, setCollectInstrumentRef] = useState('');
+  const [collectBankName, setCollectBankName] = useState('');
+  const [collectIdempotencyKey, setCollectIdempotencyKey] = useState('');
+  const [collectSubmitting, setCollectSubmitting] = useState(false);
+  const [lastIssuedReceipts, setLastIssuedReceipts] = useState<IssuedReceiptSummary[]>([]);
+
+  const makeSuggestedReceiptNo = (prefix = 'RCP') => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    const rand = String(Math.floor(1000 + Math.random() * 9000));
+    return `${prefix}-${y}${m}${d}-${rand}`;
+  };
+
+  const makeIdempotencyKey = (seed = 'col') => {
+    const rand =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().slice(0, 12)
+        : Math.random().toString(36).slice(2, 14);
+    return `fee:${seed}:${Date.now()}:${rand}`;
+  };
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedLookup(studentLookupText.trim()), 200);
+    return () => window.clearTimeout(timer);
+  }, [studentLookupText]);
 
   // Drawers & selected items
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
@@ -313,13 +447,14 @@ function FinanceWorkspace({
 
   // Support direct task shortcuts `/finance?action=collect` and `/finance?view=collection&adm=...`
   useEffect(() => {
+    if (isTeacherTaskOnly) return;
     if (typeof window === 'undefined') return;
     if (new URLSearchParams(window.location.search).get('action') === 'collect') {
       navigateFeeView('collection');
       setIsCreateInvoiceOpen(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [isTeacherTaskOnly]);
 
   const [didAutoOpenAdm, setDidAutoOpenAdm] = useState(false);
   useEffect(() => {
@@ -385,7 +520,7 @@ function FinanceWorkspace({
   const invoicesQuery = useQuery({
     queryKey: invoicesKey,
     gcTime: 0,
-    enabled: Boolean(scope?.school_id),
+    enabled: Boolean(scope?.school_id) && teacherTasksReady && hasAnyTeacherFinanceTask,
     queryFn: async ({ signal }) =>
       extractApiList<InvoiceRow>(await apiClient.get(`${BASE}invoices/`, { signal })),
   });
@@ -393,7 +528,7 @@ function FinanceWorkspace({
   const structuresQuery = useQuery({
     queryKey: [...structuresKey, includeArchivedStructures],
     gcTime: 0,
-    enabled: Boolean(scope?.school_id),
+    enabled: Boolean(scope?.school_id) && !isTeacherTaskOnly,
     queryFn: async ({ signal }) =>
       extractApiList<FeeStructureRow>(
         await apiClient.get(`${BASE}structures/`, {
@@ -406,7 +541,7 @@ function FinanceWorkspace({
   const ledgerQuery = useQuery({
     queryKey: ledgerKey,
     gcTime: 0,
-    enabled: Boolean(scope?.school_id) && activeView === 'reports',
+    enabled: Boolean(scope?.school_id) && !isTeacherTaskOnly && activeView === 'reports',
     queryFn: async ({ signal }) =>
       extractApiList<LedgerRow>(await apiClient.get(`${BASE}ledger/`, { signal })),
   });
@@ -414,7 +549,10 @@ function FinanceWorkspace({
   const scholarshipsQuery = useQuery({
     queryKey: scholarshipsKey,
     gcTime: 0,
-    enabled: Boolean(scope?.school_id) && (activeView === 'overview' || activeView === 'allocation' || activeView === 'reports'),
+    enabled:
+      Boolean(scope?.school_id) &&
+      !isTeacherTaskOnly &&
+      (activeView === 'overview' || activeView === 'allocation' || activeView === 'reports'),
     queryFn: async ({ signal }) =>
       extractApiList<ScholarshipRow>(await apiClient.get(`${BASE}scholarships/`, { signal })),
   });
@@ -422,7 +560,7 @@ function FinanceWorkspace({
   const classesQuery = useQuery({
     queryKey: ['/api/v1/academics/classes/', ...scopeKey],
     gcTime: 60_000,
-    enabled: Boolean(scope?.school_id),
+    enabled: Boolean(scope?.school_id) && !isTeacherTaskOnly,
     queryFn: async ({ signal }) =>
       extractApiList<GradeClassItem>(await apiClient.get('/api/v1/academics/classes/', { signal })),
   });
@@ -430,9 +568,82 @@ function FinanceWorkspace({
   const sessionsQuery = useQuery({
     queryKey: ['/api/v1/academics/sessions/', ...scopeKey],
     gcTime: 60_000,
-    enabled: Boolean(scope?.school_id),
+    enabled: Boolean(scope?.school_id) && !isTeacherTaskOnly,
     queryFn: async ({ signal }) =>
       extractApiList<AcademicSessionItem>(await apiClient.get('/api/v1/academics/sessions/', { signal })),
+  });
+
+  const paymentModesQuery = useQuery({
+    queryKey: [BASE, 'payment-modes', ...scopeKey],
+    gcTime: 60_000,
+    enabled:
+      Boolean(scope?.school_id) &&
+      teacherTasksReady &&
+      activeView === 'collection' &&
+      canTaskCollectionView &&
+      canTaskCollectionCreate,
+    queryFn: async ({ signal }) =>
+      extractApiList<PaymentModeOption>(
+        await apiClient.get(`${BASE}payment-modes/`, { params: { active: 'true' }, signal }),
+      ),
+  });
+
+  const receiptSetupQuery = useQuery({
+    queryKey: [BASE, 'receipt-setup', ...scopeKey],
+    gcTime: 60_000,
+    enabled:
+      Boolean(scope?.school_id) &&
+      teacherTasksReady &&
+      activeView === 'collection' &&
+      canTaskCollectionView &&
+      canTaskCollectionCreate,
+    queryFn: async ({ signal }) => {
+      const resp = await apiClient.get<{ data?: { prefix?: string }; prefix?: string }>(
+        `${BASE}receipt-setup/`,
+        { signal },
+      );
+      return resp.data?.data ?? resp.data;
+    },
+  });
+
+  const receiptPrefix = (receiptSetupQuery.data?.prefix || 'RCP').trim().toUpperCase() || 'RCP';
+
+  const studentLookupQuery = useQuery({
+    queryKey: [BASE, 'students-lookup', debouncedLookup, ...scopeKey],
+    gcTime: 30_000,
+    enabled:
+      Boolean(scope?.school_id) &&
+      teacherTasksReady &&
+      activeView === 'collection' &&
+      canTaskCollectionView &&
+      debouncedLookup.length >= 1,
+    queryFn: async ({ signal }) =>
+      extractApiList<StudentLookupRow>(
+        await apiClient.get(`${BASE}students/lookup/`, {
+          params: { search: debouncedLookup, limit: 20 },
+          signal,
+        }),
+      ),
+  });
+
+  const selectedStudentInvoicesQuery = useQuery({
+    queryKey: [BASE, 'student-invoices', selectedStudent?.id ?? '', selectedStudent?.admission_number ?? '', ...scopeKey],
+    gcTime: 0,
+    enabled:
+      Boolean(scope?.school_id) &&
+      teacherTasksReady &&
+      activeView === 'collection' &&
+      canTaskCollectionView &&
+      Boolean(selectedStudent),
+    queryFn: async ({ signal }) => {
+      const params: Record<string, string> = {};
+      if (selectedStudent?.id && !selectedStudent.id.startsWith('local:')) {
+        params.student_id = selectedStudent.id;
+      } else if (selectedStudent?.admission_number) {
+        params.admission_number = selectedStudent.admission_number;
+      }
+      return extractApiList<InvoiceRow>(await apiClient.get(`${BASE}invoices/`, { params, signal }));
+    },
   });
 
   const currentInvoice = invoicesQuery.data?.find((r) => r.id === selectedInvoiceId) ?? null;
@@ -588,7 +799,7 @@ function FinanceWorkspace({
       link.click();
       link.remove();
       window.URL.revokeObjectURL(blobUrl);
-      setSavedNotice(t('CSV exported.', 'सीएसवी निर्यात किया गया।'));
+      showToast({ title: t('CSV exported.', 'सीएसवी निर्यात किया गया।'), type: 'success' });
     } catch (err) {
       setConfirmError(formatError(err));
     } finally {
@@ -671,6 +882,11 @@ function FinanceWorkspace({
       }
 
       if (path === 'collect/') {
+        if (isTeacherTaskOnly && !canTaskCollectionCreate) {
+          throw new Error(
+            t('You have view-only access to fee collection.', 'आपको शुल्क संग्रह की केवल देखने की अनुमति है।'),
+          );
+        }
         if (!currentInvoice) {
           throw new Error(t('Select an invoice first.', 'पहले एक बिल चुनें।'));
         }
@@ -701,7 +917,10 @@ function FinanceWorkspace({
               (fields.instrument_ref || '').trim() ? `Ref: ${fields.instrument_ref.trim()}` : '',
               (fields.bank_name || '').trim() ? `Bank: ${fields.bank_name.trim()}` : '',
             ].filter(Boolean);
-            await apiClient.post(`${BASE}collect/`, {
+            const resp = await apiClient.post<{
+              receipt?: Receipt;
+              data?: { receipt?: Receipt };
+            }>(`${BASE}collect/`, {
               invoice_id: currentInvoice.id,
               receipt_number: receiptNo,
               amount_inr: amount.toFixed(2),
@@ -709,9 +928,13 @@ function FinanceWorkspace({
               period_label: refParts.join(' · '),
               idempotency_key: `payment:${currentInvoice.id}:${receiptNo}`,
             });
+            const createdReceipt = resp.data?.data?.receipt ?? resp.data?.receipt;
             form.reset();
             await invalidateAllFinance();
             setSavedNotice(t('Payment recorded.', 'भुगतान दर्ज किया गया।'));
+            if (createdReceipt?.id) {
+              void openReceiptViewer(createdReceipt.id);
+            }
           },
         });
         return false;
@@ -922,7 +1145,7 @@ function FinanceWorkspace({
         ? t('Update Fee Structure?', 'शुल्क संरचना अपडेट करें?')
         : t('Create Fee Structure?', 'शुल्क संरचना बनाएँ?'),
       description: [label, translateFrequency(payload.billing_frequency), `₹${liveStructureTotals.annual}`].join(' · '),
-      confirmText: editingStructure ? t('Update Structure', 'संरचना अपडेट करें') : t('Create Structure', 'संरचना बनाएँ'),
+      confirmText: editingStructure ? t('Update Fee Structure', 'शुल्क संरचना अपडेट करें') : t('Create Fee Structure', 'शुल्क संरचना बनाएँ'),
       variant: 'primary',
       run: async () => {
         if (editingStructure) {
@@ -1035,7 +1258,7 @@ function FinanceWorkspace({
       description: [
         fineTargetInvoice.invoice_number,
         fineTargetInvoice.student_name,
-        trimmedAmt ? `₹${Number(trimmedAmt).toFixed(2)}` : t('Per structure policy', 'संरचना नीति के अनुसार'),
+        trimmedAmt ? `₹${Number(trimmedAmt).toFixed(2)}` : t('Per fee structure policy', 'शुल्क संरचना नीति के अनुसार'),
       ].join(' · '),
       confirmText: t('Assess Fine', 'शुल्क लागू करें'),
       variant: 'warning',
@@ -1079,6 +1302,7 @@ function FinanceWorkspace({
       row.student_name,
       row.invoice_number,
       row.admission_number,
+      row.roll_number ?? '',
       row.class_section_label,
       row.period_label,
     ]
@@ -1087,13 +1311,44 @@ function FinanceWorkspace({
       .includes(search.trim().toLowerCase());
   });
 
-  // Auto-open the matching unpaid invoice drawer when navigating from Student Profile / Global Search
+  // Auto-open/select the matching student or invoice when navigating from Student Profile / Global Search
   useEffect(() => {
     if (!initialAutoOpenInvoice || !initialSearch || didAutoOpenAdm) return;
     if (invoicesQuery.isPending || visibleInvoices.length === 0) return;
-    const unpaid = visibleInvoices.find((inv) => Number(inv.due_amount_inr || 0) > 0);
-    setSelectedInvoiceId((unpaid ?? visibleInvoices[0]).id);
+    const matchInv = visibleInvoices.find((inv) => Number(inv.due_amount_inr || 0) > 0) ?? visibleInvoices[0];
+    setCollectionSubTab('collect');
+    setStudentLookupText(matchInv.admission_number || matchInv.student_name);
+    setSelectedStudent({
+      id: matchInv.student ? String(matchInv.student) : `local:${matchInv.admission_number}`,
+      admission_number: matchInv.admission_number,
+      full_name: matchInv.student_name,
+      roll_number: matchInv.roll_number || '',
+      class_section_label: matchInv.class_section_label || '',
+      summary: {
+        invoice_count: 0,
+        pending_count: 0,
+        overdue_count: 0,
+        cleared_count: 0,
+        total_gross_inr: '0.00',
+        total_concession_inr: '0.00',
+        total_assessed_inr: '0.00',
+        total_fines_inr: '0.00',
+        total_paid_inr: '0.00',
+        total_due_inr: '0.00',
+        overdue_due_inr: '0.00',
+        active_grants_count: 0,
+        active_waiver_inr: '0.00',
+      },
+    });
+    if (Number(matchInv.due_amount_inr || 0) > 0) {
+      setSelectedInvoiceIds([matchInv.id]);
+      setCollectAmountInput(Number(matchInv.due_amount_inr).toFixed(2));
+      setCollectPeriodInput(matchInv.period_label || '');
+      setCollectReceiptInput(makeSuggestedReceiptNo(receiptPrefix));
+      setCollectIdempotencyKey(makeIdempotencyKey(matchInv.admission_number || 'stu'));
+    }
     setDidAutoOpenAdm(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialAutoOpenInvoice, initialSearch, didAutoOpenAdm, invoicesQuery.isPending, visibleInvoices]);
 
   const visibleStructures = (structuresQuery.data ?? []).filter((s) => {
@@ -1143,6 +1398,7 @@ function FinanceWorkspace({
           ...rec,
           invoice_number: inv.invoice_number,
           class_section_label: inv.class_section_label,
+          roll_number: inv.roll_number || '',
           invoice_id: inv.id,
         }))
       )
@@ -1152,11 +1408,498 @@ function FinanceWorkspace({
   const visibleReceipts = allReceipts.filter((rec) => {
     if (refundStatusFilter !== 'ALL' && rec.status !== refundStatusFilter) return false;
     if (!search.trim()) return true;
-    return [rec.receipt_number, rec.invoice_number, rec.student_name, rec.admission_number, rec.payment_mode, rec.reversal_reason]
+    return [
+      rec.receipt_number,
+      rec.invoice_number,
+      rec.student_name,
+      rec.admission_number,
+      rec.roll_number,
+      rec.payment_mode,
+      rec.reversal_reason,
+    ]
       .join(' ')
       .toLowerCase()
       .includes(search.trim().toLowerCase());
   });
+
+  const visibleHistoryReceipts = allReceipts.filter((rec) => {
+    if (historyStatusFilter !== 'ALL' && rec.status !== historyStatusFilter) return false;
+    if (!search.trim()) return true;
+    return [
+      rec.receipt_number,
+      rec.invoice_number,
+      rec.student_name,
+      rec.admission_number,
+      rec.roll_number,
+      rec.payment_mode,
+      rec.period_label,
+      rec.cashier_name,
+    ]
+      .join(' ')
+      .toLowerCase()
+      .includes(search.trim().toLowerCase());
+  });
+
+  // Build quick-pick student roster from scoped invoices (overdue first, then pending balance)
+  const quickPickStudents = useMemo<StudentLookupRow[]>(() => {
+    const map = new Map<
+      string,
+      {
+        id: string;
+        admission_number: string;
+        full_name: string;
+        roll_number: string;
+        class_section_label: string;
+        invoice_count: number;
+        pending_count: number;
+        overdue_count: number;
+        cleared_count: number;
+        gross: number;
+        concession: number;
+        assessed: number;
+        fines: number;
+        paid: number;
+        due: number;
+        overdueDue: number;
+      }
+    >();
+    for (const inv of allInvoices) {
+      const key = inv.student ? String(inv.student) : `local:${inv.admission_number}`;
+      const existing = map.get(key) ?? {
+        id: key,
+        admission_number: inv.admission_number,
+        full_name: inv.student_name,
+        roll_number: inv.roll_number || '',
+        class_section_label: inv.class_section_label || '',
+        invoice_count: 0,
+        pending_count: 0,
+        overdue_count: 0,
+        cleared_count: 0,
+        gross: 0,
+        concession: 0,
+        assessed: 0,
+        fines: 0,
+        paid: 0,
+        due: 0,
+        overdueDue: 0,
+      };
+      existing.invoice_count += 1;
+      if (inv.status === 'Pending') existing.pending_count += 1;
+      if (inv.status === 'Overdue') {
+        existing.overdue_count += 1;
+        existing.overdueDue += Number(inv.due_amount_inr || 0);
+      }
+      if (inv.status === 'Cleared') existing.cleared_count += 1;
+      existing.gross += Number(inv.gross_fee_inr || 0);
+      existing.concession += Number(inv.scholarship_relief_inr || 0);
+      existing.assessed += Number(inv.net_assessed_fee_inr || 0) + Number(inv.late_fine_inr || 0);
+      existing.fines += Number(inv.late_fine_inr || 0);
+      existing.paid += Number(inv.paid_amount_inr || 0);
+      existing.due += Number(inv.due_amount_inr || 0);
+      if (!existing.roll_number && inv.roll_number) existing.roll_number = inv.roll_number;
+      map.set(key, existing);
+    }
+    return Array.from(map.values())
+      .map((s) => ({
+        id: s.id,
+        admission_number: s.admission_number,
+        full_name: s.full_name,
+        roll_number: s.roll_number,
+        class_section_label: s.class_section_label,
+        summary: {
+          invoice_count: s.invoice_count,
+          pending_count: s.pending_count,
+          overdue_count: s.overdue_count,
+          cleared_count: s.cleared_count,
+          total_gross_inr: s.gross.toFixed(2),
+          total_concession_inr: s.concession.toFixed(2),
+          total_assessed_inr: s.assessed.toFixed(2),
+          total_fines_inr: s.fines.toFixed(2),
+          total_paid_inr: s.paid.toFixed(2),
+          total_due_inr: s.due.toFixed(2),
+          overdue_due_inr: s.overdueDue.toFixed(2),
+          active_grants_count: 0,
+          active_waiver_inr: '0.00',
+        },
+      }))
+      .sort((a, b) => {
+        if (b.summary.overdue_count !== a.summary.overdue_count) {
+          return b.summary.overdue_count - a.summary.overdue_count;
+        }
+        return Number(b.summary.total_due_inr) - Number(a.summary.total_due_inr);
+      });
+  }, [allInvoices]);
+
+  const mergedLookupResults = useMemo<StudentLookupRow[]>(() => {
+    const q = debouncedLookup.toLowerCase();
+    if (!q) return quickPickStudents.slice(0, 12);
+    const byKey = new Map<string, StudentLookupRow>();
+    for (const row of studentLookupQuery.data ?? []) {
+      byKey.set(row.id, row);
+    }
+    for (const row of quickPickStudents) {
+      const hay = [row.full_name, row.admission_number, row.roll_number, row.class_section_label]
+        .join(' ')
+        .toLowerCase();
+      if (hay.includes(q) && !byKey.has(row.id)) {
+        const matchedByAdm = Array.from(byKey.values()).some(
+          (r) => r.admission_number === row.admission_number,
+        );
+        if (!matchedByAdm) byKey.set(row.id, row);
+      }
+    }
+    return Array.from(byKey.values()).slice(0, 20);
+  }, [debouncedLookup, studentLookupQuery.data, quickPickStudents]);
+
+  const filteredQuickPick = useMemo(() => {
+    const q = studentLookupText.trim().toLowerCase();
+    if (!q) return quickPickStudents;
+    return quickPickStudents.filter((s) =>
+      [s.full_name, s.admission_number, s.roll_number, s.class_section_label]
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [studentLookupText, quickPickStudents]);
+
+  const selectedStudentInvoices = useMemo<InvoiceRow[]>(() => {
+    if (!selectedStudent) return [];
+    const fetched = selectedStudentInvoicesQuery.data;
+    if (fetched) return fetched;
+    return allInvoices.filter(
+      (inv) =>
+        (selectedStudent.id && !selectedStudent.id.startsWith('local:') && String(inv.student) === selectedStudent.id) ||
+        inv.admission_number === selectedStudent.admission_number,
+    );
+  }, [selectedStudent, selectedStudentInvoicesQuery.data, allInvoices]);
+
+  const selectedStudentSummary = useMemo<StudentLookupSummary>(() => {
+    const list = selectedStudentInvoices;
+    if (list.length === 0 && selectedStudent) return selectedStudent.summary;
+    let pending = 0;
+    let overdue = 0;
+    let cleared = 0;
+    let gross = 0;
+    let concession = 0;
+    let assessed = 0;
+    let fines = 0;
+    let paid = 0;
+    let due = 0;
+    let overdueDue = 0;
+    for (const inv of list) {
+      if (inv.status === 'Pending') pending += 1;
+      if (inv.status === 'Overdue') {
+        overdue += 1;
+        overdueDue += Number(inv.due_amount_inr || 0);
+      }
+      if (inv.status === 'Cleared') cleared += 1;
+      gross += Number(inv.gross_fee_inr || 0);
+      concession += Number(inv.scholarship_relief_inr || 0);
+      assessed += Number(inv.net_assessed_fee_inr || 0) + Number(inv.late_fine_inr || 0);
+      fines += Number(inv.late_fine_inr || 0);
+      paid += Number(inv.paid_amount_inr || 0);
+      due += Number(inv.due_amount_inr || 0);
+    }
+    return {
+      invoice_count: list.length,
+      pending_count: pending,
+      overdue_count: overdue,
+      cleared_count: cleared,
+      total_gross_inr: gross.toFixed(2),
+      total_concession_inr: concession.toFixed(2),
+      total_assessed_inr: assessed.toFixed(2),
+      total_fines_inr: fines.toFixed(2),
+      total_paid_inr: paid.toFixed(2),
+      total_due_inr: due.toFixed(2),
+      overdue_due_inr: overdueDue.toFixed(2),
+      active_grants_count: selectedStudent?.summary.active_grants_count ?? 0,
+      active_waiver_inr: selectedStudent?.summary.active_waiver_inr ?? '0.00',
+    };
+  }, [selectedStudentInvoices, selectedStudent]);
+
+  const unpaidStudentInvoices = useMemo(
+    () => selectedStudentInvoices.filter((inv) => Number(inv.due_amount_inr || 0) > 0),
+    [selectedStudentInvoices],
+  );
+
+  const visibleStudentInvoices = useMemo(
+    () => (showClearedForStudent ? selectedStudentInvoices : unpaidStudentInvoices),
+    [showClearedForStudent, selectedStudentInvoices, unpaidStudentInvoices],
+  );
+
+  const selectedUnpaidInvoices = useMemo(
+    () => unpaidStudentInvoices.filter((inv) => selectedInvoiceIds.includes(inv.id)),
+    [unpaidStudentInvoices, selectedInvoiceIds],
+  );
+
+  const selectedTotalDue = useMemo(
+    () => selectedUnpaidInvoices.reduce((sum, inv) => sum + Number(inv.due_amount_inr || 0), 0),
+    [selectedUnpaidInvoices],
+  );
+
+  const activePaymentModeOptions = useMemo(() => {
+    const standard = [
+      { label: t('UPI / QR Code', 'यूपीआई / क्यूआर कोड'), value: 'UPI / QR Code', requiresRef: false },
+      { label: t('Cash', 'नकद'), value: 'Cash', requiresRef: false },
+      { label: t('Cheque', 'चेक'), value: 'Cheque', requiresRef: true },
+      { label: 'RTGS', value: 'RTGS', requiresRef: true },
+      { label: 'NEFT', value: 'NEFT', requiresRef: true },
+      { label: t('Demand Draft (DD)', 'डिमांड ड्राफ्ट (DD)'), value: 'Demand Draft (DD)', requiresRef: true },
+      { label: t('Card / POS', 'कार्ड / POS'), value: 'Card / POS', requiresRef: true },
+    ];
+    const fromApi = (paymentModesQuery.data ?? [])
+      .filter((m) => m.active)
+      .map((m) => ({ label: m.name, value: m.name, requiresRef: Boolean(m.requires_reference) }));
+    if (fromApi.length === 0) return standard;
+    const seen = new Set(fromApi.map((o) => o.value));
+    return [...fromApi, ...standard.filter((s) => !seen.has(s.value))];
+  }, [paymentModesQuery.data, lang]);
+
+  const selectedModeRequiresRef = useMemo(
+    () => activePaymentModeOptions.find((m) => m.value === collectPaymentMode)?.requiresRef ?? false,
+    [activePaymentModeOptions, collectPaymentMode],
+  );
+
+  const handleSelectStudent = (stu: StudentLookupRow) => {
+    setSelectedStudent(stu);
+    setStudentLookupText(stu.full_name);
+    setLookupDropdownOpen(false);
+    setConfirmError(null);
+    setSavedNotice(null);
+    setLastIssuedReceipts([]);
+    setShowClearedForStudent(false);
+    setSelectedInvoiceIds([]);
+    setCollectAmountInput('');
+    setCollectInstrumentRef('');
+    setCollectBankName('');
+    setCollectPeriodInput('');
+    setCollectReceiptInput(makeSuggestedReceiptNo(receiptPrefix));
+    setCollectIdempotencyKey(makeIdempotencyKey(stu.admission_number || 'stu'));
+  };
+
+  const handleClearStudent = () => {
+    setSelectedStudent(null);
+    setStudentLookupText('');
+    setLookupDropdownOpen(false);
+    setSelectedInvoiceIds([]);
+    setCollectAmountInput('');
+    setCollectInstrumentRef('');
+    setCollectBankName('');
+    setCollectPeriodInput('');
+    setLastIssuedReceipts([]);
+    setConfirmError(null);
+  };
+
+  const toggleInvoiceSelection = (inv: InvoiceRow) => {
+    if (Number(inv.due_amount_inr || 0) <= 0) return;
+    setConfirmError(null);
+    setSelectedInvoiceIds((prev) => {
+      const next = prev.includes(inv.id) ? prev.filter((id) => id !== inv.id) : [...prev, inv.id];
+      if (next.length === 1) {
+        const only = unpaidStudentInvoices.find((i) => i.id === next[0]);
+        if (only) {
+          setCollectAmountInput(Number(only.due_amount_inr).toFixed(2));
+          setCollectPeriodInput(only.period_label || '');
+        }
+      } else if (next.length > 1) {
+        const sum = unpaidStudentInvoices
+          .filter((i) => next.includes(i.id))
+          .reduce((acc, i) => acc + Number(i.due_amount_inr || 0), 0);
+        setCollectAmountInput(sum.toFixed(2));
+        setCollectPeriodInput(t('Multi-invoice Settlement', 'बहु-बिल भुगतान'));
+      } else {
+        setCollectAmountInput('');
+        setCollectPeriodInput('');
+      }
+      return next;
+    });
+  };
+
+  const handleSelectAllUnpaid = () => {
+    if (selectedUnpaidInvoices.length === unpaidStudentInvoices.length) {
+      setSelectedInvoiceIds([]);
+      setCollectAmountInput('');
+      setCollectPeriodInput('');
+      return;
+    }
+    const ids = unpaidStudentInvoices.map((i) => i.id);
+    const total = unpaidStudentInvoices.reduce((acc, i) => acc + Number(i.due_amount_inr || 0), 0);
+    setSelectedInvoiceIds(ids);
+    setCollectAmountInput(total.toFixed(2));
+    setCollectPeriodInput(
+      ids.length === 1
+        ? unpaidStudentInvoices[0]?.period_label || ''
+        : t('Multi-invoice Settlement', 'बहु-बिल भुगतान'),
+    );
+  };
+
+  const printIssuedReceipts = (items: IssuedReceiptSummary[]) => {
+    if (items.length === 0) return;
+    const rowsHtml = items
+      .map(
+        (item) => `
+          <tr>
+            <td style="padding:6px 8px;border:1px solid #cbd5e1;font-family:monospace;font-weight:bold">${escapeHtml(item.receipt.receipt_number)}</td>
+            <td style="padding:6px 8px;border:1px solid #cbd5e1;font-family:monospace">${escapeHtml(item.invoice_number)}</td>
+            <td style="padding:6px 8px;border:1px solid #cbd5e1">${escapeHtml(item.receipt.payment_mode)}</td>
+            <td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;font-family:monospace;font-weight:bold">₹${escapeHtml(item.receipt.amount_inr)}</td>
+            <td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;font-family:monospace">₹${escapeHtml(item.remaining_due_inr)}</td>
+          </tr>`,
+      )
+      .join('');
+    const totalPaid = items.reduce((s, i) => s + Number(i.receipt.amount_inr || 0), 0);
+    const first = items[0];
+    printHtmlViaIframe(
+      `<div style="font-family:sans-serif;padding:24px;max-width:720px;margin:0 auto">
+        <div style="border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:flex-start">
+          <div>
+            <h2 style="margin:0;font-size:18px">Fee Payment Receipt</h2>
+            <p style="margin:4px 0 0;font-size:12px;color:#475569">${escapeHtml(first.receipt.student_name)} · ${escapeHtml(first.receipt.admission_number)}${first.class_section_label ? ` (${escapeHtml(first.class_section_label)})` : ''}</p>
+          </div>
+          <div style="text-align:right;font-size:12px;color:#475569">
+            <div>Date: ${escapeHtml((first.receipt.paid_at || new Date().toISOString()).slice(0, 10))}</div>
+            <div>Cashier: ${escapeHtml(first.receipt.cashier_name || 'Accounts Desk')}</div>
+          </div>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:12px">
+          <thead>
+            <tr style="background:#f1f5f9">
+              <th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left">Receipt No.</th>
+              <th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left">Invoice</th>
+              <th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left">Mode</th>
+              <th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right">Paid (₹)</th>
+              <th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right">Remaining Due (₹)</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div style="margin-top:14px;text-align:right;font-size:14px;font-weight:bold">Total Collected: ₹${totalPaid.toFixed(2)}</div>
+      </div>`,
+      `Fee Receipt ${first.receipt.receipt_number}`,
+    );
+  };
+
+  const submitStudentCollection = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setConfirmError(null);
+    setSavedNotice(null);
+    if (isTeacherTaskOnly && !canTaskCollectionCreate) {
+      setConfirmError(
+        t('You have view-only access to fee collection.', 'आपको शुल्क संग्रह की केवल देखने की अनुमति है।'),
+      );
+      return;
+    }
+    if (!selectedStudent) {
+      setConfirmError(t('Select a student first.', 'पहले एक विद्यार्थी चुनें।'));
+      return;
+    }
+    if (selectedUnpaidInvoices.length === 0) {
+      setConfirmError(t('Select at least one unpaid invoice.', 'कम से कम एक बकाया बिल चुनें।'));
+      return;
+    }
+    const baseReceiptNo = collectReceiptInput.trim();
+    if (!baseReceiptNo) {
+      setConfirmError(t('Receipt number is required.', 'रसीद संख्या आवश्यक है।'));
+      return;
+    }
+    if (selectedModeRequiresRef && !collectInstrumentRef.trim()) {
+      setConfirmError(
+        t(
+          `Reference / UTR / Cheque number is required for ${collectPaymentMode}.`,
+          `${collectPaymentMode} के लिए संदर्भ / UTR / चेक संख्या आवश्यक है।`,
+        ),
+      );
+      return;
+    }
+    const isMulti = selectedUnpaidInvoices.length > 1;
+    const singleAmt = Number(collectAmountInput);
+    if (!isMulti) {
+      const due = Number(selectedUnpaidInvoices[0].due_amount_inr);
+      if (!Number.isFinite(singleAmt) || singleAmt <= 0 || singleAmt > due) {
+        setConfirmError(
+          t(
+            `Payment amount must be between ₹0.01 and ₹${due.toFixed(2)}.`,
+            `भुगतान राशि ₹0.01 और ₹${due.toFixed(2)} के बीच होनी चाहिए।`,
+          ),
+        );
+        return;
+      }
+    }
+    const idempBase = collectIdempotencyKey.trim() || makeIdempotencyKey(selectedStudent.admission_number);
+    const totalToCollect = isMulti ? selectedTotalDue : singleAmt;
+    const refParts = [
+      collectPeriodInput.trim() || (isMulti ? 'Multi-invoice Settlement' : selectedUnpaidInvoices[0].period_label || 'Installment Payment'),
+      collectInstrumentRef.trim() ? `Ref: ${collectInstrumentRef.trim()}` : '',
+      collectBankName.trim() ? `Bank: ${collectBankName.trim()}` : '',
+    ].filter(Boolean);
+    const narrationLabel = refParts.join(' · ');
+
+    setPendingAction({
+      title: isMulti
+        ? t(`Record Payment for ${selectedUnpaidInvoices.length} Invoices?`, `${selectedUnpaidInvoices.length} बिलों का भुगतान दर्ज करें?`)
+        : t('Record Payment?', 'भुगतान दर्ज करें?'),
+      description: [
+        selectedStudent.full_name,
+        selectedStudent.admission_number,
+        isMulti ? `${baseReceiptNo}-01..${String(selectedUnpaidInvoices.length).padStart(2, '0')}` : baseReceiptNo,
+        translatePaymentMode(collectPaymentMode),
+        `₹${totalToCollect.toFixed(2)}`,
+      ].join(' · '),
+      confirmText: t('Confirm & Issue Receipt', 'पुष्टि करें और रसीद जारी करें'),
+      variant: 'primary',
+      run: async () => {
+        setCollectSubmitting(true);
+        const issued: IssuedReceiptSummary[] = [];
+        try {
+          const payments = selectedUnpaidInvoices.map((invoice, index) => ({
+            invoice_id: invoice.id,
+            receipt_number: isMulti ? `${baseReceiptNo}-${String(index + 1).padStart(2, '0')}` : baseReceiptNo,
+            amount_inr: isMulti ? Number(invoice.due_amount_inr).toFixed(2) : singleAmt.toFixed(2),
+            payment_mode: collectPaymentMode,
+            period_label: narrationLabel,
+            idempotency_key: isMulti ? `${idempBase}:${invoice.id}` : idempBase,
+          }));
+          type CollectionResult = { receipt: Receipt; invoice: InvoiceRow; idempotent_replay: boolean };
+          const resp = await apiClient.post<{ data: CollectionResult | CollectionResult[] }>(
+            `${BASE}collect/`,
+            isMulti ? { payments } : payments[0],
+          );
+          const results = Array.isArray(resp.data.data) ? resp.data.data : [resp.data.data];
+          for (const result of results) {
+            issued.push({
+              receipt: result.receipt,
+              invoice_number: result.invoice.invoice_number,
+              class_section_label: result.invoice.class_section_label,
+              remaining_due_inr: result.invoice.due_amount_inr,
+              invoice_status: result.invoice.status,
+              idempotent_replay: result.idempotent_replay,
+            });
+          }
+          setLastIssuedReceipts(issued);
+          setSelectedInvoiceIds([]);
+          setCollectAmountInput('');
+          setCollectInstrumentRef('');
+          setCollectBankName('');
+          setCollectReceiptInput(makeSuggestedReceiptNo(receiptPrefix));
+          setCollectIdempotencyKey(makeIdempotencyKey(selectedStudent.admission_number || 'stu'));
+          await invalidateAllFinance();
+          setSavedNotice(
+            issued.length === 1
+              ? t(
+                  `Payment recorded. Receipt ${issued[0].receipt.receipt_number} issued.`,
+                  `भुगतान दर्ज किया गया। रसीद ${issued[0].receipt.receipt_number} जारी हुई।`,
+                )
+              : t(
+                  `Recorded ${issued.length} payments successfully. Receipts are ready to print.`,
+                  `${issued.length} भुगतान दर्ज किए गए। रसीदें प्रिंट करने के लिए तैयार हैं।`,
+                ),
+          );
+        } finally {
+          setCollectSubmitting(false);
+        }
+      },
+    });
+  };
 
   const classReportSummary = useMemo(() => {
     const map = new Map<string, { invoices: number; assessed: number; collected: number; due: number; fines: number }>();
@@ -1191,7 +1934,44 @@ function FinanceWorkspace({
     );
   };
 
-  if (activeView === 'overview') {
+  if (isTeacherTaskOnly && teacherTasksState.isLoading) {
+    return (
+      <VFPageContainer className="overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-8 text-center">
+          <p className="text-sm font-medium text-muted-foreground">
+            {t('Checking assigned branch task access...', 'शाखा कार्य अनुमतियाँ जाँची जा रही हैं...')}
+          </p>
+        </div>
+      </VFPageContainer>
+    );
+  }
+
+  if (isTeacherTaskOnly && !hasAnyTeacherFinanceTask) {
+    return (
+      <VFPageContainer className="overflow-hidden">
+        <div className="flex-1 min-h-0 flex items-center justify-center p-6">
+          <VFEmptyState
+            icon={<ShieldAlert className="h-5 w-5" />}
+            title={t('Access Restricted', 'पहुँच प्रतिबंधित')}
+            description={t(
+              'You do not have assigned branch task access to Fee Collection or Fee History for the active branch.',
+              'इस सक्रिय शाखा के लिए आपको शुल्क संग्रह या शुल्क इतिहास का कार्य आवंटित नहीं किया गया है।',
+            )}
+          />
+        </div>
+      </VFPageContainer>
+    );
+  }
+
+  const effectiveCollectionSubTab: CollectionSubTab = isTeacherTaskOnly
+    ? collectionSubTab === 'history' && canTaskHistoryView
+      ? 'history'
+      : canTaskCollectionView
+        ? 'collect'
+        : 'history'
+    : collectionSubTab;
+
+  if (!isTeacherTaskOnly && activeView === 'overview') {
     return (
       <VFPageContainer className="overflow-hidden">
         <FeesOverviewView
@@ -1212,8 +1992,9 @@ function FinanceWorkspace({
 
   return (
     <VFPageContainer className="overflow-hidden">
-      <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-y-auto no-scrollbar">
+      <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
         {/* KPI Summary Strip */}
+        {activeView !== 'collection' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
           <VFStatCard
             title={t('Total Assessed', 'कुल देय शुल्क')}
@@ -1233,17 +2014,29 @@ function FinanceWorkspace({
             title={
               activeView === 'refunds'
                 ? t('Refunded / Reversed', 'रिफ़ंड / रिवर्स')
-                : overdueCount > 0
-                ? t(`Outstanding (${overdueCount} overdue)`, `बकाया (${overdueCount} अतिदेय)`)
-                : t('Outstanding Due', 'बकाया राशि')
+                : activeView === 'history'
+                  ? t('Issued Receipts', 'जारी रसीदें')
+                  : overdueCount > 0
+                    ? t(`Outstanding (${overdueCount} overdue)`, `बकाया (${overdueCount} अतिदेय)`)
+                    : t('Outstanding Due', 'बकाया राशि')
             }
             value={
               activeView === 'refunds'
                 ? `₹${totalRefunded.toLocaleString('en-IN')}`
-                : `₹${totalDue.toLocaleString('en-IN')}`
+                : activeView === 'history'
+                  ? String(allReceipts.filter((r) => r.status === 'ISSUED').length)
+                  : `₹${totalDue.toLocaleString('en-IN')}`
             }
-            icon={activeView === 'refunds' ? <RotateCcw className="h-[18px] w-[18px]" /> : <Clock className="h-[18px] w-[18px]" />}
-            accentColor={activeView === 'refunds' ? 'rose' : 'amber'}
+            icon={
+              activeView === 'refunds' ? (
+                <RotateCcw className="h-[18px] w-[18px]" />
+              ) : activeView === 'history' ? (
+                <History className="h-[18px] w-[18px]" />
+              ) : (
+                <Clock className="h-[18px] w-[18px]" />
+              )
+            }
+            accentColor={activeView === 'refunds' ? 'rose' : activeView === 'history' ? 'emerald' : 'amber'}
             isLoading={invoicesQuery.isLoading}
           />
           <VFStatCard
@@ -1251,15 +2044,19 @@ function FinanceWorkspace({
               activeView === 'allocation'
                 ? t('Discounts / Grants', 'छूट / छात्रवृत्तियाँ')
                 : activeView === 'structure'
-                ? t('Active Structures', 'सक्रिय संरचनाएँ')
-                : t('Cleared Invoices', 'चुकता बिल')
+                  ? t('Active Fee Structures', 'सक्रिय शुल्क संरचनाएँ')
+                  : activeView === 'history'
+                    ? t('Total Receipts', 'कुल रसीदें')
+                    : t('Cleared Invoices', 'चुकता बिल')
             }
             value={
               activeView === 'allocation'
                 ? String((scholarshipsQuery.data ?? []).length)
                 : activeView === 'structure'
-                ? String(activeStructures.length)
-                : `${clearedCount} / ${allInvoices.length}`
+                  ? String(activeStructures.length)
+                  : activeView === 'history'
+                    ? String(allReceipts.length)
+                    : `${clearedCount} / ${allInvoices.length}`
             }
             icon={
               activeView === 'allocation' ? (
@@ -1274,31 +2071,216 @@ function FinanceWorkspace({
             isLoading={invoicesQuery.isLoading}
           />
         </div>
+        )}
+
+        {/* Collection Sub-Tabs (Student-First Collection | All Invoices | Separate Payment History) */}
+        {activeView === 'collection' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 shrink-0 border-b border-border pb-2">
+            <div className="inline-flex items-stretch rounded-[4px] border border-border overflow-hidden bg-white">
+              {(
+                [
+                  ...(canTaskCollectionView
+                    ? [
+                        {
+                          id: 'collect' as const,
+                          label: t('Collect Fees', 'शुल्क संग्रह'),
+                          icon: <UserCheck className="h-3.5 w-3.5" />,
+                        },
+                      ]
+                    : []),
+                  ...(!isTeacherTaskOnly
+                    ? [
+                        {
+                          id: 'invoices' as const,
+                          label: `${t('All Invoices', 'सभी बिल')} (${allInvoices.length})`,
+                          icon: <ReceiptIcon className="h-3.5 w-3.5" />,
+                        },
+                      ]
+                    : []),
+                  ...(canTaskHistoryView
+                    ? [
+                        {
+                          id: 'history' as const,
+                          label: `${t('Payment History', 'भुगतान इतिहास')} (${allReceipts.length})`,
+                          icon: <History className="h-3.5 w-3.5" />,
+                        },
+                      ]
+                    : []),
+                ]
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setCollectionSubTab(tab.id);
+                    setConfirmError(null);
+                  }}
+                  className={`h-8 px-3 inline-flex items-center gap-1.5 text-xs font-bold border-r last:border-r-0 border-border transition-colors whitespace-nowrap ${
+                    effectiveCollectionSubTab === tab.id
+                      ? 'bg-primary text-white'
+                      : 'bg-white text-slate-800 hover:bg-muted'
+                  }`}
+                >
+                  {tab.icon}
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {isTeacherTaskOnly && canTaskCollectionView && !canTaskCollectionCreate && (
+                <VFBadge variant="secondary" className="rounded-[4px]">
+                  {t('View Only', 'केवल देखें')}
+                </VFBadge>
+              )}
+              <div className="inline-flex items-center gap-1.5 rounded-[4px] border border-border bg-white px-2.5 py-1">
+                <span className="text-muted-foreground font-semibold">{t('Collected', 'एकत्रित')}:</span>
+                <span className="font-mono font-bold text-emerald-700">₹{totalCollected.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5 rounded-[4px] border border-border bg-white px-2.5 py-1">
+                <span className="text-muted-foreground font-semibold">{t('Due', 'बकाया')}:</span>
+                <span className="font-mono font-bold text-amber-700">₹{totalDue.toLocaleString('en-IN')}</span>
+              </div>
+              {overdueCount > 0 && (
+                <VFBadge variant="danger" className="rounded-[4px]">
+                  {overdueCount} {t('Overdue', 'अतिदेय')}
+                </VFBadge>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Filter & Action Toolbar */}
         <VFPageToolbar>
-          <VFSearchBar
-            size="sm"
-            value={search}
-            onChange={setSearch}
-            onSearch={setSearch}
-            placeholder={
-              activeView === 'structure'
-                ? t('Search structure name, code or class', 'संरचना का नाम, कोड या कक्षा खोजें')
-                : activeView === 'reports'
-                  ? t('Search invoice, student, receipt or narration', 'बिल, विद्यार्थी, रसीद या विवरण खोजें')
-                  : activeView === 'allocation'
-                    ? t('Search student, scheme or agency', 'विद्यार्थी, योजना या एजेंसी खोजें')
-                    : activeView === 'refunds'
-                      ? t('Search receipt, invoice or student...', 'रसीद, बिल या विद्यार्थी खोजें...')
-                      : t('Search invoice, student, admission number or period', 'बिल, विद्यार्थी, प्रवेश संख्या या अवधि खोजें')
-            }
-            showShortcut={false}
-            className="w-full sm:w-72"
-          />
+          {activeView === 'collection' && collectionSubTab === 'collect' ? (
+            <div className="relative w-full sm:w-[420px]">
+              <div className="relative flex items-center">
+                <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 pointer-events-none" />
+                <input
+                  type="text"
+                  value={studentLookupText}
+                  onFocus={() => setLookupDropdownOpen(true)}
+                  onChange={(e) => {
+                    setStudentLookupText(e.target.value);
+                    setLookupDropdownOpen(true);
+                  }}
+                  placeholder={t(
+                    'Lookup student by name, admission no., or roll no...',
+                    'नाम, प्रवेश संख्या या रोल नंबर से विद्यार्थी खोजें...',
+                  )}
+                  className="h-8 w-full rounded-[4px] border border-border bg-white pl-8 pr-8 text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                />
+                {studentLookupText && (
+                  <button
+                    type="button"
+                    aria-label={t('Clear search', 'खोज साफ़ करें')}
+                    onClick={() => {
+                      setStudentLookupText('');
+                      setLookupDropdownOpen(false);
+                    }}
+                    className="absolute right-2 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {lookupDropdownOpen && (
+                <div className="absolute z-40 left-0 right-0 mt-1 rounded-[4px] border border-border bg-white shadow-sm overflow-hidden">
+                  <div className="px-2.5 py-1.5 bg-slate-50 border-b border-border flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
+                    <span>
+                      {debouncedLookup
+                        ? t('Matching Students', 'मिलान किए गए विद्यार्थी')
+                        : t('Quick Pick (Overdue / Pending First)', 'त्वरित चयन (अतिदेय / बकाया पहले)')}
+                    </span>
+                    <button
+                      type="button"
+                      className="text-primary hover:underline"
+                      onClick={() => setLookupDropdownOpen(false)}
+                    >
+                      {t('Close', 'बंद करें')}
+                    </button>
+                  </div>
+                  <div className="max-h-72 overflow-y-auto divide-y divide-border">
+                    {studentLookupQuery.isFetching && debouncedLookup ? (
+                      <div className="p-3 text-xs text-muted-foreground">
+                        {t('Searching students...', 'विद्यार्थी खोजे जा रहे हैं...')}
+                      </div>
+                    ) : mergedLookupResults.length === 0 ? (
+                      <div className="p-3 text-xs text-muted-foreground">
+                        {t(
+                          'No students matched that name, admission number, or roll number.',
+                          'इस नाम, प्रवेश संख्या या रोल नंबर से कोई विद्यार्थी नहीं मिला।',
+                        )}
+                      </div>
+                    ) : (
+                      mergedLookupResults.map((stu) => (
+                        <button
+                          key={stu.id}
+                          type="button"
+                          onClick={() => handleSelectStudent(stu)}
+                          className="w-full px-3 py-2 text-left hover:bg-orange-50/75 transition-colors flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-950 truncate">{stu.full_name}</p>
+                            <p className="text-[11px] font-mono text-slate-600 truncate">
+                              {t('Adm', 'प्रवेश')}: {stu.admission_number}
+                              {stu.roll_number ? ` · ${t('Roll', 'रोल')}: ${stu.roll_number}` : ''}
+                              {stu.class_section_label ? ` · ${stu.class_section_label}` : ''}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className="text-xs font-mono font-bold text-slate-950">
+                              ₹{Number(stu.summary.total_due_inr || 0).toLocaleString('en-IN')}
+                            </p>
+                            <VFBadge
+                              variant={
+                                stu.summary.overdue_count > 0
+                                  ? 'danger'
+                                  : Number(stu.summary.total_due_inr || 0) > 0
+                                    ? 'warning'
+                                    : 'success'
+                              }
+                              className="rounded-[2px]"
+                            >
+                              {stu.summary.overdue_count > 0
+                                ? t(`${stu.summary.overdue_count} Overdue`, `${stu.summary.overdue_count} अतिदेय`)
+                                : Number(stu.summary.total_due_inr || 0) > 0
+                                  ? t('Pending', 'बकाया')
+                                  : t('Cleared', 'चुकता')}
+                            </VFBadge>
+                          </div>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <VFSearchBar
+              size="sm"
+              value={search}
+              onChange={setSearch}
+              onSearch={setSearch}
+              placeholder={
+                activeView === 'structure'
+                  ? t('Search fee structure name, code or class', 'शुल्क संरचना का नाम, कोड या कक्षा खोजें')
+                  : activeView === 'reports'
+                    ? t('Search invoice, student, receipt or narration', 'बिल, विद्यार्थी, रसीद या विवरण खोजें')
+                    : activeView === 'allocation'
+                      ? t('Search student, scheme or agency', 'विद्यार्थी, योजना या एजेंसी खोजें')
+                      : activeView === 'refunds' || activeView === 'history' || (activeView === 'collection' && collectionSubTab === 'history')
+                        ? t('Search receipt, invoice, name, adm or roll no...', 'रसीद, बिल, नाम, प्रवेश या रोल क्र. खोजें...')
+                        : t('Search invoice, name, admission or roll no...', 'बिल, नाम, प्रवेश या रोल क्र. खोजें...')
+              }
+              showShortcut={false}
+              className="w-full sm:w-80"
+            />
+          )}
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {activeView === 'collection' && (
+            {activeView === 'collection' && collectionSubTab === 'invoices' && (
               <div className="flex items-center gap-1.5">
                 {(
                   [
@@ -1314,6 +2296,28 @@ function FinanceWorkspace({
                     variant={invoiceStatusFilter === item.id ? 'primary' : 'outline'}
                     className="h-8 rounded-[4px]"
                     onClick={() => setInvoiceStatusFilter(item.id)}
+                  >
+                    {item.label}
+                  </VFButton>
+                ))}
+              </div>
+            )}
+
+            {(activeView === 'history' || (activeView === 'collection' && collectionSubTab === 'history')) && (
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    { id: 'ALL', label: t('All', 'सभी') },
+                    { id: 'ISSUED', label: t('Issued', 'जारी') },
+                    { id: 'REVERSED', label: t('Reversed', 'वापस') },
+                  ] as const
+                ).map((item) => (
+                  <VFButton
+                    key={item.id}
+                    size="sm"
+                    variant={historyStatusFilter === item.id ? 'primary' : 'outline'}
+                    className="h-8 rounded-[4px]"
+                    onClick={() => setHistoryStatusFilter(item.id)}
                   >
                     {item.label}
                   </VFButton>
@@ -1443,7 +2447,7 @@ function FinanceWorkspace({
                 leftIcon={<Plus className="h-3.5 w-3.5" />}
                 onClick={() => openStructureDrawer(null)}
               >
-                {t('New Structure', 'नई संरचना')}
+                {t('New Fee Structure', 'नई शुल्क संरचना')}
               </VFButton>
             )}
 
@@ -1483,8 +2487,692 @@ function FinanceWorkspace({
           </p>
         )}
 
-        {/* FEE COLLECTION (Invoices & Overdue) */}
-        {activeView === 'collection' && (
+        {/* FEE COLLECTION — STUDENT-FIRST COLLECT WORKSPACE */}
+        {activeView === 'collection' && collectionSubTab === 'collect' && (
+          <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+            {!selectedStudent ? (
+              <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+                <div className="rounded-[4px] border border-border bg-white px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="h-8 w-8 rounded-[4px] border border-primary/30 bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                      <UserCheck className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="text-sm font-bold text-slate-950">
+                        {t('Student-First Fee Collection', 'विद्यार्थी-केंद्रित शुल्क संग्रह')}
+                      </h2>
+                      <p className="text-xs text-muted-foreground">
+                        {t(
+                          'Search above by student name, admission number, or roll number, or select a student with pending dues below.',
+                          'ऊपर नाम, प्रवेश संख्या या रोल नंबर से खोजें, या नीचे बकाया शुल्क वाले विद्यार्थी चुनें।',
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <VFBadge variant="outline" className="rounded-[4px] font-mono">
+                    {filteredQuickPick.length} {t('students', 'विद्यार्थी')}
+                  </VFBadge>
+                </div>
+
+                {invoicesQuery.isError ? (
+                  <VFCard bodyClassName="p-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p role="alert" className="text-sm text-destructive">
+                        {t('Could not load student fee accounts.', 'विद्यार्थी शुल्क खाते लोड नहीं हो सके।')}
+                      </p>
+                      <VFButton size="sm" variant="outline" className="rounded-[4px]" onClick={() => invoicesQuery.refetch()}>
+                        {t('Retry', 'पुनः प्रयास')}
+                      </VFButton>
+                    </div>
+                  </VFCard>
+                ) : invoicesQuery.isPending ? (
+                  <VFLoadingTable rows={6} cols={7} />
+                ) : filteredQuickPick.length === 0 ? (
+                  <VFEmptyState
+                    icon={<UserCheck className="h-5 w-5" />}
+                    title={t('No students found', 'कोई विद्यार्थी नहीं मिला')}
+                    description={t(
+                      'Generate invoices from Fee Structure or create an invoice to start collecting fees.',
+                      'शुल्क संग्रह शुरू करने के लिए शुल्क संरचना से बिल बनाएँ या नया बिल जोड़ें।',
+                    )}
+                    primaryAction={{
+                      label: t('Open Fee Structure', 'शुल्क संरचना खोलें'),
+                      onClick: () => navigateFeeView('structure'),
+                    }}
+                  />
+                ) : (
+                  <VFTable containerClassName="flex-1 min-h-0">
+                    <VFTableHead>
+                      <VFTableRow>
+                        <VFTableHeaderCell>{t('Student', 'विद्यार्थी')}</VFTableHeaderCell>
+                        <VFTableHeaderCell>{t('Admission No.', 'प्रवेश क्र.')}</VFTableHeaderCell>
+                        <VFTableHeaderCell>{t('Roll No.', 'रोल क्र.')}</VFTableHeaderCell>
+                        <VFTableHeaderCell>{t('Class', 'कक्षा')}</VFTableHeaderCell>
+                        <VFTableHeaderCell align="right">{t('Concessions (₹)', 'छूट (₹)')}</VFTableHeaderCell>
+                        <VFTableHeaderCell align="right">{t('Paid (₹)', 'भुगतान (₹)')}</VFTableHeaderCell>
+                        <VFTableHeaderCell align="right">{t('Pending Due (₹)', 'बकाया (₹)')}</VFTableHeaderCell>
+                        <VFTableHeaderCell align="center">{t('Status', 'स्थिति')}</VFTableHeaderCell>
+                        <VFTableHeaderCell align="right">{t('Action', 'कार्य')}</VFTableHeaderCell>
+                      </VFTableRow>
+                    </VFTableHead>
+                    <VFTableBody>
+                      {filteredQuickPick.map((stu) => (
+                        <VFTableRow
+                          key={stu.id}
+                          className="cursor-pointer"
+                          onClick={() => handleSelectStudent(stu)}
+                        >
+                          <VFTableCell className="font-bold text-slate-950">{stu.full_name}</VFTableCell>
+                          <VFTableCell className="font-mono text-xs text-slate-700">{stu.admission_number}</VFTableCell>
+                          <VFTableCell className="font-mono text-xs text-slate-700">{stu.roll_number || '—'}</VFTableCell>
+                          <VFTableCell className="text-xs">{stu.class_section_label || '—'}</VFTableCell>
+                          <VFTableCell align="right" className="font-mono text-xs text-indigo-700">
+                            ₹{Number(stu.summary.total_concession_inr || 0).toLocaleString('en-IN')}
+                          </VFTableCell>
+                          <VFTableCell align="right" className="font-mono text-xs text-emerald-700">
+                            ₹{Number(stu.summary.total_paid_inr || 0).toLocaleString('en-IN')}
+                          </VFTableCell>
+                          <VFTableCell align="right" className="font-mono text-xs font-bold text-slate-950">
+                            ₹{Number(stu.summary.total_due_inr || 0).toLocaleString('en-IN')}
+                          </VFTableCell>
+                          <VFTableCell align="center">
+                            <VFBadge
+                              variant={
+                                stu.summary.overdue_count > 0
+                                  ? 'danger'
+                                  : Number(stu.summary.total_due_inr || 0) > 0
+                                    ? 'warning'
+                                    : 'success'
+                              }
+                              className="rounded-[2px]"
+                            >
+                              {stu.summary.overdue_count > 0
+                                ? t(`${stu.summary.overdue_count} Overdue`, `${stu.summary.overdue_count} अतिदेय`)
+                                : Number(stu.summary.total_due_inr || 0) > 0
+                                  ? t(`${stu.summary.pending_count} Pending`, `${stu.summary.pending_count} बकाया`)
+                                  : t('Cleared', 'चुकता')}
+                            </VFBadge>
+                          </VFTableCell>
+                          <VFTableCell align="right">
+                            <VFButton
+                              size="sm"
+                              variant={Number(stu.summary.total_due_inr || 0) > 0 ? 'primary' : 'outline'}
+                              className="rounded-[4px]"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSelectStudent(stu);
+                              }}
+                            >
+                              {Number(stu.summary.total_due_inr || 0) > 0
+                                ? t('Collect', 'संग्रह करें')
+                                : t('View', 'देखें')}
+                            </VFButton>
+                          </VFTableCell>
+                        </VFTableRow>
+                      ))}
+                    </VFTableBody>
+                  </VFTable>
+                )}
+              </div>
+            ) : (
+              <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+                {/* Scoped Student Identity & Fee Summary */}
+                <div className="rounded-[4px] border border-border bg-white p-3 shrink-0 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="h-9 w-9 rounded-[4px] border border-primary/30 bg-primary/10 text-primary flex items-center justify-center font-black text-sm shrink-0">
+                        {(selectedStudent.full_name || 'S').slice(0, 1).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h2 className="text-sm font-black text-slate-950 truncate">{selectedStudent.full_name}</h2>
+                          {selectedStudentSummary.overdue_count > 0 ? (
+                            <VFBadge variant="danger" className="rounded-[2px]">
+                              {selectedStudentSummary.overdue_count} {t('Overdue', 'अतिदेय')}
+                            </VFBadge>
+                          ) : Number(selectedStudentSummary.total_due_inr) > 0 ? (
+                            <VFBadge variant="warning" className="rounded-[2px]">
+                              {t('Pending Dues', 'बकाया शुल्क')}
+                            </VFBadge>
+                          ) : (
+                            <VFBadge variant="success" className="rounded-[2px]">
+                              {t('All Cleared', 'सभी चुकता')}
+                            </VFBadge>
+                          )}
+                          {selectedStudentSummary.active_grants_count > 0 && (
+                            <VFBadge variant="info" className="rounded-[2px]">
+                              {selectedStudentSummary.active_grants_count} {t('Grant(s)', 'छात्रवृत्ति')}
+                            </VFBadge>
+                          )}
+                        </div>
+                        <p className="text-xs font-mono text-slate-600 truncate">
+                          {t('Adm No.', 'प्रवेश क्र.')}: {selectedStudent.admission_number}
+                          {selectedStudent.roll_number ? ` · ${t('Roll No.', 'रोल क्र.')}: ${selectedStudent.roll_number}` : ''}
+                          {selectedStudent.class_section_label ? ` · ${t('Class', 'कक्षा')}: ${selectedStudent.class_section_label}` : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {!selectedStudent.id.startsWith('local:') && (
+                        <VFButton
+                          size="sm"
+                          variant="outline"
+                          className="h-8 rounded-[4px]"
+                          rightIcon={<ExternalLink className="h-3 w-3" />}
+                          onClick={() =>
+                            void navigate({
+                              to: '/students/$studentId',
+                              params: { studentId: selectedStudent.id },
+                            })
+                          }
+                        >
+                          {t('Profile', 'प्रोफ़ाइल')}
+                        </VFButton>
+                      )}
+                      <VFButton
+                        size="sm"
+                        variant="outline"
+                        className="h-8 rounded-[4px]"
+                        leftIcon={<History className="h-3.5 w-3.5" />}
+                        onClick={() => {
+                          setSearch(selectedStudent.admission_number);
+                          setCollectionSubTab('history');
+                        }}
+                      >
+                        {t('History', 'इतिहास')}
+                      </VFButton>
+                      <VFButton
+                        size="sm"
+                        variant="outline"
+                        className="h-8 rounded-[4px]"
+                        leftIcon={<X className="h-3.5 w-3.5" />}
+                        onClick={handleClearStudent}
+                      >
+                        {t('Change Student', 'विद्यार्थी बदलें')}
+                      </VFButton>
+                    </div>
+                  </div>
+
+                  {/* 6 Scoped KPI Metrics */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                    {[
+                      {
+                        label: t('Total Due (Assessed)', 'कुल देय'),
+                        value: `₹${Number(selectedStudentSummary.total_assessed_inr || 0).toLocaleString('en-IN')}`,
+                        tone: 'border-slate-200 bg-slate-50/70 text-slate-950',
+                      },
+                      {
+                        label: t('Paid', 'भुगतान'),
+                        value: `₹${Number(selectedStudentSummary.total_paid_inr || 0).toLocaleString('en-IN')}`,
+                        tone: 'border-emerald-200 bg-emerald-50/60 text-emerald-900',
+                      },
+                      {
+                        label: t('Pending Balance', 'शेष बकाया'),
+                        value: `₹${Number(selectedStudentSummary.total_due_inr || 0).toLocaleString('en-IN')}`,
+                        tone: 'border-amber-200 bg-amber-50/60 text-amber-900',
+                      },
+                      {
+                        label: t('Overdue Amount', 'अतिदेय राशि'),
+                        value: `₹${Number(selectedStudentSummary.overdue_due_inr || 0).toLocaleString('en-IN')}`,
+                        tone:
+                          Number(selectedStudentSummary.overdue_due_inr || 0) > 0
+                            ? 'border-rose-300 bg-rose-50/70 text-rose-900'
+                            : 'border-slate-200 bg-white text-slate-600',
+                      },
+                      {
+                        label: t('Concessions', 'छूट / रियायत'),
+                        value: `₹${Number(selectedStudentSummary.total_concession_inr || 0).toLocaleString('en-IN')}`,
+                        tone: 'border-indigo-200 bg-indigo-50/60 text-indigo-900',
+                      },
+                      {
+                        label: t('Late Fines', 'विलंब शुल्क'),
+                        value: `₹${Number(selectedStudentSummary.total_fines_inr || 0).toLocaleString('en-IN')}`,
+                        tone:
+                          Number(selectedStudentSummary.total_fines_inr || 0) > 0
+                            ? 'border-orange-300 bg-orange-50/70 text-orange-900'
+                            : 'border-slate-200 bg-white text-slate-600',
+                      },
+                    ].map((tile) => (
+                      <div key={tile.label} className={`rounded-[4px] border px-2.5 py-1.5 ${tile.tone}`}>
+                        <p className="text-[10px] font-bold uppercase tracking-wider opacity-80 truncate">{tile.label}</p>
+                        <p className="text-sm font-black font-mono tabular-nums truncate">{tile.value}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Split Workspace: Selectable Invoices (Left) + Payment Form & Instant Receipt (Right) */}
+                <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-2.5 overflow-hidden">
+                  {/* Left: Selectable Invoices */}
+                  <VFCard
+                    className="xl:col-span-7 min-h-0 h-full flex flex-col"
+                    title={`${t('Fee Invoices', 'शुल्क बिल')} (${visibleStudentInvoices.length})`}
+                    actions={
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <VFCheckbox
+                          label={t('Show cleared', 'चुकता दिखाएँ')}
+                          checked={showClearedForStudent}
+                          onChange={(e) => setShowClearedForStudent(e.target.checked)}
+                        />
+                        {unpaidStudentInvoices.length > 0 && (
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            className="h-7 rounded-[4px]"
+                            onClick={handleSelectAllUnpaid}
+                          >
+                            {selectedUnpaidInvoices.length === unpaidStudentInvoices.length
+                              ? t('Clear Selection', 'चयन हटाएँ')
+                              : t(`Select All Unpaid (${unpaidStudentInvoices.length})`, `सभी बकाया चुनें (${unpaidStudentInvoices.length})`)}
+                          </VFButton>
+                        )}
+                      </div>
+                    }
+                    bodyClassName="p-0 flex-1 min-h-0 flex flex-col overflow-hidden"
+                  >
+                    {selectedStudentInvoicesQuery.isLoading && selectedStudentInvoices.length === 0 ? (
+                      <div className="p-3">
+                        <VFLoadingTable rows={4} cols={6} />
+                      </div>
+                    ) : visibleStudentInvoices.length === 0 ? (
+                      <div className="p-6 flex-1 flex items-center justify-center">
+                        <VFEmptyState
+                          compact
+                          icon={<CheckCircle2 className="h-5 w-5" />}
+                          title={
+                            showClearedForStudent
+                              ? t('No invoices for this student', 'इस विद्यार्थी के लिए कोई बिल नहीं')
+                              : t('No pending or overdue invoices', 'कोई बकाया या अतिदेय बिल नहीं')
+                          }
+                          description={t(
+                            'Switch on "Show cleared" to review settled invoices or open Payment History for receipts.',
+                            'चुकता बिल देखने के लिए "चुकता दिखाएँ" चुनें या रसीदों के लिए भुगतान इतिहास खोलें।',
+                          )}
+                        />
+                      </div>
+                    ) : (
+                      <VFTable
+                        className="border-0 shadow-none"
+                        containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0"
+                      >
+                        <VFTableHead>
+                          <VFTableRow>
+                            <VFTableHeaderCell width={36} align="center">
+                              <input
+                                type="checkbox"
+                                aria-label={t('Select all unpaid invoices', 'सभी बकाया बिल चुनें')}
+                                checked={
+                                  unpaidStudentInvoices.length > 0 &&
+                                  selectedUnpaidInvoices.length === unpaidStudentInvoices.length
+                                }
+                                onChange={handleSelectAllUnpaid}
+                                className="h-3.5 w-3.5 rounded-[2px] border-border accent-primary cursor-pointer"
+                              />
+                            </VFTableHeaderCell>
+                            <VFTableHeaderCell>{t('Invoice / Period', 'बिल / अवधि')}</VFTableHeaderCell>
+                            <VFTableHeaderCell align="right">{t('Net (₹)', 'शुद्ध (₹)')}</VFTableHeaderCell>
+                            <VFTableHeaderCell align="right">{t('Fine (₹)', 'दंड (₹)')}</VFTableHeaderCell>
+                            <VFTableHeaderCell align="right">{t('Paid (₹)', 'भुगतान (₹)')}</VFTableHeaderCell>
+                            <VFTableHeaderCell align="right">{t('Due (₹)', 'बकाया (₹)')}</VFTableHeaderCell>
+                            <VFTableHeaderCell align="center">{t('Status', 'स्थिति')}</VFTableHeaderCell>
+                            <VFTableHeaderCell align="right">{t('Actions', 'कार्य')}</VFTableHeaderCell>
+                          </VFTableRow>
+                        </VFTableHead>
+                        <VFTableBody>
+                          {visibleStudentInvoices.map((inv) => {
+                            const isUnpaid = Number(inv.due_amount_inr || 0) > 0;
+                            const isChecked = selectedInvoiceIds.includes(inv.id);
+                            return (
+                              <VFTableRow
+                                key={inv.id}
+                                className={`${isUnpaid ? 'cursor-pointer' : 'opacity-80'} ${isChecked ? '!bg-orange-50' : ''}`}
+                                onClick={() => isUnpaid && toggleInvoiceSelection(inv)}
+                              >
+                                <VFTableCell align="center" onClick={(e) => e.stopPropagation()}>
+                                  <input
+                                    type="checkbox"
+                                    disabled={!isUnpaid}
+                                    checked={isChecked}
+                                    onChange={() => toggleInvoiceSelection(inv)}
+                                    aria-label={`${t('Select invoice', 'बिल चुनें')} ${inv.invoice_number}`}
+                                    className="h-3.5 w-3.5 rounded-[2px] border-border accent-primary cursor-pointer disabled:opacity-40"
+                                  />
+                                </VFTableCell>
+                                <VFTableCell>
+                                  <div className="font-mono font-bold text-xs text-slate-950">{inv.invoice_number}</div>
+                                  <div className="text-[11px] text-muted-foreground">
+                                    {inv.period_label || translatePaymentPlan(inv.payment_plan)}
+                                    {inv.due_date ? ` · ${t('Due', 'देय')}: ${inv.due_date}` : ''}
+                                  </div>
+                                  {Number(inv.scholarship_relief_inr || 0) > 0 && (
+                                    <div className="text-[10px] font-mono text-indigo-700">
+                                      {t('Concession', 'छूट')}: -₹{inv.scholarship_relief_inr}
+                                    </div>
+                                  )}
+                                </VFTableCell>
+                                <VFTableCell align="right" className="font-mono text-xs">{inv.net_assessed_fee_inr}</VFTableCell>
+                                <VFTableCell align="right" className="font-mono text-xs text-amber-700">{inv.late_fine_inr || '0.00'}</VFTableCell>
+                                <VFTableCell align="right" className="font-mono text-xs text-emerald-700">{inv.paid_amount_inr}</VFTableCell>
+                                <VFTableCell align="right" className="font-mono text-xs font-bold text-slate-950">{inv.due_amount_inr}</VFTableCell>
+                                <VFTableCell align="center">
+                                  <VFBadge variant={statusTone(inv.status)} className="rounded-[2px]">
+                                    {statusLabel(inv.status)}
+                                  </VFBadge>
+                                </VFTableCell>
+                                <VFTableCell align="right" onClick={(e) => e.stopPropagation()}>
+                                  <div className="inline-flex items-center gap-1">
+                                    {isUnpaid && (
+                                      <VFButton
+                                        size="sm"
+                                        variant="warning"
+                                        className="h-7 px-2 rounded-[4px]"
+                                        title={t('Assess Late Fine', 'विलंब शुल्क लागू करें')}
+                                        onClick={() => openAssessFineDrawer(inv)}
+                                      >
+                                        <AlertTriangle className="h-3 w-3" />
+                                      </VFButton>
+                                    )}
+                                    <VFButton
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-7 px-2 rounded-[4px]"
+                                      onClick={() => {
+                                        writeMutation.reset();
+                                        setConfirmError(null);
+                                        setReversingId(null);
+                                        setSelectedInvoiceId(inv.id);
+                                      }}
+                                    >
+                                      {t('Open', 'खोलें')}
+                                    </VFButton>
+                                  </div>
+                                </VFTableCell>
+                              </VFTableRow>
+                            );
+                          })}
+                        </VFTableBody>
+                      </VFTable>
+                    )}
+                  </VFCard>
+
+                  {/* Right: Payment Collection Form & Immediate Receipt Output */}
+                  <div className="xl:col-span-5 min-h-0 h-full overflow-y-auto no-scrollbar flex flex-col gap-2.5">
+                    {/* Immediate Printable / Viewable Receipt Output */}
+                    {lastIssuedReceipts.length > 0 && (
+                      <div className="rounded-[4px] border border-emerald-300 bg-emerald-50/70 p-3 space-y-2.5 shrink-0">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-1.5 text-emerald-900 font-bold text-xs">
+                              <CheckCircle2 className="h-4 w-4 shrink-0" />
+                              {lastIssuedReceipts.length === 1
+                                ? t('Payment Collected — Receipt Ready', 'भुगतान सफल — रसीद तैयार')
+                                : t(`${lastIssuedReceipts.length} Receipts Issued`, `${lastIssuedReceipts.length} रसीदें जारी`)}
+                            </div>
+                            <p className="text-[11px] text-emerald-800 mt-0.5">
+                              {lastIssuedReceipts[0].receipt.student_name} · {lastIssuedReceipts[0].receipt.admission_number}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <VFButton
+                              size="sm"
+                              variant="primary"
+                              className="h-7 rounded-[4px]"
+                              leftIcon={<Printer className="h-3 w-3" />}
+                              onClick={() => printIssuedReceipts(lastIssuedReceipts)}
+                            >
+                              {t('Print', 'प्रिंट')}
+                            </VFButton>
+                            <VFButton
+                              size="sm"
+                              variant="outline"
+                              className="h-7 rounded-[4px]"
+                              onClick={() => setLastIssuedReceipts([])}
+                            >
+                              {t('Dismiss', 'हटाएँ')}
+                            </VFButton>
+                          </div>
+                        </div>
+
+                        <div className="divide-y divide-emerald-200 rounded-[4px] border border-emerald-200 bg-white">
+                          {lastIssuedReceipts.map((item) => (
+                            <div key={item.receipt.id} className="px-2.5 py-2 flex items-center justify-between gap-2 text-xs">
+                              <div className="min-w-0">
+                                <p className="font-mono font-bold text-slate-950 truncate">
+                                  {item.receipt.receipt_number}
+                                  {item.idempotent_replay && (
+                                    <span className="ml-1.5 text-[10px] font-sans text-amber-700">
+                                      ({t('Replayed', 'दोहराई गई')})
+                                    </span>
+                                  )}
+                                </p>
+                                <p className="text-[11px] text-muted-foreground truncate">
+                                  {item.invoice_number} · {translatePaymentMode(item.receipt.payment_mode)} · {t('Rem. Due', 'शेष')}: ₹{item.remaining_due_inr}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="font-mono font-black text-emerald-700">₹{item.receipt.amount_inr}</span>
+                                <VFButton
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 px-2 rounded-[4px]"
+                                  isLoading={receiptLoading}
+                                  onClick={() => openReceiptViewer(item.receipt.id)}
+                                >
+                                  {t('View', 'देखें')}
+                                </VFButton>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Payment Collection Form */}
+                    <VFCard
+                      className="shrink-0"
+                      title={t('Payment Collection Desk', 'भुगतान संग्रह')}
+                      actions={
+                        <VFBadge variant={selectedUnpaidInvoices.length > 0 ? 'info' : 'outline'} className="rounded-[2px] font-mono">
+                          {selectedUnpaidInvoices.length} {t('selected', 'चयनित')}
+                        </VFBadge>
+                      }
+                      bodyClassName="p-3 space-y-3"
+                    >
+                      {selectedUnpaidInvoices.length === 0 ? (
+                        <div className="rounded-[4px] border border-dashed border-border bg-slate-50/70 p-4 text-center space-y-1">
+                          <p className="text-xs font-bold text-slate-800">
+                            {t('Select one or more unpaid invoices', 'एक या अधिक बकाया बिल चुनें')}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {t(
+                              'Use the checkboxes on the left to select single or multiple invoices for collection.',
+                              'भुगतान के लिए बाईं ओर के चेकबॉक्स से एक या एकाधिक बिल चुनें।',
+                            )}
+                          </p>
+                        </div>
+                      ) : (
+                        <form className="space-y-3" onSubmit={submitStudentCollection}>
+                          {/* Selected Invoices Summary */}
+                          <div className="rounded-[4px] border border-border bg-slate-50/80 p-2.5 space-y-1.5 text-xs">
+                            <div className="flex items-center justify-between font-bold text-slate-900">
+                              <span>
+                                {selectedUnpaidInvoices.length === 1
+                                  ? selectedUnpaidInvoices[0].invoice_number
+                                  : t(`${selectedUnpaidInvoices.length} Invoices Selected`, `${selectedUnpaidInvoices.length} बिल चयनित`)}
+                              </span>
+                              <span className="font-mono">
+                                {t('Total Due', 'कुल बकाया')}: ₹{selectedTotalDue.toFixed(2)}
+                              </span>
+                            </div>
+                            {selectedUnpaidInvoices.length > 1 && (
+                              <div className="max-h-24 overflow-y-auto divide-y divide-border/60 text-[11px] pt-1">
+                                {selectedUnpaidInvoices.map((inv, idx) => (
+                                  <div key={inv.id} className="py-1 flex items-center justify-between gap-2 font-mono">
+                                    <span className="truncate text-slate-700">
+                                      {inv.invoice_number} → {collectReceiptInput.trim() || receiptPrefix}-{String(idx + 1).padStart(2, '0')}
+                                    </span>
+                                    <span className="font-bold text-slate-950 shrink-0">₹{Number(inv.due_amount_inr).toFixed(2)}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <VFInput
+                              label={
+                                selectedUnpaidInvoices.length > 1
+                                  ? t('Receipt Prefix / Base No. *', 'रसीद बेस संख्या *')
+                                  : t('Receipt Number *', 'रसीद संख्या *')
+                              }
+                              value={collectReceiptInput}
+                              onChange={(e) => setCollectReceiptInput(e.target.value)}
+                              placeholder={`${receiptPrefix}-2026-0001`}
+                              className="h-8 rounded-[4px] font-mono"
+                              required
+                            />
+
+                            <div>
+                              <VFInput
+                                label={t('Amount (₹) *', 'भुगतान राशि (₹) *')}
+                                type="number"
+                                min={0.01}
+                                step={0.01}
+                                max={selectedTotalDue.toFixed(2)}
+                                value={
+                                  selectedUnpaidInvoices.length > 1
+                                    ? selectedTotalDue.toFixed(2)
+                                    : collectAmountInput
+                                }
+                                readOnly={selectedUnpaidInvoices.length > 1}
+                                onChange={(e) => setCollectAmountInput(e.target.value)}
+                                className="h-8 rounded-[4px] font-mono font-bold"
+                                required
+                              />
+                              {selectedUnpaidInvoices.length === 1 && (
+                                <button
+                                  type="button"
+                                  className="mt-1 text-[11px] font-semibold text-primary hover:underline"
+                                  onClick={() => setCollectAmountInput(selectedTotalDue.toFixed(2))}
+                                >
+                                  {t(`Fill full due (₹${selectedTotalDue.toFixed(2)})`, `पूरी राशि भरें (₹${selectedTotalDue.toFixed(2)})`)}
+                                </button>
+                              )}
+                            </div>
+
+                            <VFSelect
+                              label={t('Payment Mode *', 'भुगतान माध्यम *')}
+                              value={collectPaymentMode}
+                              onChange={(e) => setCollectPaymentMode(String(e.target.value))}
+                              className="h-8 rounded-[4px]"
+                              options={activePaymentModeOptions.map((o) => ({
+                                label: o.label,
+                                value: o.value,
+                              }))}
+                            />
+
+                            <VFInput
+                              label={
+                                selectedModeRequiresRef
+                                  ? t('Reference / UTR / Cheque No. *', 'संदर्भ / UTR / चेक सं. *')
+                                  : t('Reference / UTR / Cheque No.', 'संदर्भ / UTR / चेक सं.')
+                              }
+                              value={collectInstrumentRef}
+                              onChange={(e) => setCollectInstrumentRef(e.target.value)}
+                              placeholder={t('UTR / Cheque / Card ref', 'UTR / चेक / कार्ड संदर्भ')}
+                              className="h-8 rounded-[4px] font-mono"
+                              required={selectedModeRequiresRef}
+                            />
+
+                            <VFInput
+                              label={t('Bank Name (optional)', 'बैंक का नाम (वैकल्पिक)')}
+                              value={collectBankName}
+                              onChange={(e) => setCollectBankName(e.target.value)}
+                              placeholder={t('e.g. SBI, HDFC', 'जैसे: SBI, HDFC')}
+                              className="h-8 rounded-[4px]"
+                            />
+
+                            <VFInput
+                              label={t('Period / Note', 'अवधि / टिप्पणी')}
+                              value={collectPeriodInput}
+                              onChange={(e) => setCollectPeriodInput(e.target.value)}
+                              placeholder={t('Installment Payment', 'किस्त भुगतान')}
+                              className="h-8 rounded-[4px]"
+                            />
+                          </div>
+
+                          {/* Idempotency Key */}
+                          <div className="rounded-[4px] border border-border bg-slate-50/70 p-2 flex items-end gap-2">
+                            <div className="flex-1 min-w-0">
+                              <VFInput
+                                label={t('Idempotency Key (Prevents duplicate charges)', 'इडेम्पोटेंसी कुंजी (दोहरे भुगतान से सुरक्षा)')}
+                                value={collectIdempotencyKey}
+                                onChange={(e) => setCollectIdempotencyKey(e.target.value)}
+                                className="h-7 rounded-[4px] font-mono text-[11px] bg-white"
+                              />
+                            </div>
+                            <VFButton
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2 rounded-[4px] shrink-0"
+                              title={t('Generate new key', 'नई कुंजी बनाएँ')}
+                              onClick={() => setCollectIdempotencyKey(makeIdempotencyKey(selectedStudent.admission_number || 'stu'))}
+                            >
+                              <RefreshCw className="h-3 w-3" />
+                            </VFButton>
+                          </div>
+
+                          {activeError && (
+                            <p
+                              role="alert"
+                              className="text-xs font-medium text-destructive bg-rose-50 border border-rose-200 rounded-[4px] px-3 py-2"
+                            >
+                              {activeError}
+                            </p>
+                          )}
+
+                          <div className="flex items-center justify-end gap-2 pt-1 border-t border-border">
+                            <VFButton
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-8 rounded-[4px]"
+                              onClick={() => {
+                                setSelectedInvoiceIds([]);
+                                setCollectAmountInput('');
+                                setCollectInstrumentRef('');
+                              }}
+                            >
+                              {t('Reset', 'रीसेट')}
+                            </VFButton>
+                            <VFButton
+                              type="submit"
+                              variant="primary"
+                              size="sm"
+                              className="h-8 rounded-[4px] font-bold"
+                              isLoading={collectSubmitting || confirmBusy}
+                              disabled={collectSubmitting || confirmBusy}
+                              leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                            >
+                              {selectedUnpaidInvoices.length > 1
+                                ? t(`Collect ₹${selectedTotalDue.toFixed(2)}`, `₹${selectedTotalDue.toFixed(2)} जमा करें`)
+                                : t('Record Payment', 'भुगतान दर्ज करें')}
+                            </VFButton>
+                          </div>
+                        </form>
+                      )}
+                    </VFCard>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* FEE COLLECTION — ALL INVOICES (Full-height list) */}
+        {activeView === 'collection' && collectionSubTab === 'invoices' && (
           invoicesQuery.isError ? (
             <VFCard bodyClassName="p-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1508,12 +3196,13 @@ function FinanceWorkspace({
               )}
             />
           ) : (
-            <VFTable maxHeight="calc(100vh - 340px)">
+            <VFTable containerClassName="flex-1 min-h-0">
               <VFTableHead>
                 <VFTableRow>
                   {[
                     t('Invoice', 'बिल'),
                     t('Student', 'विद्यार्थी'),
+                    t('Roll No.', 'रोल क्र.'),
                     t('Period / Due Date', 'अवधि / देय तिथि'),
                     t('Net (₹)', 'शुद्ध (₹)'),
                     t('Fine (₹)', 'विलंब शुल्क (₹)'),
@@ -1558,6 +3247,7 @@ function FinanceWorkspace({
                         </>
                       )}
                     </VFTableCell>
+                    <VFTableCell className="font-mono text-xs">{r.roll_number || '—'}</VFTableCell>
                     <VFTableCell>
                       <span>{r.period_label || translatePaymentPlan(r.payment_plan)}</span>
                       {r.due_date && (
@@ -1612,6 +3302,107 @@ function FinanceWorkspace({
           )
         )}
 
+        {/* SEPARATE FEE PAYMENT & RECEIPT HISTORY */}
+        {(activeView === 'history' || (activeView === 'collection' && collectionSubTab === 'history')) && (
+          allReceipts.length === 0 ? (
+            <VFEmptyState
+              icon={<History className="h-5 w-5" />}
+              title={t('No payment history yet', 'अभी कोई भुगतान इतिहास नहीं है')}
+              description={t(
+                'Once payments are collected, immutable receipts and history appear separately here.',
+                'भुगतान दर्ज होने के बाद सभी रसीदें और भुगतान इतिहास यहाँ अलग से दिखाई देंगे।',
+              )}
+              primaryAction={{
+                label: t('Collect Fees', 'शुल्क संग्रह'),
+                onClick: () => {
+                  setCollectionSubTab('collect');
+                  if (activeView === 'history') navigateFeeView('collection');
+                },
+              }}
+            />
+          ) : (
+            <VFTable containerClassName="flex-1 min-h-0">
+              <VFTableHead>
+                <VFTableRow>
+                  {[
+                    t('Receipt No.', 'रसीद क्र.'),
+                    t('Invoice', 'बिल'),
+                    t('Student', 'विद्यार्थी'),
+                    t('Roll No.', 'रोल क्र.'),
+                    t('Mode & Reference', 'माध्यम व विवरण'),
+                    t('Amount (₹)', 'राशि (₹)'),
+                    t('Cashier', 'कैशियर'),
+                    t('Paid Date', 'भुगतान दिनांक'),
+                    t('Status', 'स्थिति'),
+                    t('Actions', 'कार्य'),
+                  ].map((label) => (
+                    <VFTableHeaderCell key={label}>{label}</VFTableHeaderCell>
+                  ))}
+                </VFTableRow>
+              </VFTableHead>
+              <VFTableBody>
+                {visibleHistoryReceipts.map((rec) => (
+                  <VFTableRow key={rec.id}>
+                    <VFTableCell className="font-mono font-bold text-slate-950">{rec.receipt_number}</VFTableCell>
+                    <VFTableCell className="font-mono text-xs">{rec.invoice_number}</VFTableCell>
+                    <VFTableCell>
+                      <p className="font-bold text-slate-950">{rec.student_name}</p>
+                      <p className="text-[11px] font-mono text-slate-600">
+                        {rec.admission_number}
+                        {rec.class_section_label ? ` · ${rec.class_section_label}` : ''}
+                      </p>
+                    </VFTableCell>
+                    <VFTableCell className="font-mono text-xs">{rec.roll_number || '—'}</VFTableCell>
+                    <VFTableCell>
+                      <p className="text-xs font-semibold text-slate-800">{translatePaymentMode(rec.payment_mode)}</p>
+                      {rec.period_label && (
+                        <p className="text-[11px] text-muted-foreground max-w-[220px] truncate">{rec.period_label}</p>
+                      )}
+                    </VFTableCell>
+                    <VFTableCell className="font-mono font-bold text-emerald-800">₹{rec.amount_inr}</VFTableCell>
+                    <VFTableCell className="text-xs">{rec.cashier_name || '—'}</VFTableCell>
+                    <VFTableCell className="font-mono text-xs">{rec.paid_at ? rec.paid_at.slice(0, 10) : '—'}</VFTableCell>
+                    <VFTableCell>
+                      <VFBadge variant={statusTone(rec.status)} className="rounded-[2px]">
+                        {statusLabel(rec.status)}
+                      </VFBadge>
+                    </VFTableCell>
+                    <VFTableCell>
+                      <div className="flex items-center gap-1.5">
+                        <VFButton
+                          size="sm"
+                          variant="outline"
+                          className="rounded-[4px]"
+                          leftIcon={<Printer className="h-3 w-3" />}
+                          onClick={() => openReceiptViewer(rec.id)}
+                        >
+                          {t('Receipt', 'रसीद')}
+                        </VFButton>
+                        {rec.status === 'ISSUED' && (
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            className="rounded-[4px] text-rose-700"
+                            onClick={() => {
+                              writeMutation.reset();
+                              setConfirmError(null);
+                              setSavedNotice(null);
+                              setSelectedInvoiceId(rec.invoice_id);
+                              setReversingId(rec.id);
+                            }}
+                          >
+                            {t('Reverse', 'वापस')}
+                          </VFButton>
+                        )}
+                      </div>
+                    </VFTableCell>
+                  </VFTableRow>
+                ))}
+              </VFTableBody>
+            </VFTable>
+          )
+        )}
+
         {/* REFUNDS & RECEIPT REVERSALS */}
         {activeView === 'refunds' && (
           allReceipts.length === 0 ? (
@@ -1628,7 +3419,7 @@ function FinanceWorkspace({
               }}
             />
           ) : (
-            <VFTable maxHeight="calc(100vh - 300px)">
+            <VFTable containerClassName="flex-1 min-h-0">
               <VFTableHead>
                 <VFTableRow>
                   {[
@@ -1725,11 +3516,11 @@ function FinanceWorkspace({
               )}
             />
           ) : (
-            <VFTable maxHeight="calc(100vh - 340px)">
+            <VFTable containerClassName="flex-1 min-h-0">
               <VFTableHead>
                 <VFTableRow>
                   {[
-                    t('Structure', 'संरचना'),
+                    t('Fee Structure', 'शुल्क संरचना'),
                     t('Class', 'कक्षा'),
                     t('Frequency', 'आवृत्ति'),
                     t('Annual Total (₹)', 'वार्षिक कुल (₹)'),
@@ -1820,13 +3611,14 @@ function FinanceWorkspace({
 
         {/* REPORTS: Class-wise Summary + Transaction Ledger */}
         {activeView === 'reports' && (
-          <div className="space-y-2.5">
+          <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
             {classReportSummary.length > 0 && (
               <VFCard
+                className="shrink-0 max-h-[220px] flex flex-col"
                 title={t('Class-wise Fee Summary', 'कक्षा-वार शुल्क सारांश')}
-                bodyClassName="p-0 overflow-hidden"
+                bodyClassName="p-0 overflow-hidden flex-1 min-h-0 flex flex-col"
               >
-                <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
+                <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
                   <VFTableHead>
                     <VFTableRow>
                       <VFTableHeaderCell sticky={false}>{t('Class', 'कक्षा')}</VFTableHeaderCell>
@@ -1852,8 +3644,8 @@ function FinanceWorkspace({
                 </VFTable>
               </VFCard>
             )}
-            <div className="space-y-1.5">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 px-0.5 flex items-center gap-1.5">
+            <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 px-0.5 flex items-center gap-1.5 shrink-0">
                 <BookOpen className="h-3.5 w-3.5" />
                 {t('Immutable Transaction Ledger', 'लेन-देन बहीखाता')}
               </h3>
@@ -1880,9 +3672,9 @@ function FinanceWorkspace({
               )}
             />
           ) : (
-            <div className="space-y-2.5">
+            <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
               {/* Visual Ledger Summary Rail */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
                 {[
                   {
                     label: t('Total Assessed', 'कुल देय शुल्क'),
@@ -1915,7 +3707,7 @@ function FinanceWorkspace({
                 ))}
               </div>
 
-              <VFTable maxHeight="calc(100vh - 390px)">
+              <VFTable containerClassName="flex-1 min-h-0">
               <VFTableHead>
                 <VFTableRow>
                   {[
@@ -1994,16 +3786,18 @@ function FinanceWorkspace({
 
         {/* FEE ALLOCATION & DISCOUNTS */}
         {activeView === 'allocation' && (
-          <div className="space-y-2.5">
+          <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
             <VFCard
+              className="shrink-0"
               title={t('Allocate Fee Structure to Class Invoices', 'शुल्क संरचना को कक्षा बिलों में आवंटित करें')}
               actions={
                 <VFButton
                   size="sm"
                   variant="outline"
+                  className="rounded-[4px]"
                   onClick={() => navigateFeeView('structure')}
                 >
-                  {t('Edit Structures', 'संरचना संपादित करें')}
+                  {t('Edit Fee Structures', 'शुल्क संरचनाएँ संपादित करें')}
                 </VFButton>
               }
               bodyClassName="p-3"
@@ -2039,8 +3833,8 @@ function FinanceWorkspace({
               )}
             </VFCard>
 
-            <div className="space-y-1.5">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 px-0.5 flex items-center gap-1.5">
+            <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 px-0.5 flex items-center gap-1.5 shrink-0">
                 <Award className="h-3.5 w-3.5" />
                 {t('Student Discounts, Concessions & Scholarships', 'छात्र छूट व छात्रवृत्तियाँ')}
               </h3>
@@ -2067,7 +3861,7 @@ function FinanceWorkspace({
               )}
             />
           ) : (
-            <VFTable maxHeight="calc(100vh - 340px)">
+            <VFTable containerClassName="flex-1 min-h-0">
               <VFTableHead>
                 <VFTableRow>
                   {[
@@ -2649,7 +4443,7 @@ function FinanceWorkspace({
                 className="rounded-[4px] font-bold"
                 disabled={confirmBusy}
               >
-                {t('Save Structure', 'संरचना सहेजें')}
+                {t('Save Fee Structure', 'शुल्क संरचना सहेजें')}
               </VFButton>
             </div>
           </div>
@@ -2658,14 +4452,14 @@ function FinanceWorkspace({
         <form id="finance-structure-form" className="space-y-2.5" onSubmit={submitStructureForm}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <VFInput
-              label={t('Structure Name', 'संरचना का नाम')}
+              label={t('Fee Structure Name', 'शुल्क संरचना का नाम')}
               value={structName}
               onChange={(e) => setStructName(e.target.value)}
-              placeholder={t('e.g. Class 10 Regular Schedule', 'जैसे: कक्षा 10 नियमित शुल्क')}
+              placeholder={t('e.g. Class 10 Fee Structure', 'जैसे: कक्षा 10 शुल्क संरचना')}
               required
             />
             <VFInput
-              label={t('Structure Code', 'संरचना कोड')}
+              label={t('Fee Structure Code', 'शुल्क संरचना कोड')}
               value={structCode}
               onChange={(e) => setStructCode(e.target.value)}
               placeholder="FEE-CLS10-26"
@@ -3003,7 +4797,7 @@ function FinanceWorkspace({
             value={genSessionId}
             onChange={(e) => setGenSessionId(String(e.target.value))}
             options={[
-              { label: t('Structure Default / Current', 'संरचना डिफ़ॉल्ट / वर्तमान'), value: '' },
+              { label: t('Fee Structure Default / Current', 'शुल्क संरचना डिफ़ॉल्ट / वर्तमान'), value: '' },
               ...(sessionsQuery.data ?? []).map((s) => ({
                 label: s.name,
                 value: s.id,

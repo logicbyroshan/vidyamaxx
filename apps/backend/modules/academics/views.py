@@ -1,6 +1,7 @@
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -242,7 +243,9 @@ class GradeClassListCreateView(APIView):
                     },
                 )
         grade_class = _grade_class_qs(request.school.id, branch_id).get(id=grade_class.id)
-        payload = GradeClassSerializer(grade_class).data
+        payload = GradeClassSerializer(
+            grade_class, context=_student_count_context(request.school.id, branch_id)
+        ).data
         return Response(
             {"success": True, "data": payload, "grade_class": payload},
             status=status.HTTP_201_CREATED,
@@ -260,7 +263,9 @@ class GradeClassDetailView(APIView):
         resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         grade_class = get_object_or_404(_grade_class_qs(request.school.id, branch_id), id=pk)
-        payload = GradeClassSerializer(grade_class).data
+        payload = GradeClassSerializer(
+            grade_class, context=_student_count_context(request.school.id, branch_id)
+        ).data
         return Response({"success": True, "data": payload, "grade_class": payload})
 
     def patch(self, request, pk):
@@ -275,7 +280,7 @@ class GradeClassDetailView(APIView):
         grade_class = serializer.save(updated_by_id=membership.user_id)
         grade_class = _grade_class_qs(request.school.id, branch_id).get(id=grade_class.id)
         payload = GradeClassSerializer(
-            grade_class, context={"teacher_names": _teacher_name_map(request.school.id)}
+            grade_class, context=_student_count_context(request.school.id, branch_id)
         ).data
         return Response({"success": True, "data": payload, "grade_class": payload})
 
@@ -318,6 +323,17 @@ class SectionListCreateView(APIView):
             branch_id
         )
         serializer.is_valid(raise_exception=True)
+        teacher_id = serializer.validated_data.get("class_teacher_id")
+        if teacher_id is not None:
+            from modules.hr.models import StaffProfile
+            from core.organizations.models import SchoolMembership
+
+            valid_teacher = (
+                StaffProfile.objects.for_school(request.school.id).filter(id=teacher_id).exists()
+                or SchoolMembership.objects.filter(school_id=request.school.id, user_id=teacher_id).exists()
+            )
+            if not valid_teacher:
+                raise ValidationError({"class_teacher_id": "Selected teacher does not belong to this school."})
         grade_class = serializer.validated_data["grade_class"]
         name = serializer.validated_data["name"].strip()
         if Section.objects.filter(grade_class=grade_class, name=name).exists():
@@ -331,7 +347,7 @@ class SectionListCreateView(APIView):
             created_by_id=membership.user_id,
         )
         payload = SectionSerializer(
-            section, context={"teacher_names": _teacher_name_map(request.school.id)}
+            section, context=_student_count_context(request.school.id, branch_id)
         ).data
         return Response(
             {"success": True, "data": payload, "section": payload},
@@ -353,7 +369,9 @@ class SectionDetailView(APIView):
             Section.objects.for_school(request.school.id).for_branch(branch_id),
             id=pk,
         )
-        payload = SectionSerializer(section).data
+        payload = SectionSerializer(
+            section, context=_student_count_context(request.school.id, branch_id)
+        ).data
         return Response({"success": True, "data": payload, "section": payload})
 
     def patch(self, request, pk):
@@ -371,6 +389,17 @@ class SectionDetailView(APIView):
             branch_id
         )
         serializer.is_valid(raise_exception=True)
+        teacher_id = serializer.validated_data.get("class_teacher_id")
+        if teacher_id is not None:
+            from modules.hr.models import StaffProfile
+            from core.organizations.models import SchoolMembership
+
+            valid_teacher = (
+                StaffProfile.objects.for_school(request.school.id).filter(id=teacher_id).exists()
+                or SchoolMembership.objects.filter(school_id=request.school.id, user_id=teacher_id).exists()
+            )
+            if not valid_teacher:
+                raise ValidationError({"class_teacher_id": "Selected teacher does not belong to this school."})
         target_gc = serializer.validated_data.get("grade_class", section.grade_class)
         target_name = serializer.validated_data.get("name", section.name).strip()
         if Section.objects.filter(grade_class=target_gc, name=target_name).exclude(id=section.id).exists():
@@ -380,7 +409,7 @@ class SectionDetailView(APIView):
             )
         section = serializer.save(updated_by_id=membership.user_id)
         payload = SectionSerializer(
-            section, context={"teacher_names": _teacher_name_map(request.school.id)}
+            section, context=_student_count_context(request.school.id, branch_id)
         ).data
         return Response({"success": True, "data": payload, "section": payload})
 
@@ -412,13 +441,29 @@ class ClassSubjectUpsertView(APIView):
         else:
             grade_class = get_object_or_404(gc_qs, code=class_code)
 
-        subj_code = str(request.data.get("subject_code") or request.data.get("code") or "")
-        subj_name = str(request.data.get("subject_name") or request.data.get("name") or "")
+        subj_code = str(request.data.get("subject_code") or request.data.get("code") or "").strip()
+        subj_name = str(request.data.get("subject_name") or request.data.get("name") or "").strip()
+        if not subj_code:
+            raise ValidationError({"subject_code": "Subject code is required."})
+        if not subj_name:
+            raise ValidationError({"subject_name": "Subject name is required."})
         tier = str(
             request.data.get("curriculum_tier")
             or request.data.get("type")
             or Subject.Tier.CORE_COMPULSORY
         )
+
+        def _parse_int(key, default, minimum=0):
+            raw = request.data.get(key, default)
+            if raw in (None, ""):
+                return default
+            try:
+                val = int(raw)
+            except (TypeError, ValueError):
+                raise ValidationError({key: f"Must be a valid integer."})
+            if val < minimum:
+                raise ValidationError({key: f"Must be at least {minimum}."})
+            return val
 
         mapping = create_or_update_class_subject(
             school=request.school,
@@ -427,11 +472,11 @@ class ClassSubjectUpsertView(APIView):
             subject_code=subj_code,
             subject_name=subj_name,
             curriculum_tier=tier,
-            weekly_periods=int(request.data.get("weekly_periods", 6)),
-            theory_marks=int(request.data.get("theory_marks", 80)),
-            internal_marks=int(request.data.get("internal_marks", 20)),
-            teacher_in_charge=str(request.data.get("teacher_in_charge", "")),
-            syllabus_chapters=int(request.data.get("syllabus_chapters", 12)),
+            weekly_periods=_parse_int("weekly_periods", 6, minimum=1),
+            theory_marks=_parse_int("theory_marks", 80, minimum=0),
+            internal_marks=_parse_int("internal_marks", 20, minimum=0),
+            teacher_in_charge=str(request.data.get("teacher_in_charge", "")).strip(),
+            syllabus_chapters=_parse_int("syllabus_chapters", 12, minimum=0),
             prescribed_book=request.data.get("prescribed_book_json") or {},
             status_val=str(request.data.get("status", "Active")),
         )
@@ -521,6 +566,10 @@ class AcademicMilestoneListCreateView(APIView):
             request.school.id
         ).for_branch(branch_id)
         serializer.is_valid(raise_exception=True)
+        sd = serializer.validated_data.get("start_date")
+        ed = serializer.validated_data.get("end_date")
+        if sd and ed and ed < sd:
+            raise ValidationError({"end_date": "End date cannot be earlier than start date."})
         milestone = serializer.save(
             school=request.school,
             branch=branch,
@@ -570,6 +619,10 @@ class AcademicMilestoneDetailView(APIView):
             request.school.id
         ).for_branch(branch_id)
         serializer.is_valid(raise_exception=True)
+        sd = serializer.validated_data.get("start_date", milestone.start_date)
+        ed = serializer.validated_data.get("end_date", milestone.end_date)
+        if sd and ed and ed < sd:
+            raise ValidationError({"end_date": "End date cannot be earlier than start date."})
         milestone = serializer.save(updated_by_id=membership.user_id)
         payload = AcademicMilestoneSerializer(milestone).data
         return Response({"success": True, "data": payload, "milestone": payload})

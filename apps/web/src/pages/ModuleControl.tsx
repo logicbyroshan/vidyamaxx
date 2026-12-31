@@ -45,7 +45,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../layouts/ToastContainer';
 import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useTranslation } from '../hooks/useTranslation';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
@@ -246,10 +246,10 @@ export default function ModuleControl() {
         ],
       });
       await queryClient.invalidateQueries({ queryKey: ['school-module-settings'] });
-      toast.success(tr('School module access updated.', 'विद्यालय की मॉड्यूल पहुँच अपडेट हुई।'));
+      showToast({ type: 'success', title: tr('School module access updated.', 'विद्यालय की मॉड्यूल पहुँच अपडेट हुई।') });
       return true;
     } catch {
-      toast.error(tr('Could not save module access.', 'मॉड्यूल पहुँच सहेजी नहीं जा सकी।'));
+      showToast({ type: 'error', title: tr('Could not save module access.', 'मॉड्यूल पहुँच सहेजी नहीं जा सकी।') });
       return false;
     } finally {
       setSaving(false);
@@ -268,19 +268,15 @@ export default function ModuleControl() {
           note: quoteNote.trim(),
         }
       );
-      toast.success(
-        tr(
+      showToast({ type: 'success', title: tr(
           `Add-on request submitted (${res.data.reference}). Tracked in Audit Logs.`,
           `ऐड-ऑन अनुरोध दर्ज हुआ (${res.data.reference})। ऑडिट लॉग में देखें।`
-        )
-      );
+        ) });
       setSelectedAddons([]);
       setQuoteNote('');
       setIsQuoteOpen(false);
     } catch {
-      toast.error(
-        tr('Could not submit add-on request.', 'ऐड-ऑन अनुरोध भेजा नहीं जा सका।')
-      );
+      showToast({ type: 'error', title: tr('Could not submit add-on request.', 'ऐड-ऑन अनुरोध भेजा नहीं जा सका।') });
     } finally {
       setSubmittingQuote(false);
     }

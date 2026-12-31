@@ -76,10 +76,10 @@ export function StaffOverviewView({
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3.5 overflow-hidden">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 shrink-0">
-        <VFStatCard title={hi ? 'कुल स्टाफ' : 'Total Staff'} value={String(total)} accentColor="blue" icon={<Users className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'सक्रिय' : 'Active Staff'} value={String(activeCount)} accentColor="emerald" icon={<UserCheck className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'निष्क्रिय / निकास' : 'Inactive / Exited'} value={String(inactiveCount)} accentColor="rose" icon={<UserX className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'विभाग' : 'Departments'} value={String(deptMap.length)} accentColor="indigo" icon={<Building2 className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'कुल स्टाफ' : 'Total Staff'} value={String(total)} accentColor="none" icon={<Users className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'सक्रिय' : 'Active Staff'} value={String(activeCount)} accentColor="none" icon={<UserCheck className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'निष्क्रिय / निकास' : 'Inactive / Exited'} value={String(inactiveCount)} accentColor="none" icon={<UserX className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'विभाग' : 'Departments'} value={String(deptMap.length)} accentColor="none" icon={<Building2 className="h-[18px] w-[18px]" />} />
       </div>
 
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5 overflow-hidden">
@@ -122,6 +122,7 @@ export function StaffOverviewView({
               <VFTableRow>
                 <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky>{hi ? 'नाम' : 'Staff Member'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{hi ? 'पद' : 'Designation'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky>{hi ? 'आईडी' : 'Emp ID'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky>{hi ? 'विभाग' : 'Department'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
@@ -143,10 +144,8 @@ export function StaffOverviewView({
                   <VFTableCell align="center">
                     <VFPersonPhoto src={s.avatarUrl} name={s.name || 'Staff'} size="sm" />
                   </VFTableCell>
-                  <VFTableCell>
-                    <p className="text-[13px] font-bold text-slate-950 truncate">{s.name}</p>
-                    <p className="text-[11px] text-slate-600 truncate">{s.designation || '—'}</p>
-                  </VFTableCell>
+                  <VFTableCell className="text-[13px] font-bold text-slate-950 truncate">{s.name}</VFTableCell>
+                  <VFTableCell className="text-xs text-slate-600 truncate">{s.designation || '—'}</VFTableCell>
                   <VFTableCell className="font-mono text-xs text-slate-800">{s.code}</VFTableCell>
                   <VFTableCell className="text-xs text-slate-800">{s.department || '—'}</VFTableCell>
                   <VFTableCell align="center">

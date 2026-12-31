@@ -39,7 +39,7 @@ import {
   UserX,
   Users,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../layouts/ToastContainer';
 import { showCompletionModal, showErrorModal, showRejectionModal } from '../lib/actionModal';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
@@ -156,8 +156,15 @@ const slotKey = (slot: AffectedSlot) =>
 export default function Leave() {
   const membership = useGlobalStore((s) => s.activeMembership);
   const memberships = useGlobalStore((s) => s.memberships);
+  const hasDivisionAccess = useGlobalStore((s) => s.hasDivisionAccess);
   const branch = useGlobalStore((s) => s.activeBranchId);
   const effectiveRoles = getEffectiveRoles(membership, memberships);
+  const isExec = effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE);
+  const hasHrAccess =
+    hasDivisionAccess('hr', 'view') ||
+    hasDivisionAccess('staff_hr', 'view') ||
+    hasDivisionAccess('hr', 'approve') ||
+    hasDivisionAccess('staff_hr', 'approve');
   const scope = [membership?.id, membership?.school_id, branch, membership?.user_type].join('/');
   return membership?.school_id ? (
     <Requests
@@ -166,11 +173,11 @@ export default function Leave() {
       principal={
         effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
         effectiveRoles.includes(ROLES.PRINCIPAL) ||
-        effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE)
+        (isExec && hasHrAccess)
       }
       canApply={
         effectiveRoles.includes(ROLES.TEACHER) ||
-        effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE)
+        isExec
       }
     />
   ) : null;
@@ -458,23 +465,19 @@ function Requests({
       ).data;
     },
     onSuccess: (res) => {
-      toast.success(
-        tr(
+      showToast({ type: 'success', title: tr(
           `${res.assigned_count} class cover assignment(s) saved.`,
           `${res.assigned_count} कक्षा प्रतिस्थापन सहेजे गए।`
-        )
-      );
+        ) });
       setManualCovers([]);
       void cache.invalidateQueries({ queryKey });
       void cache.invalidateQueries({ queryKey: ['staff-leave-affected', scope] });
       setCoverLeaveRow(null);
     },
     onError: (err) => {
-      toast.error(
-        err instanceof Error
+      showToast({ type: 'error', title: err instanceof Error
           ? err.message
-          : tr('Could not save class cover assignments.', 'कक्षा प्रतिस्थापन सहेजा नहीं जा सका।')
-      );
+          : tr('Could not save class cover assignments.', 'कक्षा प्रतिस्थापन सहेजा नहीं जा सका।') });
     },
   });
 
@@ -539,7 +542,7 @@ function Requests({
     if (!coverLeaveRow) return;
     const assignments = buildAssignmentsPayload();
     if (assignments.length === 0) {
-      toast.error(tr('Select at least one substitute teacher.', 'कम से कम एक वैकल्पिक शिक्षक चुनें।'));
+      showToast({ type: 'error', title: tr('Select at least one substitute teacher.', 'कम से कम एक वैकल्पिक शिक्षक चुनें।') });
       return;
     }
     assignCoverMutation.mutate({ leaveId: coverLeaveRow.id, assignments });
@@ -581,7 +584,7 @@ function Requests({
       anchor.remove();
       URL.revokeObjectURL(downloadUrl);
     } catch {
-      toast.error(tr('Could not export CSV.', 'CSV निर्यात विफल रहा।'));
+      showToast({ type: 'error', title: tr('Could not export CSV.', 'CSV निर्यात विफल रहा।') });
     } finally {
       setIsExportingCsv(false);
     }
@@ -652,28 +655,28 @@ function Requests({
               title={tr('Present Days', 'उपस्थित दिन')}
               value={String((myAttQuery.data?.summary.present ?? 0) + (myAttQuery.data?.summary.late ?? 0) + (myAttQuery.data?.summary.half_day ?? 0))}
               icon={<UserCheck className="h-[18px] w-[18px]" />}
-              accentColor="emerald"
+              accentColor="none"
               isLoading={myAttQuery.isPending}
             />
             <VFStatCard
               title={tr('Late Arrivals', 'देर से आगमन')}
               value={String(myAttQuery.data?.summary.late ?? 0)}
               icon={<Clock className="h-[18px] w-[18px]" />}
-              accentColor="amber"
+              accentColor="none"
               isLoading={myAttQuery.isPending}
             />
             <VFStatCard
               title={tr('On Leave', 'अवकाश')}
               value={String(myAttQuery.data?.summary.leave ?? 0)}
               icon={<CalendarOff className="h-[18px] w-[18px]" />}
-              accentColor="blue"
+              accentColor="none"
               isLoading={myAttQuery.isPending}
             />
             <VFStatCard
               title={tr('Absent Days', 'अनुपस्थित दिन')}
               value={String(myAttQuery.data?.summary.absent ?? 0)}
               icon={<UserX className="h-[18px] w-[18px]" />}
-              accentColor="rose"
+              accentColor="none"
               isLoading={myAttQuery.isPending}
             />
           </div>
@@ -733,25 +736,25 @@ function Requests({
               title={tr('Total Leave Days', 'कुल स्वीकृत अवकाश दिन')}
               value={String(absenceReport?.summary.total_leave_days ?? 0)}
               icon={<CalendarOff className="h-[18px] w-[18px]" />}
-              accentColor="indigo"
+              accentColor="none"
             />
             <VFStatCard
               title={tr('Approved Requests', 'स्वीकृत आवेदन')}
               value={String(absenceReport?.summary.approved_count ?? 0)}
               icon={<Check className="h-[18px] w-[18px]" />}
-              accentColor="emerald"
+              accentColor="none"
             />
             <VFStatCard
               title={tr('Pending Requests', 'लंबित आवेदन')}
               value={String(absenceReport?.summary.pending_count ?? 0)}
               icon={<Clock className="h-[18px] w-[18px]" />}
-              accentColor="amber"
+              accentColor="none"
             />
             <VFStatCard
               title={tr('On Leave Today', 'आज अवकाश पर')}
               value={String(absenceReport?.summary.on_leave_today ?? 0)}
               icon={<UserX className="h-[18px] w-[18px]" />}
-              accentColor="rose"
+              accentColor="none"
             />
           </div>
 
@@ -832,9 +835,18 @@ function Requests({
             ) : absenceReportQuery.isError ? (
               <div
                 role="alert"
-                className="m-2 rounded-[4px] border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive"
+                className="m-2 flex items-center justify-between gap-2 rounded-[4px] border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive"
               >
-                {tr('Could not load staff absence report.', 'स्टाफ अनुपस्थिति रिपोर्ट लोड नहीं हो सकी।')}
+                <span>{tr('Could not load staff absence report.', 'स्टाफ अनुपस्थिति रिपोर्ट लोड नहीं हो सकी।')}</span>
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2 text-xs bg-white"
+                  leftIcon={<RefreshCw className="h-3 w-3" />}
+                  onClick={() => void absenceReportQuery.refetch()}
+                >
+                  {tr('Retry', 'पुनः प्रयास')}
+                </VFButton>
               </div>
             ) : (absenceReport?.staff_summary.length ?? 0) === 0 ? (
               <VFEmptyState
@@ -848,6 +860,7 @@ function Requests({
                   <VFTableRow>
                     <VFTableHeaderCell>{tr('Emp Code', 'कोड')}</VFTableHeaderCell>
                     <VFTableHeaderCell>{tr('Staff Name', 'स्टाफ नाम')}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{tr('Designation', 'पद')}</VFTableHeaderCell>
                     <VFTableHeaderCell>{tr('Department', 'विभाग')}</VFTableHeaderCell>
                     <VFTableHeaderCell align="center">{tr('Leave Days', 'अवकाश दिन')}</VFTableHeaderCell>
                     <VFTableHeaderCell align="center">{labels.approved}</VFTableHeaderCell>
@@ -860,10 +873,8 @@ function Requests({
                   {(absenceReport?.staff_summary ?? []).map((row) => (
                     <VFTableRow key={row.staff_id ?? row.employee_code}>
                       <VFTableCell className="font-mono text-xs">{row.employee_code}</VFTableCell>
-                      <VFTableCell>
-                        <div className="text-xs font-semibold text-foreground">{row.staff_name}</div>
-                        <div className="text-[11px] text-muted-foreground">{row.designation_title}</div>
-                      </VFTableCell>
+                      <VFTableCell className="text-xs font-semibold text-foreground">{row.staff_name}</VFTableCell>
+                      <VFTableCell className="text-xs text-muted-foreground">{row.designation_title || '—'}</VFTableCell>
                       <VFTableCell className="text-xs">{row.department_name}</VFTableCell>
                       <VFTableCell align="center" className="font-mono font-bold text-xs">
                         {row.total_leave_days}
@@ -1013,9 +1024,18 @@ function Requests({
             {rows.isError ? (
               <div
                 role="alert"
-                className="rounded-[4px] border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive"
+                className="flex items-center justify-between gap-2 rounded-[4px] border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive"
               >
-                {tr('Could not load leave requests.', 'आवेदन लोड नहीं हो सके।')}
+                <span>{tr('Could not load leave requests.', 'आवेदन लोड नहीं हो सके।')}</span>
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2 text-xs bg-white"
+                  leftIcon={<RefreshCw className="h-3 w-3" />}
+                  onClick={() => void rows.refetch()}
+                >
+                  {tr('Retry', 'पुनः प्रयास')}
+                </VFButton>
               </div>
             ) : rows.isPending ? (
               <VFLoadingTable rows={4} cols={3} />
@@ -1258,9 +1278,18 @@ function Requests({
               <VFLoadingTable rows={3} cols={3} />
             </div>
           ) : affectedQuery.isError ? (
-            <p className="p-2 text-xs text-destructive">
-              {tr('Could not load affected timetable classes.', 'प्रभावित कक्षाएँ लोड नहीं हुईं।')}
-            </p>
+            <div className="p-2 flex items-center justify-between gap-2 text-xs text-destructive">
+              <span>{tr('Could not load affected timetable classes.', 'प्रभावित कक्षाएँ लोड नहीं हुईं।')}</span>
+              <VFButton
+                size="sm"
+                variant="outline"
+                className="h-7 px-2 text-xs bg-white"
+                leftIcon={<RefreshCw className="h-3 w-3" />}
+                onClick={() => void affectedQuery.refetch()}
+              >
+                {tr('Retry', 'पुनः प्रयास')}
+              </VFButton>
+            </div>
           ) : affectedSlots.length === 0 ? (
             <div className="p-3 text-center space-y-1">
               <p className="text-xs font-bold text-slate-800">

@@ -62,10 +62,13 @@ def create_or_update_class_subject(
             "created_by_id": actor_membership.user_id,
         },
     )
-    if subject_name.strip() and subject.name != subject_name.strip():
+    if subject_name.strip() and (
+        subject.name != subject_name.strip() or subject.curriculum_tier != curriculum_tier
+    ):
         subject.name = subject_name.strip()
         subject.curriculum_tier = curriculum_tier
-        subject.save(update_fields=["name", "curriculum_tier", "updated_at"])
+        subject.is_elective = status_val == "Elective" or curriculum_tier == "Elective"
+        subject.save(update_fields=["name", "curriculum_tier", "is_elective", "updated_at"])
 
     mapping, _ = ClassSubjectMapping.objects.update_or_create(
         school=school,

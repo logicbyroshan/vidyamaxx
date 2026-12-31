@@ -200,3 +200,72 @@ def test_student_defaults_and_anti_escalation_delegation(delegation_env):
     assert reset_exec.status_code == 200
     exec_all_again = c_exec.get("/api/v1/students/", **h)
     assert {r["admission_number"] for r in exec_all_again.data["results"]} == {"DEL-10-01", "DEL-9-01"}
+
+
+@pytest.mark.django_db
+def test_operational_task_grants_are_narrow_branch_scoped_and_revocable(delegation_env, saas_ecosystem):
+    env = delegation_env
+    school, branch = env["school"], env["branch"]
+    headers = _headers(school, branch)
+    teacher = APIClient()
+    teacher.force_authenticate(env["teacher"])
+    executive = APIClient()
+    executive.force_authenticate(env["exec_user"])
+    own_url = "/api/v1/permissions/delegation/tasks/"
+    grant_url = f"{own_url}{env['m_teacher'].id}/"
+    lookup = "/api/v1/finance/students/lookup/"
+    assert teacher.get(lookup, {"search": "DEL-10-01"}, **headers).status_code == 403
+    assert teacher.put(grant_url, {"tasks": {}}, format="json", **headers).status_code == 403
+
+    grant = {"tasks": {"fees.collection": ["view", "create"]}}
+    assert executive.put(grant_url, grant, format="json", **headers).status_code == 200
+    assert teacher.get(own_url, **headers).json()["tasks"] == grant["tasks"]
+    result = teacher.get(lookup, {"search": "DEL-10-01"}, **headers)
+    assert result.status_code == 200
+    assert [entry["id"] for entry in result.json()["results"]] == [str(env["stu_10"].id)]
+    assert teacher.get("/api/v1/finance/ledger/", **headers).status_code == 403
+    assert teacher.post("/api/v1/finance/invoices/", {}, format="json", **headers).status_code == 403
+    from decimal import Decimal
+    from modules.finance.models import StudentFeeInvoice
+
+    invoice = StudentFeeInvoice.objects.create(
+        school=school, branch=branch, student=env["stu_10"], invoice_number="TASK-INVOICE-1",
+        admission_number=env["stu_10"].admission_number, student_name=env["stu_10"].full_name,
+        gross_fee_inr=Decimal("100.00"), net_assessed_fee_inr=Decimal("100.00"),
+        due_amount_inr=Decimal("100.00"),
+    )
+    collected = teacher.post(
+        "/api/v1/finance/collect/",
+        {"invoice_id": str(invoice.id), "receipt_number": "TASK-RECEIPT-1",
+         "amount_inr": "25.00", "payment_mode": "Cash"},
+        format="json", **headers,
+    )
+    assert collected.status_code == 201
+    assert collected.json()["data"]["invoice"]["due_amount_inr"] == "75.00"
+    receipt_id = collected.json()["data"]["receipt"]["id"]
+    assert teacher.get(f"/api/v1/finance/receipts/{receipt_id}/", **headers).status_code == 200
+    from core.campuses.models import Branch
+
+    other_branch = Branch.objects.create(school=school, code="TASK-NOT-GRANTED", name="Other Branch")
+    assert teacher.get(lookup, **_headers(school, other_branch)).status_code == 403
+
+    denied = executive.put(
+        grant_url, {"tasks": {"fees.history": ["view", "create"]}}, format="json", **headers
+    )
+    assert denied.status_code == 400
+    assert executive.put(grant_url, {"tasks": {}}, format="json", **headers).status_code == 200
+    assert teacher.get(own_url, **headers).json()["tasks"] == {}
+    assert teacher.get(lookup, **headers).status_code == 403
+    assert teacher.get(f"/api/v1/finance/receipts/{receipt_id}/", **headers).status_code == 403
+    principal = User.objects.create(email="principal.tasks@example.invalid", full_name="Principal Tasks")
+    Membership.objects.create(
+        user=principal, tenant=school.tenant, school=school, default_branch=branch,
+        user_type=UserType.PRINCIPAL,
+    )
+    manager = APIClient()
+    manager.force_authenticate(principal)
+    assert manager.put(
+        grant_url, {"tasks": {"fees.history": ["view"]}}, format="json", **headers
+    ).status_code == 200
+    assert teacher.get("/api/v1/finance/ledger/", **headers).status_code == 200
+    assert teacher.get(lookup, **headers).status_code == 403

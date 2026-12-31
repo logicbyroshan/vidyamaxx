@@ -25,7 +25,7 @@ import {
   VFTableRow,
 } from '@vidyafloww/ui';
 import { Plus, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../layouts/ToastContainer';
 import { useTranslation } from '../hooks/useTranslation';
 
 export const Route = createFileRoute('/canteen')({
@@ -83,7 +83,7 @@ function CanteenMenuPage() {
 
   const handleSave = async () => {
     if (!form.item_name.trim()) {
-      toast.error(tr('Item name is required.', 'व्यंजन का नाम आवश्यक है।'));
+      showToast({ type: 'error', title: tr('Item name is required.', 'व्यंजन का नाम आवश्यक है।') });
       return;
     }
     try {
@@ -91,12 +91,12 @@ function CanteenMenuPage() {
         ...form,
         price_inr: Number(form.price_inr) || 0,
       });
-      toast.success(tr('Menu item added.', 'मेन्यू आइटम जोड़ा गया।'));
+      showToast({ type: 'success', title: tr('Menu item added.', 'मेन्यू आइटम जोड़ा गया।') });
       setIsOpen(false);
       setForm({ day_of_week: 'Monday', meal_type: 'lunch', item_name: '', description: '', price_inr: '40', is_veg: true, allergens: '', is_available: true });
       await queryClient.invalidateQueries({ queryKey: ['campus-life-canteen'] });
     } catch {
-      toast.error(tr('Could not save menu item.', 'मेन्यू आइटम सहेजा नहीं जा सका।'));
+      showToast({ type: 'error', title: tr('Could not save menu item.', 'मेन्यू आइटम सहेजा नहीं जा सका।') });
     }
   };
 
@@ -105,7 +105,7 @@ function CanteenMenuPage() {
       await apiClient.patch(`/campus-life/canteen/${item.id}/`, { is_available: !item.is_available });
       await queryClient.invalidateQueries({ queryKey: ['campus-life-canteen'] });
     } catch {
-      toast.error(tr('Could not update availability.', 'उपलब्धता अपडेट नहीं हो सकी।'));
+      showToast({ type: 'error', title: tr('Could not update availability.', 'उपलब्धता अपडेट नहीं हो सकी।') });
     }
   };
 
@@ -113,11 +113,11 @@ function CanteenMenuPage() {
     if (!deleteId) return;
     try {
       await apiClient.delete(`/campus-life/canteen/${deleteId}/`);
-      toast.success(tr('Menu item removed.', 'आइटम हटाया गया।'));
+      showToast({ type: 'success', title: tr('Menu item removed.', 'आइटम हटाया गया।') });
       setDeleteId(null);
       await queryClient.invalidateQueries({ queryKey: ['campus-life-canteen'] });
     } catch {
-      toast.error(tr('Could not delete item.', 'आइटम हटाया नहीं जा सका।'));
+      showToast({ type: 'error', title: tr('Could not delete item.', 'आइटम हटाया नहीं जा सका।') });
     }
   };
 

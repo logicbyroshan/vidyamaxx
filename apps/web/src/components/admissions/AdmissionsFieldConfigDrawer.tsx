@@ -8,12 +8,18 @@ import {
   VFTabs,
   cn,
 } from '@vidyafloww/ui';
-import { FileText, Lock, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, ExternalLink, FileText, Lock, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import {
+  ADMISSION_CATEGORIES,
+  ALL_ADMISSION_CATEGORY_IDS,
+  CBSE_ADMISSION_REFERENCE_URL,
+  type AdmissionCategoryId,
   type AdmissionDocumentConfig,
   type AdmissionFieldConfig,
   type AdmissionFieldTarget,
   type AdmissionFieldType,
+  type DocumentRequirementMode,
+  normalizeDocumentConfig,
 } from '../../lib/admissionsFormConfig';
 import { useTranslation } from '../../hooks/useTranslation';
 
@@ -59,7 +65,10 @@ export function AdmissionsFieldConfigBody({
 
   // Custom document builder
   const [newDocLabel, setNewDocLabel] = useState('');
-  const [newDocRequired, setNewDocRequired] = useState(false);
+  const [newDocReq, setNewDocReq] = useState<DocumentRequirementMode>('optional');
+  const [newDocCategories, setNewDocCategories] = useState<AdmissionCategoryId[]>(ALL_ADMISSION_CATEGORY_IDS);
+  const [newDocNote, setNewDocNote] = useState('');
+  const [expandedDocKey, setExpandedDocKey] = useState<string | null>(null);
 
   const targetFields = config.filter((f) => f.target === target);
 
@@ -124,18 +133,52 @@ export function AdmissionsFieldConfigBody({
     onSaveDocuments(
       documents.map((d) => {
         if (d.key !== key) return d;
-        const nextEnabled = !d.enabled;
-        return { ...d, enabled: nextEnabled, required: nextEnabled ? d.required : false };
+        const norm = normalizeDocumentConfig(d);
+        const nextEnabled = !norm.enabled;
+        return { ...norm, enabled: nextEnabled, required: nextEnabled && norm.requirement === 'required' };
       }),
     );
   };
 
-  const toggleDocRequired = (key: string) => {
+  const setDocRequirement = (key: string, requirement: DocumentRequirementMode) => {
     onSaveDocuments(
       documents.map((d) => {
-        if (d.key !== key || !d.enabled) return d;
-        return { ...d, required: !d.required };
+        if (d.key !== key) return d;
+        const norm = normalizeDocumentConfig(d);
+        if (!norm.enabled) return norm;
+        return {
+          ...norm,
+          requirement,
+          required: requirement === 'required',
+          categories:
+            norm.categories && norm.categories.length > 0
+              ? norm.categories
+              : ALL_ADMISSION_CATEGORY_IDS,
+        };
       }),
+    );
+    if (requirement === 'conditional') {
+      setExpandedDocKey(key);
+    }
+  };
+
+  const toggleDocCategory = (key: string, catId: AdmissionCategoryId) => {
+    onSaveDocuments(
+      documents.map((d) => {
+        if (d.key !== key) return d;
+        const norm = normalizeDocumentConfig(d);
+        const current = norm.categories && norm.categories.length > 0 ? norm.categories : ALL_ADMISSION_CATEGORY_IDS;
+        const has = current.includes(catId);
+        const nextCats = has ? current.filter((c) => c !== catId) : [...current, catId];
+        if (nextCats.length === 0) return norm;
+        return { ...norm, categories: nextCats };
+      }),
+    );
+  };
+
+  const updateDocPatch = (key: string, patch: Partial<AdmissionDocumentConfig>) => {
+    onSaveDocuments(
+      documents.map((d) => (d.key === key ? normalizeDocumentConfig({ ...d, ...patch }) : d)),
     );
   };
 
@@ -148,10 +191,23 @@ export function AdmissionsFieldConfigBody({
 
     onSaveDocuments([
       ...documents,
-      { key, label, labelHi: label, enabled: true, required: newDocRequired, isCustom: true },
+      normalizeDocumentConfig({
+        key,
+        label,
+        labelHi: label,
+        enabled: true,
+        required: newDocReq === 'required',
+        requirement: newDocReq,
+        categories: newDocReq === 'conditional' && newDocCategories.length > 0 ? newDocCategories : ALL_ADMISSION_CATEGORY_IDS,
+        note: newDocNote.trim() || undefined,
+        noteHi: newDocNote.trim() || undefined,
+        isCustom: true,
+      }),
     ]);
     setNewDocLabel('');
-    setNewDocRequired(false);
+    setNewDocReq('optional');
+    setNewDocCategories(ALL_ADMISSION_CATEGORY_IDS);
+    setNewDocNote('');
   };
 
   const deleteCustomDoc = (key: string) => {
@@ -306,10 +362,10 @@ export function AdmissionsFieldConfigBody({
                             className={cn(
                               'h-6 px-2 rounded-[3px] border text-[10px] font-bold transition-colors',
                               f.locked || !f.enabled
-                                ? 'opacity-50 cursor-not-allowed bg-slate-50 border-border text-muted-foreground'
+                                ? 'opacity-50 cursor-not-allowed bg-slate-50 border-slate-200 text-muted-foreground'
                                 : f.required
-                                  ? 'bg-orange-50 border-orange-300 text-orange-800 cursor-pointer'
-                                  : 'bg-white border-border text-muted-foreground hover:text-foreground cursor-pointer',
+                                  ? 'bg-slate-900 border-slate-900 text-white cursor-pointer'
+                                  : 'bg-white border-slate-200 text-muted-foreground hover:text-foreground hover:border-slate-400 cursor-pointer',
                             )}
                           >
                             {f.required ? tr('Required', 'अनिवार्य') : tr('Optional', 'वैकल्पिक')}
@@ -335,26 +391,105 @@ export function AdmissionsFieldConfigBody({
         </>
       ) : (
         <>
+          {/* Official CBSE Reference Strip */}
+          <div className="rounded-[4px] border border-slate-300 bg-slate-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-[11px] font-bold text-foreground">
+                {tr(
+                  'CBSE Admission Document Rules (Editable per School)',
+                  'CBSE प्रवेश दस्तावेज़ नियम (विद्यालय अनुसार संपादन योग्य)',
+                )}
+              </p>
+              <p className="text-[11px] text-muted-foreground leading-snug">
+                {tr(
+                  'Configure required, optional, or conditional rules by admission category. Successive admission numbers are allotted upon enrollment.',
+                  'प्रवेश श्रेणी के अनुसार अनिवार्य, वैकल्पिक या शर्तीय नियम सेट करें। नामांकन पर क्रमिक प्रवेश क्रमांक स्वतः आवंटित होता है।',
+                )}
+              </p>
+            </div>
+            <a
+              href={CBSE_ADMISSION_REFERENCE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="h-8 px-2.5 rounded-[4px] border border-slate-200 bg-white text-[11px] font-bold text-foreground hover:bg-slate-100 inline-flex items-center gap-1 shrink-0"
+            >
+              {tr('CBSE Reference', 'CBSE संदर्भ')}
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+
           {/* Add Document Item */}
           <div className="rounded-[4px] border border-border bg-white p-3.5 space-y-3">
             <p className="text-[11px] font-black uppercase tracking-wider text-foreground">
-              {tr('Add Required / Optional Document', 'नया दस्तावेज़ जोड़ें')}
+              {tr('Add Custom Document', 'नया दस्तावेज़ जोड़ें')}
             </p>
-            <VFInput
-              label={tr('Document Name', 'दस्तावेज़ का नाम')}
-              value={newDocLabel}
-              onChange={(e) => setNewDocLabel(e.target.value)}
-              placeholder={tr('e.g. Migration Certificate', 'जैसे: माइग्रेशन प्रमाण पत्र')}
-            />
-            <div className="flex items-center justify-between gap-2">
-              <VFCheckbox
-                label={tr('Mandatory document', 'अनिवार्य दस्तावेज़')}
-                checked={newDocRequired}
-                onChange={() => setNewDocRequired((p) => !p)}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="sm:col-span-2">
+                <VFInput
+                  label={tr('Document Name', 'दस्तावेज़ का नाम')}
+                  value={newDocLabel}
+                  onChange={(e) => setNewDocLabel(e.target.value)}
+                  placeholder={tr('e.g. Migration Certificate', 'जैसे: माइग्रेशन प्रमाण पत्र')}
+                />
+              </div>
+              <VFSelect
+                label={tr('Requirement Rule', 'आवश्यकता नियम')}
+                value={newDocReq}
+                onChange={(e) => setNewDocReq(String(e.target.value) as DocumentRequirementMode)}
+                options={[
+                  { value: 'required', label: tr('Required (All)', 'अनिवार्य (सभी)') },
+                  { value: 'optional', label: tr('Optional', 'वैकल्पिक') },
+                  { value: 'conditional', label: tr('Conditional', 'शर्तीय') },
+                ]}
               />
+            </div>
+            {newDocReq === 'conditional' && (
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {tr('Required For Categories', 'किन श्रेणियों हेतु आवश्यक')}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {ADMISSION_CATEGORIES.map((cat) => {
+                    const active = newDocCategories.includes(cat.id);
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() =>
+                          setNewDocCategories((prev) =>
+                            prev.includes(cat.id)
+                              ? prev.length > 1
+                                ? prev.filter((c) => c !== cat.id)
+                                : prev
+                              : [...prev, cat.id],
+                          )
+                        }
+                        className={cn(
+                          'h-6 px-2 rounded-[3px] border text-[10px] font-bold cursor-pointer transition-colors',
+                          active
+                            ? 'bg-slate-900 border-slate-900 text-white'
+                            : 'bg-white border-slate-200 text-muted-foreground hover:text-foreground hover:border-slate-400',
+                        )}
+                      >
+                        {hi ? cat.shortLabelHi : cat.shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div className="flex-1 min-w-[200px]">
+                <VFInput
+                  label={tr('Guideline Note (Optional)', 'दिशानिर्देश नोट (वैकल्पिक)')}
+                  value={newDocNote}
+                  onChange={(e) => setNewDocNote(e.target.value)}
+                  placeholder={tr('e.g. Self-attested photocopy required', 'जैसे: स्व-सत्यापित प्रति आवश्यक')}
+                />
+              </div>
               <VFButton
                 size="sm"
-                className="h-8 rounded-[4px] font-bold"
+                className="h-8 rounded-[4px] font-bold shrink-0"
                 disabled={!newDocLabel.trim()}
                 leftIcon={<Plus className="h-3.5 w-3.5" />}
                 onClick={handleAddDocument}
@@ -366,53 +501,158 @@ export function AdmissionsFieldConfigBody({
 
           {/* Documents Checklist Config */}
           <div className="rounded-[4px] border border-border bg-white overflow-hidden">
-            <div className="px-3.5 py-2 bg-slate-50 border-b border-border text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-              {tr('Admission Documents Checklist', 'प्रवेश दस्तावेज़ सूची')}
+            <div className="px-3.5 py-2 bg-slate-50 border-b border-border flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+              <span>{tr('Admission Documents Checklist', 'प्रवेश दस्तावेज़ सूची')}</span>
+              <span>
+                {documents.filter((d) => d.enabled).length}/{documents.length} {tr('enabled', 'सक्रिय')}
+              </span>
             </div>
             <div className="divide-y divide-border">
-              {documents.map((d) => (
-                <div key={d.key} className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <VFCheckbox
-                      label={hi ? d.labelHi : d.label}
-                      checked={d.enabled}
-                      onChange={() => toggleDocEnabled(d.key)}
-                    />
-                    {d.isCustom && (
-                      <VFBadge variant="primary" className="rounded-[3px] text-[9px] shrink-0">
-                        {tr('Custom', 'कस्टम')}
-                      </VFBadge>
+              {documents.map((rawDoc) => {
+                const d = normalizeDocumentConfig(rawDoc);
+                const isExpanded = expandedDocKey === d.key;
+                const reqMode: DocumentRequirementMode = d.requirement ?? (d.required ? 'required' : 'optional');
+                const cats = d.categories && d.categories.length > 0 ? d.categories : ALL_ADMISSION_CATEGORY_IDS;
+                return (
+                  <div key={d.key} className="bg-white">
+                    <div className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <VFCheckbox
+                          label={hi ? d.labelHi : d.label}
+                          checked={d.enabled}
+                          onChange={() => toggleDocEnabled(d.key)}
+                        />
+                        {d.cbseRule && (
+                          <VFBadge variant="outline" className="rounded-[3px] text-[9px] shrink-0">
+                            CBSE
+                          </VFBadge>
+                        )}
+                        {d.requiresCountersign && d.enabled && (
+                          <VFBadge variant="warning" className="rounded-[3px] text-[9px] shrink-0">
+                            {tr('Countersign', 'प्रतिहस्ताक्षर')}
+                          </VFBadge>
+                        )}
+                        {d.isCustom && (
+                          <VFBadge variant="primary" className="rounded-[3px] text-[9px] shrink-0">
+                            {tr('Custom', 'कस्टम')}
+                          </VFBadge>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="inline-flex h-6 rounded-[3px] border border-border overflow-hidden bg-slate-50">
+                          {(['required', 'conditional', 'optional'] as DocumentRequirementMode[]).map((modeOpt) => {
+                            const selected = d.enabled && reqMode === modeOpt;
+                            return (
+                              <button
+                                key={modeOpt}
+                                type="button"
+                                disabled={!d.enabled}
+                                onClick={() => setDocRequirement(d.key, modeOpt)}
+                                className={cn(
+                                  'px-2 text-[10px] font-bold border-r last:border-r-0 border-slate-200 transition-colors',
+                                  !d.enabled
+                                    ? 'opacity-45 cursor-not-allowed text-muted-foreground'
+                                    : selected
+                                      ? modeOpt === 'required'
+                                        ? 'bg-slate-900 text-white cursor-pointer'
+                                        : modeOpt === 'conditional'
+                                          ? 'bg-slate-200 text-slate-900 cursor-pointer'
+                                          : 'bg-white text-foreground cursor-pointer'
+                                      : 'bg-slate-50 text-muted-foreground hover:text-foreground cursor-pointer',
+                                )}
+                              >
+                                {modeOpt === 'required'
+                                  ? tr('Req', 'अनिवार्य')
+                                  : modeOpt === 'conditional'
+                                    ? tr('Cond', 'शर्तीय')
+                                    : tr('Opt', 'वैकल्पिक')}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setExpandedDocKey((prev) => (prev === d.key ? null : d.key))}
+                          className={cn(
+                            'h-6 px-2 rounded-[3px] border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors',
+                            isExpanded
+                              ? 'border-slate-900 bg-slate-100 text-slate-900'
+                              : 'border-slate-200 bg-white text-muted-foreground hover:text-foreground',
+                          )}
+                        >
+                          {tr('Rules', 'नियम')}
+                          {isExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                        </button>
+                        {d.isCustom && (
+                          <button
+                            type="button"
+                            onClick={() => deleteCustomDoc(d.key)}
+                            aria-label={tr('Remove document', 'दस्तावेज़ हटाएँ')}
+                            className="h-6 w-6 rounded-[3px] border border-border bg-white text-muted-foreground hover:text-destructive flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {isExpanded && (
+                      <div className="px-3.5 py-2.5 bg-slate-50/80 border-t border-border/70 space-y-2.5 text-xs">
+                        <div className="space-y-1">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                            {tr('Applies to Admission Categories', 'लागू प्रवेश श्रेणियाँ')}
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {ADMISSION_CATEGORIES.map((cat) => {
+                              const active = cats.includes(cat.id);
+                              return (
+                                <button
+                                  key={cat.id}
+                                  type="button"
+                                  onClick={() => toggleDocCategory(d.key, cat.id)}
+                                  className={cn(
+                                    'h-6 px-2 rounded-[3px] border text-[10px] font-bold cursor-pointer transition-colors',
+                                    active
+                                      ? 'bg-slate-900 border-slate-900 text-white'
+                                      : 'bg-white border-slate-200 text-muted-foreground hover:text-foreground hover:border-slate-400',
+                                  )}
+                                >
+                                  {hi ? cat.labelHi : cat.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <VFInput
+                            label={tr('Guideline Note', 'दिशानिर्देश नोट')}
+                            value={d.note || ''}
+                            onChange={(e) => updateDocPatch(d.key, { note: e.target.value })}
+                            placeholder={tr('Instructions shown on application checklist', 'आवेदन सूची पर दिखने वाला निर्देश')}
+                          />
+                          <div className="space-y-1.5">
+                            <VFCheckbox
+                              label={tr('Countersignature flag (Non-CBSE / Authority)', 'प्रतिहस्ताक्षर नोट (गैर-CBSE / अधिकारी)')}
+                              checked={Boolean(d.requiresCountersign)}
+                              onChange={() =>
+                                updateDocPatch(d.key, { requiresCountersign: !d.requiresCountersign })
+                              }
+                            />
+                            {d.requiresCountersign && (
+                              <VFInput
+                                value={d.countersignNote || ''}
+                                onChange={(e) => updateDocPatch(d.key, { countersignNote: e.target.value })}
+                                placeholder={tr('Countersignature rule note...', 'प्रतिहस्ताक्षर नियम नोट...')}
+                              />
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      disabled={!d.enabled}
-                      onClick={() => toggleDocRequired(d.key)}
-                      className={cn(
-                        'h-6 px-2 rounded-[3px] border text-[10px] font-bold transition-colors',
-                        !d.enabled
-                          ? 'opacity-50 cursor-not-allowed bg-slate-50 border-border text-muted-foreground'
-                          : d.required
-                            ? 'bg-orange-50 border-orange-300 text-orange-800 cursor-pointer'
-                            : 'bg-white border-border text-muted-foreground hover:text-foreground cursor-pointer',
-                      )}
-                    >
-                      {d.required ? tr('Required', 'अनिवार्य') : tr('Optional', 'वैकल्पिक')}
-                    </button>
-                    {d.isCustom && (
-                      <button
-                        type="button"
-                        onClick={() => deleteCustomDoc(d.key)}
-                        aria-label={tr('Remove document', 'दस्तावेज़ हटाएँ')}
-                        className="h-6 w-6 rounded-[3px] border border-border bg-white text-muted-foreground hover:text-destructive flex items-center justify-center cursor-pointer"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </>

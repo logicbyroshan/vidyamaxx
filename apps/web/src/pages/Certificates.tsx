@@ -39,7 +39,7 @@ import {
   Upload,
   XCircle,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../layouts/ToastContainer';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 import {
@@ -337,10 +337,10 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
       const saved = res.data?.data;
       if (saved?.id) setActiveTemplateId(saved.id);
       await queryClient.invalidateQueries({ queryKey: templatesQueryKey });
-      toast.success(t('Template saved to backend', 'टेम्पलेट सर्वर पर सेव हो गया'));
+      showToast({ type: 'success', title: t('Template saved to backend', 'टेम्पलेट सर्वर पर सेव हो गया') });
     },
     onError: () => {
-      toast.error(t('Could not save template.', 'टेम्पलेट सेव नहीं हो सका।'));
+      showToast({ type: 'error', title: t('Could not save template.', 'टेम्पलेट सेव नहीं हो सका।') });
     },
   });
 
@@ -353,7 +353,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
       setStudioDesign(createDefaultDesign('classic_gold'));
       setConfirmState(null);
       await queryClient.invalidateQueries({ queryKey: templatesQueryKey });
-      toast.success(t('Template deleted', 'टेम्पलेट हटा दिया गया'));
+      showToast({ type: 'success', title: t('Template deleted', 'टेम्पलेट हटा दिया गया') });
     },
   });
 
@@ -379,7 +379,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
     },
     onSuccess: async (created) => {
       await queryClient.invalidateQueries({ queryKey: issuedQueryKey });
-      toast.success(t('Certificate issued', 'प्रमाणपत्र जारी हो गया'));
+      showToast({ type: 'success', title: t('Certificate issued', 'प्रमाणपत्र जारी हो गया') });
       if (created) {
         setPreviewCert(created);
         setDrawerMode('preview');
@@ -388,7 +388,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
       }
     },
     onError: () => {
-      toast.error(t('Could not issue certificate. Check serial uniqueness.', 'प्रमाणपत्र जारी नहीं हो सका।'));
+      showToast({ type: 'error', title: t('Could not issue certificate. Check serial uniqueness.', 'प्रमाणपत्र जारी नहीं हो सका।') });
     },
   });
 
@@ -399,7 +399,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
     onSuccess: async () => {
       setConfirmState(null);
       await queryClient.invalidateQueries({ queryKey: issuedQueryKey });
-      toast.success(t('Status updated', 'स्थिति अपडेट हो गई'));
+      showToast({ type: 'success', title: t('Status updated', 'स्थिति अपडेट हो गई') });
     },
   });
 
@@ -422,15 +422,13 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
     },
     onSuccess: async (data) => {
       await queryClient.invalidateQueries({ queryKey: issuedQueryKey });
-      toast.success(
-        `${data.created_count} ${t('certificates issued & hashed!', 'प्रमाणपत्र जारी एवं हैश किए गए!')}`,
-      );
+      showToast({ type: 'success', title: `${data.created_count} ${t('certificates issued & hashed!', 'प्रमाणपत्र जारी एवं हैश किए गए!')}` });
       setSelectedStudentIds([]);
       setCsvRecipients([]);
       setTab('issued');
     },
     onError: () => {
-      toast.error(t('Bulk issue failed.', 'थोक जारी करना विफल रहा।'));
+      showToast({ type: 'error', title: t('Bulk issue failed.', 'थोक जारी करना विफल रहा।') });
     },
   });
 
@@ -443,7 +441,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
       );
       triggerDataUrlDownload(url, `${cert.serial_number}_${cert.recipient_name.replace(/\s+/g, '_')}.png`);
     } catch {
-      toast.error(t('PNG export failed.', 'PNG एक्सपोर्ट विफल रहा।'));
+      showToast({ type: 'error', title: t('PNG export failed.', 'PNG एक्सपोर्ट विफल रहा।') });
     }
   };
 
@@ -493,9 +491,9 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
       dl.click();
       document.body.removeChild(dl);
       window.setTimeout(() => URL.revokeObjectURL(dl.href), 1500);
-      toast.success(`${Math.min(rows.length, 60)} ${t('certificates packed into ZIP', 'प्रमाणपत्र ZIP में डाउनलोड हुए')}`);
+      showToast({ type: 'success', title: `${Math.min(rows.length, 60)} ${t('certificates packed into ZIP', 'प्रमाणपत्र ZIP में डाउनलोड हुए')}` });
     } catch {
-      toast.error(t('ZIP generation failed.', 'ZIP बनाने में त्रुटि हुई।'));
+      showToast({ type: 'error', title: t('ZIP generation failed.', 'ZIP बनाने में त्रुटि हुई।') });
     } finally {
       setZipBusy(false);
     }
@@ -508,7 +506,7 @@ function CertificatesWorkspace({ scope }: { scope: string }) {
     reader.onload = () => {
       const parsed = parseCsvRecipients(String(reader.result || ''));
       setCsvRecipients(parsed);
-      toast.success(`${parsed.length} ${t('rows imported from CSV', 'पंक्तियाँ CSV से लोड हुईं')}`);
+      showToast({ type: 'success', title: `${parsed.length} ${t('rows imported from CSV', 'पंक्तियाँ CSV से लोड हुईं')}` });
     };
     reader.readAsText(file);
   };

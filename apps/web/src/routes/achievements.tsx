@@ -26,7 +26,7 @@ import {
   VFTextarea,
 } from '@vidyafloww/ui';
 import { Plus, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../layouts/ToastContainer';
 import { useTranslation } from '../hooks/useTranslation';
 
 export const Route = createFileRoute('/achievements')({
@@ -86,17 +86,17 @@ function AchievementsPage() {
 
   const handleSave = async () => {
     if (!form.title.trim() || !form.recipient_name.trim()) {
-      toast.error(tr('Title and recipient name are required.', 'शीर्षक और नाम आवश्यक हैं।'));
+      showToast({ type: 'error', title: tr('Title and recipient name are required.', 'शीर्षक और नाम आवश्यक हैं।') });
       return;
     }
     try {
       await apiClient.post('/campus-life/achievements/', form);
-      toast.success(tr('Achievement added.', 'उपलब्धि जोड़ी गई।'));
+      showToast({ type: 'success', title: tr('Achievement added.', 'उपलब्धि जोड़ी गई।') });
       setIsOpen(false);
       setForm({ title: '', recipient_type: 'student', recipient_name: '', class_or_dept: '', category: 'Academic', level: 'school', award_rank: '1st Place', event_name: '', achieved_date: new Date().toISOString().slice(0, 10), notes: '' });
       await queryClient.invalidateQueries({ queryKey: ['campus-life-achievements'] });
     } catch {
-      toast.error(tr('Could not save achievement.', 'उपलब्धि सहेजी नहीं जा सकी।'));
+      showToast({ type: 'error', title: tr('Could not save achievement.', 'उपलब्धि सहेजी नहीं जा सकी।') });
     }
   };
 
@@ -104,11 +104,11 @@ function AchievementsPage() {
     if (!deleteId) return;
     try {
       await apiClient.delete(`/campus-life/achievements/${deleteId}/`);
-      toast.success(tr('Achievement removed.', 'रिकॉर्ड हटाया गया।'));
+      showToast({ type: 'success', title: tr('Achievement removed.', 'रिकॉर्ड हटाया गया।') });
       setDeleteId(null);
       await queryClient.invalidateQueries({ queryKey: ['campus-life-achievements'] });
     } catch {
-      toast.error(tr('Could not delete achievement.', 'रिकॉर्ड हटाया नहीं जा सका।'));
+      showToast({ type: 'error', title: tr('Could not delete achievement.', 'रिकॉर्ड हटाया नहीं जा सका।') });
     }
   };
 

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { showToast } from '../../layouts/ToastContainer';
 import {
   VFBadge,
   VFButton,
@@ -75,17 +75,35 @@ export function ExamResultsAndTemplatesPanel({
   const runsQuery = useQuery({
     queryKey: ['examinations', 'consolidated-results'],
     enabled: mode === 'consolidated',
-    queryFn: async () => extractApiList<ConsolidatedRunRow>(await apiClient.get('/api/v1/examinations/consolidated-results/')),
+    queryFn: async ({ signal }) =>
+      extractApiList<ConsolidatedRunRow>(
+        await apiClient.get('/api/v1/examinations/consolidated-results/', {
+          signal,
+          params: { page_size: 100 },
+        }),
+      ),
   });
   const resultTypesQuery = useQuery({
     queryKey: ['examinations', 'result-types'],
     enabled: mode === 'consolidated',
-    queryFn: async () => extractApiList<ResultTypeLite>(await apiClient.get('/api/v1/examinations/result-types/')),
+    queryFn: async ({ signal }) =>
+      extractApiList<ResultTypeLite>(
+        await apiClient.get('/api/v1/examinations/result-types/', {
+          signal,
+          params: { page_size: 100 },
+        }),
+      ),
   });
   const formulasQuery = useQuery({
     queryKey: ['examinations', 'result-formulas'],
     enabled: mode === 'consolidated',
-    queryFn: async () => extractApiList<FormulaLite>(await apiClient.get('/api/v1/examinations/result-formulas/')),
+    queryFn: async ({ signal }) =>
+      extractApiList<FormulaLite>(
+        await apiClient.get('/api/v1/examinations/result-formulas/', {
+          signal,
+          params: { page_size: 100 },
+        }),
+      ),
   });
 
   const [runCode, setRunCode] = React.useState('');
@@ -127,9 +145,9 @@ export function ExamResultsAndTemplatesPanel({
       if (dryRun) {
         setConsolPreview(data);
         setActiveRunResult(data?.results_json || []);
-        toast.success(tr('Preview ready. Review the summary and student table before saving.', 'पूर्वावलोकन तैयार है। सहेजने से पहले समीक्षा करें।'));
+        showToast({ type: 'success', title: tr('Preview ready. Review the summary and student table before saving.', 'पूर्वावलोकन तैयार है। सहेजने से पहले समीक्षा करें।') });
       } else {
-        toast.success(tr('Consolidated result run saved.', 'समेकित परिणाम रन सहेजा गया।'));
+        showToast({ type: 'success', title: tr('Consolidated result run saved.', 'समेकित परिणाम रन सहेजा गया।') });
         setRunCode('');
         setRunName('');
         setConsolPreview(null);
@@ -137,7 +155,8 @@ export function ExamResultsAndTemplatesPanel({
         qc.invalidateQueries({ queryKey: ['examinations', 'consolidated-results'] });
       }
     },
-    onError: (err: any) => toast.error(err?.response?.data?.message || tr('Consolidation run failed.', 'समेकित रन विफल।')),
+    onError: (err: any) =>
+      showToast({ type: 'error', title: err?.response?.data?.message || tr('Consolidation run failed.', 'समेकित रन विफल।') }),
   });
 
   const togglePublishMutation = useMutation({
@@ -160,9 +179,10 @@ export function ExamResultsAndTemplatesPanel({
     },
     onSuccess: (data) => {
       setDynOutput({ results: data.results || [], summary: data.summary || {} });
-      toast.success(tr('Dynamic consolidation computed.', 'डायनामिक समेकन तैयार है।'));
+      showToast({ type: 'success', title: tr('Dynamic consolidation computed.', 'डायनामिक समेकन तैयार है।') });
     },
-    onError: (err: any) => toast.error(err?.response?.data?.message || tr('Dynamic consolidation failed.', 'डायनामिक समेकन विफल।')),
+    onError: (err: any) =>
+      showToast({ type: 'error', title: err?.response?.data?.message || tr('Dynamic consolidation failed.', 'डायनामिक समेकन विफल।') }),
   });
 
   // ── 2. Batch Admit Cards ──
@@ -184,16 +204,23 @@ export function ExamResultsAndTemplatesPanel({
     },
     onSuccess: (data) => {
       setAdmitBatch({ examination: data.examination, template: data.template, cards: data.cards || [] });
-      toast.success(tr(`Generated ${data.count ?? 0} admit card(s).`, `${data.count ?? 0} प्रवेश पत्र तैयार हैं।`));
+      showToast({ type: 'success', title: tr(`Generated ${data.count ?? 0} admit card(s).`, `${data.count ?? 0} प्रवेश पत्र तैयार हैं।`) });
     },
-    onError: (err: any) => toast.error(err?.response?.data?.message || tr('Batch admit card generation failed.', 'प्रवेश पत्र जनरेट विफल।')),
+    onError: (err: any) =>
+      showToast({ type: 'error', title: err?.response?.data?.message || tr('Batch admit card generation failed.', 'प्रवेश पत्र जनरेट विफल।') }),
   });
 
   // ── 3. Editable Document Templates ──
   const templatesQuery = useQuery({
     queryKey: ['examinations', 'document-templates'],
     enabled: mode === 'templates',
-    queryFn: async () => extractApiList<DocumentTemplateRow>(await apiClient.get('/api/v1/examinations/document-templates/')),
+    queryFn: async ({ signal }) =>
+      extractApiList<DocumentTemplateRow>(
+        await apiClient.get('/api/v1/examinations/document-templates/', {
+          signal,
+          params: { page_size: 100 },
+        }),
+      ),
   });
 
   const [tplType, setTplType] = React.useState<DocumentTemplateRow['template_type']>('hall_ticket');
@@ -222,10 +249,11 @@ export function ExamResultsAndTemplatesPanel({
         is_default: tplDefault,
       }),
     onSuccess: () => {
-      toast.success(tr('Document template saved.', 'दस्तावेज़ टेम्पलेट सहेजा गया।'));
+      showToast({ type: 'success', title: tr('Document template saved.', 'दस्तावेज़ टेम्पलेट सहेजा गया।') });
       qc.invalidateQueries({ queryKey: ['examinations', 'document-templates'] });
     },
-    onError: (err: any) => toast.error(err?.response?.data?.message || tr('Failed to save template.', 'टेम्पलेट सहेजने में विफल।')),
+    onError: (err: any) =>
+      showToast({ type: 'error', title: err?.response?.data?.message || tr('Failed to save template.', 'टेम्पलेट सहेजने में विफल।') }),
   });
 
   const deleteTemplateMutation = useMutation({
@@ -355,6 +383,14 @@ export function ExamResultsAndTemplatesPanel({
                 </div>
               </div>
             )}
+            {runsQuery.isError && (
+              <div role="alert" className="p-2.5 rounded-[4px] border border-border flex items-center justify-between gap-2 text-xs text-destructive">
+                <span>{tr('Could not load consolidated runs.', 'समेकित रन लोड नहीं हो सके।')}</span>
+                <VFButton size="sm" variant="outline" className="h-8 rounded-[4px]" onClick={() => void runsQuery.refetch()}>
+                  {tr('Retry', 'पुनः प्रयास')}
+                </VFButton>
+              </div>
+            )}
             <VFDataTable<ConsolidatedRunRow>
               data={runsQuery.data || []}
               showSearch={false}
@@ -363,13 +399,14 @@ export function ExamResultsAndTemplatesPanel({
                 { accessorKey: 'code', header: tr('Code', 'कोड'), cell: (r) => <span className="font-mono text-xs">{r.code}</span> },
                 { accessorKey: 'name', header: tr('Name', 'नाम'), cell: (r) => <span className="text-xs font-medium">{r.name}</span> },
                 {
-                  accessorKey: 'summary',
-                  header: tr('Stats', 'आँकड़े'),
-                  cell: (r) => (
-                    <span className="text-xs text-muted-foreground">
-                      {r.summary_json?.total_students ?? 0} stu · Avg {r.summary_json?.average_pct ?? 0}%
-                    </span>
-                  ),
+                  accessorKey: 'total_students',
+                  header: tr('Students', 'छात्र'),
+                  cell: (r) => <span className="font-mono text-xs text-muted-foreground">{r.summary_json?.total_students ?? 0}</span>,
+                },
+                {
+                  accessorKey: 'average_pct',
+                  header: tr('Avg %', 'औसत %'),
+                  cell: (r) => <span className="font-mono text-xs font-bold">{r.summary_json?.average_pct ?? 0}%</span>,
                 },
                 {
                   accessorKey: 'actions',
@@ -591,6 +628,14 @@ export function ExamResultsAndTemplatesPanel({
             {tr('Save Template', 'टेम्पलेट सहेजें')}
           </VFButton>
 
+          {templatesQuery.isError && (
+            <div role="alert" className="p-2.5 rounded-[4px] border border-border flex items-center justify-between gap-2 text-xs text-destructive">
+              <span>{tr('Could not load document templates.', 'टेम्पलेट लोड नहीं हो सके।')}</span>
+              <VFButton size="sm" variant="outline" className="h-8 rounded-[4px]" onClick={() => void templatesQuery.refetch()}>
+                {tr('Retry', 'पुनः प्रयास')}
+              </VFButton>
+            </div>
+          )}
           <VFDataTable<DocumentTemplateRow>
             data={templatesQuery.data || []}
             showSearch={false}

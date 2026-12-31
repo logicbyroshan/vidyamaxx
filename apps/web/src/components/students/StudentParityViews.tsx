@@ -46,6 +46,7 @@ import {
 import type { BasicStudentRow } from './StudentSubViews';
 import { printHtmlViaIframe } from '../profile/types';
 import { useTranslation } from '../../hooks/useTranslation';
+import { showToast } from '../../layouts/ToastContainer';
 import {
   confirmAction,
   showCompletionModal,
@@ -1073,7 +1074,7 @@ export function StudentBulkUpdateView({
 }
 
 // ============================================================================
-// 3. Students / Activity: Generate Roll Numbers
+// 3. Students / Activity: Generate Roll Numbers (Auto + Manual + Duplicate Check)
 // ============================================================================
 
 interface RollPreviewItem {
@@ -1081,8 +1082,10 @@ interface RollPreviewItem {
   admission_number: string;
   full_name: string;
   class_section_label: string;
+  section_group?: string;
   previous_roll_number: string;
   new_roll_number: string;
+  has_duplicate?: boolean;
 }
 
 export function StudentRollNumberView({ onUpdated }: { onUpdated?: () => void }) {
@@ -1093,7 +1096,7 @@ export function StudentRollNumberView({ onUpdated }: { onUpdated?: () => void })
   const [sessionId, setSessionId] = React.useState('');
   const [classId, setClassId] = React.useState('');
   const [sectionId, setSectionId] = React.useState('');
-  const [sortBy, setSortBy] = React.useState<'name' | 'admission_number' | 'existing'>('name');
+  const [sortBy, setSortBy] = React.useState<'name' | 'admission_number' | 'existing' | 'manual'>('name');
   const [prefix, setPrefix] = React.useState('');
   const [startNum, setStartNum] = React.useState('1');
   const [padding, setPadding] = React.useState('2');
@@ -1101,6 +1104,8 @@ export function StudentRollNumberView({ onUpdated }: { onUpdated?: () => void })
   const [step, setStep] = React.useState<'configure' | 'review'>('configure');
   const [loading, setLoading] = React.useState(false);
   const [previewRows, setPreviewRows] = React.useState<RollPreviewItem[]>([]);
+  const [manualEdits, setManualEdits] = React.useState<Record<string, string>>({});
+  const [inlineEditActive, setInlineEditActive] = React.useState(false);
 
   const sessionsQuery = useQuery({
     queryKey: ['roll-gen-sessions'],
@@ -1123,66 +1128,161 @@ export function StudentRollNumberView({ onUpdated }: { onUpdated?: () => void })
     [classesQuery.data, classId]
   );
 
+  // Live duplicate detection per section group
+  const effectiveRows = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    const withValues = previewRows.map((row) => {
+      const proposed =
+        inlineEditActive || sortBy === 'manual'
+          ? (manualEdits[row.student_id] ?? row.new_roll_number ?? '').trim()
+          : (row.new_roll_number ?? '').trim();
+      const group = perSection && !sectionId ? (row.section_group || row.class_section_label || 'ALL') : 'ALL';
+      if (proposed) {
+        const key = `${group}::${proposed.toLowerCase()}`;
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
+      return { ...row, proposed, group };
+    });
+    return withValues.map((r) => {
+      const key = `${r.group}::${r.proposed.toLowerCase()}`;
+      const isDuplicate = Boolean(r.proposed) && (counts.get(key) || 0) > 1;
+      return { ...r, isDuplicate };
+    });
+  }, [previewRows, manualEdits, inlineEditActive, sortBy, perSection, sectionId]);
+
+  const duplicateCount = React.useMemo(
+    () => effectiveRows.filter((r) => r.isDuplicate).length,
+    [effectiveRows]
+  );
+
+  const duplicateRollLabels = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const r of effectiveRows) {
+      if (r.isDuplicate && r.proposed) set.add(r.proposed);
+    }
+    return Array.from(set);
+  }, [effectiveRows]);
+
   const runGenerate = async (dryRun: boolean) => {
     if (!classId && !sectionId) {
-      showErrorModal({
+      showToast({
+        type: 'warning',
         title: t('Class Required', 'कक्षा आवश्यक'),
-        description: t('Select a class (and optionally a section) to generate roll numbers.', 'रोल नंबर बनाने के लिए कक्षा चुनें।'),
+        description: t('Select a class (and optionally a section) first.', 'पहले कक्षा (और वैकल्पिक रूप से सेक्शन) चुनें।'),
       });
       return;
     }
+
+    const useManualCommit = !dryRun && (sortBy === 'manual' || inlineEditActive);
+    if (!dryRun && duplicateCount > 0) {
+      showToast({
+        type: 'error',
+        title: t('Duplicate Roll Numbers', 'डुप्लिकेट रोल नंबर'),
+        description: t(
+          `Resolve duplicate value(s): ${duplicateRollLabels.slice(0, 4).join(', ')}`,
+          `इन डुप्लिकेट रोल नंबर को ठीक करें: ${duplicateRollLabels.slice(0, 4).join(', ')}`
+        ),
+      });
+      return;
+    }
+
     if (!dryRun) {
       const ok = await confirmAction({
-        title: t('Assign Roll Numbers?', 'रोल नंबर सहेजें?'),
-        description: t(
-          `Apply generated roll numbers starting at ${Math.max(1, Number(startNum) || 1)} to this class${sectionId ? ' section' : ''}.`,
-          `चुनी हुई कक्षा में ${Math.max(1, Number(startNum) || 1)} से नए रोल नंबर सहेजे जाएँगे।`
-        ),
+        title: t('Save Roll Numbers?', 'रोल नंबर सहेजें?'),
+        description: useManualCommit
+          ? t(
+              `Persist ${effectiveRows.filter((r) => r.proposed !== (r.previous_roll_number || '')).length} roll number change(s) to student records and enrollments.`,
+              `छात्र रिकॉर्ड एवं नामांकन में ${effectiveRows.filter((r) => r.proposed !== (r.previous_roll_number || '')).length} रोल नंबर बदलाव सहेजे जाएँगे।`
+            )
+          : t(
+              `Apply generated roll numbers starting at ${Math.max(1, Number(startNum) || 1)} to this class${sectionId ? ' section' : ''}.`,
+              `चुनी हुई कक्षा में ${Math.max(1, Number(startNum) || 1)} से नए रोल नंबर सहेजे जाएँगे।`
+            ),
         confirmLabel: t('Save Roll Numbers', 'रोल नंबर सहेजें'),
         cancelLabel: t('Cancel', 'रद्द करें'),
         variant: 'warning',
       });
       if (!ok) return;
     }
+
     setLoading(true);
     try {
-      const res = await apiClient.post(ROLL_GEN_URL, {
+      const payload: Record<string, unknown> = {
         academic_session_id: sessionId || null,
         grade_class_id: classId || null,
         section_id: sectionId || null,
-        sort_by: sortBy,
+        sort_by: useManualCommit ? 'manual' : sortBy,
         prefix: prefix.trim(),
         start: Math.max(1, Number(startNum) || 1),
         padding: Math.max(0, Math.min(6, Number(padding) || 0)),
         per_section: perSection,
         dry_run: dryRun,
-      });
+      };
+      if (useManualCommit) {
+        payload.assignments = effectiveRows.map((r) => ({
+          student_id: r.student_id,
+          roll_number: r.proposed,
+        }));
+      }
+
+      const res = await apiClient.post(ROLL_GEN_URL, payload);
       const data = res.data?.data || res.data;
       const items: RollPreviewItem[] = data.items || data.assignments || data.results || [];
-      setPreviewRows(items);
+
       if (dryRun) {
+        setPreviewRows(items);
+        const initEdits: Record<string, string> = {};
+        for (const it of items) {
+          initEdits[it.student_id] = it.new_roll_number || '';
+        }
+        setManualEdits(initEdits);
+        setInlineEditActive(sortBy === 'manual');
         setStep('review');
+        showToast({
+          type: (data.duplicate_count || 0) > 0 ? 'warning' : 'info',
+          title: t('Preview Ready', 'पूर्वावलोकन तैयार'),
+          description: t(
+            `Loaded ${items.length} student(s)${(data.duplicate_count || 0) > 0 ? ` — ${data.duplicate_count} duplicate(s) found.` : '.'}`,
+            `${items.length} छात्र लोड हुए।`
+          ),
+        });
       } else {
+        const updated = Number(data.updated_count ?? 0);
+        showToast({
+          type: 'success',
+          title: t('Roll Numbers Saved', 'रोल नंबर सहेजे गए'),
+          description: t(
+            `Updated ${updated} of ${data.total_students ?? items.length} student(s).`,
+            `${data.total_students ?? items.length} में से ${updated} छात्र अपडेट किए गए।`
+          ),
+        });
         showCompletionModal({
-          title: t('Roll Numbers Generated', 'रोल नंबर सहेजे गए'),
-          description: t(`Assigned roll numbers to ${data.updated_count ?? data.total_students ?? 0} student(s).`, `रोल नंबर सफलतापूर्वक अपडेट किए गए।`),
+          title: t('Roll Numbers Saved', 'रोल नंबर सहेजे गए'),
+          description: t(
+            `Persisted roll numbers for ${data.total_students ?? items.length} student(s) (${updated} updated).`,
+            `${updated} छात्रों के रोल नंबर सफलतापूर्वक अपडेट किए गए।`
+          ),
         });
         setPreviewRows([]);
+        setManualEdits({});
+        setInlineEditActive(false);
         setStep('configure');
         onUpdated?.();
       }
     } catch (err) {
+      const msg = getErrMsg(err, 'Could not generate roll numbers.');
+      showToast({ type: 'error', title: t('Roll Number Error', 'रोल नंबर त्रुटि'), description: msg });
       showErrorModal({
         title: t('Generation Failed', 'प्रक्रिया विफल'),
-        description: getErrMsg(err, 'Could not generate roll numbers.'),
+        description: msg,
       });
     } finally {
       setLoading(false);
     }
   };
 
-  const changedCount = previewRows.filter(
-    (r) => String(r.previous_roll_number || '') !== String(r.new_roll_number || '')
+  const changedCount = effectiveRows.filter(
+    (r) => String(r.previous_roll_number || '') !== String(r.proposed || '')
   ).length;
 
   return (
@@ -1190,17 +1290,24 @@ export function StudentRollNumberView({ onUpdated }: { onUpdated?: () => void })
       <div className="flex items-center justify-between gap-2 px-3 py-2 border border-border rounded-[4px] bg-slate-50/80 shrink-0">
         <div className="flex items-center gap-2 text-xs font-medium">
           <VFBadge variant={step === 'configure' ? 'info' : 'success'}>
-            {t('1. Configure Rules', '1. नियम सेट करें')}
+            {t('1. Configure Mode', '1. मोड एवं नियम')}
           </VFBadge>
           <span className="text-slate-400">→</span>
           <VFBadge variant={step === 'review' ? 'info' : 'outline'}>
-            {t('2. Review & Confirm', '2. समीक्षा एवं पुष्टि')}
+            {t('2. Preview, Edit & Save', '2. पूर्वावलोकन एवं सहेजें')}
           </VFBadge>
         </div>
         {step === 'review' && (
-          <span className="text-xs text-slate-600">
-            {changedCount} / {previewRows.length} {t('roll number(s) will change', 'रोल नंबर बदलेंगे')}
-          </span>
+          <div className="flex items-center gap-2 text-xs">
+            {duplicateCount > 0 && (
+              <VFBadge variant="danger">
+                {duplicateCount} {t('duplicate(s)', 'डुप्लिकेट')}
+              </VFBadge>
+            )}
+            <span className="text-slate-700 font-semibold">
+              {changedCount} / {effectiveRows.length} {t('will change', 'बदलेंगे')}
+            </span>
+          </div>
         )}
       </div>
 
@@ -1241,20 +1348,22 @@ export function StudentRollNumberView({ onUpdated }: { onUpdated?: () => void })
             ]}
           />
           <VFSelect
-            label={t('Sort Order', 'क्रम')}
+            label={t('Assignment Mode', 'निर्धारण मोड')}
             size="sm"
             value={sortBy}
             onChange={(e) => setSortBy(String(e.target.value) as typeof sortBy)}
             options={[
-              { value: 'name', label: t('Student Name (A-Z)', 'नाम (A-Z)') },
+              { value: 'name', label: t('Alphabetical (A-Z)', 'वर्णमाला (A-Z)') },
               { value: 'admission_number', label: t('Admission Number', 'प्रवेश क्रमांक') },
-              { value: 'existing', label: t('Existing Roll', 'वर्तमान रोल') },
+              { value: 'existing', label: t('Existing Order', 'वर्तमान क्रम') },
+              { value: 'manual', label: t('Manual Edit', 'मैनुअल संपादन') },
             ]}
           />
           <VFInput
             label={t('Prefix', 'उपसर्ग')}
             className="h-8 rounded-[4px] font-mono"
             placeholder="e.g. 10A-"
+            disabled={sortBy === 'manual'}
             value={prefix}
             onChange={(e) => setPrefix(e.target.value)}
           />
@@ -1263,6 +1372,7 @@ export function StudentRollNumberView({ onUpdated }: { onUpdated?: () => void })
             type="number"
             min={1}
             className="h-8 rounded-[4px]"
+            disabled={sortBy === 'manual'}
             value={startNum}
             onChange={(e) => setStartNum(e.target.value)}
           />
@@ -1272,6 +1382,7 @@ export function StudentRollNumberView({ onUpdated }: { onUpdated?: () => void })
             min={0}
             max={6}
             className="h-8 rounded-[4px]"
+            disabled={sortBy === 'manual'}
             value={padding}
             onChange={(e) => setPadding(e.target.value)}
           />
@@ -1280,10 +1391,12 @@ export function StudentRollNumberView({ onUpdated }: { onUpdated?: () => void })
           <VFCheckbox
             checked={perSection}
             onChange={(e) => setPerSection(e.target.checked)}
-            label={t('Restart numbering per section', 'प्रत्येक सेक्शन में पुनः प्रारंभ करें')}
+            label={t('Scope numbering & duplicate checks per section', 'प्रत्येक सेक्शन में अलग क्रम व डुप्लिकेट जाँच')}
           />
           <VFButton size="sm" className="h-8 rounded-[4px]" isLoading={loading} onClick={() => void runGenerate(true)}>
-            {t('Preview Roll Numbers', 'रोल नंबर पूर्वावलोकन')}
+            {sortBy === 'manual'
+              ? t('Load Students to Edit', 'संपादन हेतु छात्र लोड करें')
+              : t('Preview Roll Numbers', 'रोल नंबर पूर्वावलोकन')}
           </VFButton>
         </div>
       </VFCard>
@@ -1292,31 +1405,48 @@ export function StudentRollNumberView({ onUpdated }: { onUpdated?: () => void })
       <VFCard className="flex-1 min-h-0 flex flex-col rounded-[4px]" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
         {step === 'review' && (
           <div className="p-2.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 flex-wrap shrink-0">
-            <div className="text-xs text-slate-700 font-medium">
-              {t('Review proposed roll numbers before saving:', 'सहेजने से पहले प्रस्तावित रोल नंबर की समीक्षा करें:')}
+            <div className="flex items-center gap-2 flex-wrap text-xs text-slate-700 font-medium">
+              <span>{t('Review proposed roll numbers before saving:', 'सहेजने से पहले प्रस्तावित रोल नंबर की समीक्षा करें:')}</span>
+              {sortBy !== 'manual' && (
+                <VFCheckbox
+                  checked={inlineEditActive}
+                  onChange={(e) => setInlineEditActive(e.target.checked)}
+                  label={t('Allow manual tweaks', 'मैनुअल बदलाव')}
+                />
+              )}
             </div>
             <div className="flex items-center gap-2">
               <VFButton size="sm" variant="outline" className="h-8 rounded-[4px]" onClick={() => setStep('configure')}>
-                {t('Back to Edit', 'वापस संपादित करें')}
+                {t('Back to Rules', 'वापस नियम')}
               </VFButton>
               <VFButton
                 size="sm"
                 className="h-8 rounded-[4px]"
                 leftIcon={<Hash className="h-3.5 w-3.5" />}
                 isLoading={loading}
-                disabled={previewRows.length === 0}
+                disabled={effectiveRows.length === 0 || duplicateCount > 0}
                 onClick={() => void runGenerate(false)}
               >
-                {t('Confirm & Apply', 'पुष्टि करें और लागू करें')}
+                {t('Confirm & Save', 'पुष्टि करें और सहेजें')}
               </VFButton>
             </div>
           </div>
         )}
-        {previewRows.length === 0 ? (
+
+        {step === 'review' && duplicateCount > 0 && (
+          <div className="px-3 py-2 border-b border-rose-200 bg-rose-50 text-xs text-rose-800 font-semibold shrink-0">
+            {t(
+              `Duplicate roll numbers detected (${duplicateRollLabels.join(', ')}). Fix highlighted rows before saving.`,
+              `डुप्लिकेट रोल नंबर मिले (${duplicateRollLabels.join(', ')})। सहेजने से पहले लाल पंक्तियाँ ठीक करें।`
+            )}
+          </div>
+        )}
+
+        {effectiveRows.length === 0 ? (
           <VFEmptyState
             icon={<Hash className="h-8 w-8 text-slate-400" />}
             title={t('No Roll Preview Yet', 'अभी कोई पूर्वावलोकन नहीं')}
-            description={t('Select a class and click Preview Roll Numbers to inspect generated roll numbers.', 'कक्षा चुनें और रोल नंबर देखने के लिए पूर्वावलोकन पर क्लिक करें।')}
+            description={t('Select a class and mode (Alphabetical, Admission Number, or Manual), then click Preview.', 'कक्षा और मोड चुनें, फिर पूर्वावलोकन पर क्लिक करें।')}
           />
         ) : (
           <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1">
@@ -1327,27 +1457,51 @@ export function StudentRollNumberView({ onUpdated }: { onUpdated?: () => void })
                 <VFTableHeaderCell sticky>{t('Class-Sec', 'कक्षा-सेक्शन')}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky align="center">{t('Current Roll', 'वर्तमान रोल')}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky align="center">{t('Proposed Roll', 'प्रस्तावित रोल')}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky align="center">{t('Change', 'बदलाव')}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky align="center">{t('Status', 'स्थिति')}</VFTableHeaderCell>
               </VFTableRow>
             </VFTableHead>
             <VFTableBody>
-              {previewRows.map((row) => {
-                const isChanged = String(row.previous_roll_number || '') !== String(row.new_roll_number || '');
+              {effectiveRows.map((row) => {
+                const isChanged = String(row.previous_roll_number || '') !== String(row.proposed || '');
+                const editable = sortBy === 'manual' || inlineEditActive;
                 return (
-                  <VFTableRow key={row.student_id}>
+                  <VFTableRow key={row.student_id} className={row.isDuplicate ? 'bg-rose-50/70' : undefined}>
                     <VFTableCell className="font-mono text-xs">{row.admission_number}</VFTableCell>
                     <VFTableCell className="font-semibold text-slate-900">{row.full_name}</VFTableCell>
                     <VFTableCell className="text-xs">{row.class_section_label}</VFTableCell>
                     <VFTableCell align="center" className="font-mono text-xs text-slate-500">
                       {row.previous_roll_number || '—'}
                     </VFTableCell>
-                    <VFTableCell align="center" className="font-mono text-xs font-bold text-blue-700">
-                      {row.new_roll_number}
+                    <VFTableCell align="center">
+                      {editable ? (
+                        <input
+                          type="text"
+                          maxLength={20}
+                          value={manualEdits[row.student_id] ?? row.proposed}
+                          onChange={(e) =>
+                            setManualEdits((prev) => ({ ...prev, [row.student_id]: e.target.value }))
+                          }
+                          aria-label={`Roll number for ${row.full_name}`}
+                          className={`h-7 w-28 px-2 text-center font-mono text-xs font-bold rounded-[4px] border bg-white focus:outline-none focus:ring-1 ${
+                            row.isDuplicate
+                              ? 'border-rose-500 text-rose-700 focus:ring-rose-500'
+                              : 'border-slate-300 text-blue-700 focus:ring-primary'
+                          }`}
+                        />
+                      ) : (
+                        <span className={`font-mono text-xs font-bold ${row.isDuplicate ? 'text-rose-700' : 'text-blue-700'}`}>
+                          {row.proposed || '—'}
+                        </span>
+                      )}
                     </VFTableCell>
                     <VFTableCell align="center">
-                      <VFBadge variant={isChanged ? 'info' : 'outline'}>
-                        {isChanged ? t('Updated', 'बदला') : t('Unchanged', 'अपरिवर्तित')}
-                      </VFBadge>
+                      {row.isDuplicate ? (
+                        <VFBadge variant="danger">{t('Duplicate', 'डुप्लिकेट')}</VFBadge>
+                      ) : isChanged ? (
+                        <VFBadge variant="info">{t('Updated', 'बदला')}</VFBadge>
+                      ) : (
+                        <VFBadge variant="outline">{t('Unchanged', 'अपरिवर्तित')}</VFBadge>
+                      )}
                     </VFTableCell>
                   </VFTableRow>
                 );
@@ -1361,10 +1515,32 @@ export function StudentRollNumberView({ onUpdated }: { onUpdated?: () => void })
 }
 
 // ============================================================================
-// 4. Students / Activity: Student Gate-Pass Issue & Exit
+// 4. Students / Activity: Student Gate-Pass Issue, Lookup, Exit & Return
 // ============================================================================
 
-export function StudentGatePassView({ students }: { students: BasicStudentRow[] }) {
+interface GatePassStudentOption {
+  id: string;
+  admission_number: string;
+  full_name: string;
+  class_section_label: string;
+  primary_guardian_name?: string;
+  guardian_phone?: string;
+  status: string;
+}
+
+function formatGateTimestamp(val: string | null): string {
+  if (!val) return '—';
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return val;
+  return d.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export function StudentGatePassView({ students: _students }: { students: BasicStudentRow[] }) {
   const { lang } = useTranslation();
   const hi = lang === 'hi';
   const t = (en: string, h: string) => (hi ? h : en);
@@ -1373,8 +1549,15 @@ export function StudentGatePassView({ students }: { students: BasicStudentRow[] 
 
   const [search, setSearch] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState('');
+  const [dateFilter, setDateFilter] = React.useState('');
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+
+  // Live student lookup (not restricted to page-1 paginated prop!)
+  const [studentQueryText, setStudentQueryText] = React.useState('');
+  const [selectedStudent, setSelectedStudent] = React.useState<GatePassStudentOption | null>(null);
+  const [pickupVerified, setPickupVerified] = React.useState(false);
+
   const [form, setForm] = React.useState({
     student_id: '',
     pass_type: 'early_exit',
@@ -1382,15 +1565,17 @@ export function StudentGatePassView({ students }: { students: BasicStudentRow[] 
     pickup_person_name: '',
     pickup_relation: 'Parent',
     pickup_phone: '',
+    expected_exit_at: '',
     expected_return_at: '',
     remarks: '',
   });
 
   const passesQuery = useQuery({
-    queryKey: ['student-gate-passes', statusFilter, search],
+    queryKey: ['student-gate-passes', statusFilter, dateFilter, search],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (statusFilter) params.set('status', statusFilter);
+      if (dateFilter) params.set('date', dateFilter);
       if (search.trim()) params.set('search', search.trim());
       const res = await apiClient.get(`${GATE_PASS_URL}?${params.toString()}`);
       return {
@@ -1400,38 +1585,79 @@ export function StudentGatePassView({ students }: { students: BasicStudentRow[] 
     },
   });
 
+  const studentLookupQuery = useQuery({
+    queryKey: ['gate-pass-student-lookup', studentQueryText],
+    enabled: drawerOpen && studentQueryText.trim().length >= 2,
+    queryFn: async () => {
+      const res = await apiClient.get(API_ENDPOINTS.STUDENTS.LIST, {
+        params: { search: studentQueryText.trim(), status: 'active', page_size: 15 },
+      });
+      return extractApiList<GatePassStudentOption>(res);
+    },
+  });
+
+  const resetIssueForm = () => {
+    setSelectedStudent(null);
+    setStudentQueryText('');
+    setPickupVerified(false);
+    setForm({
+      student_id: '',
+      pass_type: 'early_exit',
+      reason: '',
+      pickup_person_name: '',
+      pickup_relation: 'Parent',
+      pickup_phone: '',
+      expected_exit_at: '',
+      expected_return_at: '',
+      remarks: '',
+    });
+  };
+
   const handleIssue = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.student_id || !form.reason.trim() || !form.pickup_person_name.trim()) return;
+    if (!form.student_id || !form.reason.trim() || !form.pickup_person_name.trim()) {
+      showToast({
+        type: 'warning',
+        title: t('Missing Details', 'जानकारी अधूरी'),
+        description: t('Select a student and provide pickup person and reason.', 'छात्र, लेने वाले व्यक्ति और कारण भरें।'),
+      });
+      return;
+    }
+    if (!pickupVerified) {
+      showToast({
+        type: 'warning',
+        title: t('Verification Required', 'सत्यापन आवश्यक'),
+        description: t('Confirm guardian/pickup person identity verification before issuing.', 'पास जारी करने से पहले अभिभावक पहचान सत्यापित करें।'),
+      });
+      return;
+    }
     setSaving(true);
     try {
-      await apiClient.post(GATE_PASS_URL, {
+      const verificationNote = `[Verified Pickup ID: ${form.pickup_person_name.trim()}${form.pickup_phone.trim() ? ` / ${form.pickup_phone.trim()}` : ''}]`;
+      const combinedRemarks = [verificationNote, form.remarks.trim()].filter(Boolean).join(' ');
+      const res = await apiClient.post(GATE_PASS_URL, {
         ...form,
         reason: form.reason.trim(),
         pickup_person_name: form.pickup_person_name.trim(),
-        expected_return_at: form.expected_return_at || null,
+        expected_exit_at: form.expected_exit_at ? new Date(form.expected_exit_at).toISOString() : null,
+        expected_return_at: form.expected_return_at ? new Date(form.expected_return_at).toISOString() : null,
+        remarks: combinedRemarks,
       });
+      const created = res.data?.data as GatePassRow | undefined;
       setDrawerOpen(false);
-      setForm({
-        student_id: '',
-        pass_type: 'early_exit',
-        reason: '',
-        pickup_person_name: '',
-        pickup_relation: 'Parent',
-        pickup_phone: '',
-        expected_return_at: '',
-        remarks: '',
-      });
+      resetIssueForm();
       await queryClient.invalidateQueries({ queryKey: ['student-gate-passes'] });
-      showCompletionModal({
+      showToast({
+        type: 'success',
         title: t('Gate Pass Issued', 'गेट पास जारी'),
-        description: t('The student gate pass has been issued.', 'छात्र गेट पास जारी कर दिया गया है।'),
+        description: created
+          ? `${created.pass_number} · ${created.student_name}`
+          : t('The student gate pass has been issued.', 'छात्र गेट पास जारी कर दिया गया है।'),
       });
     } catch (err) {
-      showErrorModal({
-        title: t('Issue Failed', 'जारी करना विफल'),
-        description: getErrMsg(err, 'Could not issue gate pass.'),
-      });
+      const msg = getErrMsg(err, 'Could not issue gate pass.');
+      showToast({ type: 'error', title: t('Issue Failed', 'जारी करना विफल'), description: msg });
+      showErrorModal({ title: t('Issue Failed', 'जारी करना विफल'), description: msg });
     } finally {
       setSaving(false);
     }
@@ -1454,28 +1680,48 @@ export function StudentGatePassView({ students }: { students: BasicStudentRow[] 
     try {
       await apiClient.post(`${GATE_PASS_URL}${gp.id}/`, { action });
       await queryClient.invalidateQueries({ queryKey: ['student-gate-passes'] });
-    } catch (err) {
-      showErrorModal({
-        title: t('Action Failed', 'कार्रवाई विफल'),
-        description: getErrMsg(err, 'Could not update gate pass.'),
+      showToast({
+        type: 'success',
+        title: t('Gate Pass Updated', 'गेट पास अपडेट हुआ'),
+        description: `${gp.pass_number} → ${action.toUpperCase()}`,
       });
+    } catch (err) {
+      const msg = getErrMsg(err, 'Could not update gate pass.');
+      showToast({ type: 'error', title: t('Action Failed', 'कार्रवाई विफल'), description: msg });
+      showErrorModal({ title: t('Action Failed', 'कार्रवाई विफल'), description: msg });
     }
   };
 
   const printGatePass = (gp: GatePassRow) => {
     printHtmlViaIframe(
-      `<div style="font-family:sans-serif;padding:24px;max-width:520px;border:1px solid #0f172a">
-        <h2 style="margin:0 0 4px">${escapeHtml(schoolName)}</h2>
-        <p style="margin:0 0 12px;font-size:12px;color:#475569">STUDENT GATE PASS — <strong>${escapeHtml(gp.pass_number)}</strong></p>
+      `<div style="font-family:sans-serif;padding:24px;max-width:540px;border:2px solid #0f172a">
+        <div style="border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <h2 style="margin:0;font-size:18px">${escapeHtml(schoolName)}</h2>
+            <p style="margin:2px 0 0;font-size:11px;color:#475569;text-transform:uppercase;letter-spacing:0.8px">Student Gate Pass</p>
+          </div>
+          <div style="text-align:right;font-family:monospace;font-size:12px">
+            <div><strong>${escapeHtml(gp.pass_number)}</strong></div>
+            <div>${escapeHtml(gp.issue_date)}</div>
+          </div>
+        </div>
         <table style="width:100%;border-collapse:collapse;font-size:12px">
-          <tr><td style="padding:5px;border:1px solid #cbd5e1"><strong>Student</strong></td><td style="padding:5px;border:1px solid #cbd5e1">${escapeHtml(gp.student_name)} (${escapeHtml(gp.admission_number)})</td></tr>
-          <tr><td style="padding:5px;border:1px solid #cbd5e1"><strong>Class</strong></td><td style="padding:5px;border:1px solid #cbd5e1">${escapeHtml(gp.class_section_label)}</td></tr>
-          <tr><td style="padding:5px;border:1px solid #cbd5e1"><strong>Pass Type</strong></td><td style="padding:5px;border:1px solid #cbd5e1">${escapeHtml(gp.pass_type)}</td></tr>
-          <tr><td style="padding:5px;border:1px solid #cbd5e1"><strong>Pickup Person</strong></td><td style="padding:5px;border:1px solid #cbd5e1">${escapeHtml(gp.pickup_person_name)} (${escapeHtml(gp.pickup_relation)}) ${escapeHtml(gp.pickup_phone)}</td></tr>
-          <tr><td style="padding:5px;border:1px solid #cbd5e1"><strong>Reason</strong></td><td style="padding:5px;border:1px solid #cbd5e1">${escapeHtml(gp.reason)}</td></tr>
-          <tr><td style="padding:5px;border:1px solid #cbd5e1"><strong>Status</strong></td><td style="padding:5px;border:1px solid #cbd5e1">${escapeHtml(gp.status.toUpperCase())}</td></tr>
-          <tr><td style="padding:5px;border:1px solid #cbd5e1"><strong>Exit / Return</strong></td><td style="padding:5px;border:1px solid #cbd5e1">${escapeHtml(gp.actual_exit_at || '—')} / ${escapeHtml(gp.actual_return_at || '—')}</td></tr>
+          <tr><td style="padding:6px 8px;border:1px solid #cbd5e1;background:#f8fafc;width:36%"><strong>Student</strong></td><td style="padding:6px 8px;border:1px solid #cbd5e1">${escapeHtml(gp.student_name)} (${escapeHtml(gp.admission_number)})</td></tr>
+          <tr><td style="padding:6px 8px;border:1px solid #cbd5e1;background:#f8fafc"><strong>Class / Section</strong></td><td style="padding:6px 8px;border:1px solid #cbd5e1">${escapeHtml(gp.class_section_label || '—')}</td></tr>
+          <tr><td style="padding:6px 8px;border:1px solid #cbd5e1;background:#f8fafc"><strong>Pass Type</strong></td><td style="padding:6px 8px;border:1px solid #cbd5e1">${escapeHtml(gp.pass_type.replace(/_/g, ' ').toUpperCase())}</td></tr>
+          <tr><td style="padding:6px 8px;border:1px solid #cbd5e1;background:#f8fafc"><strong>Pickup Person</strong></td><td style="padding:6px 8px;border:1px solid #cbd5e1">${escapeHtml(gp.pickup_person_name)} (${escapeHtml(gp.pickup_relation || 'Guardian')}) ${escapeHtml(gp.pickup_phone || '')}</td></tr>
+          <tr><td style="padding:6px 8px;border:1px solid #cbd5e1;background:#f8fafc"><strong>Reason</strong></td><td style="padding:6px 8px;border:1px solid #cbd5e1">${escapeHtml(gp.reason)}</td></tr>
+          <tr><td style="padding:6px 8px;border:1px solid #cbd5e1;background:#f8fafc"><strong>Issued By</strong></td><td style="padding:6px 8px;border:1px solid #cbd5e1">${escapeHtml(gp.issued_by_name || '—')}</td></tr>
+          <tr><td style="padding:6px 8px;border:1px solid #cbd5e1;background:#f8fafc"><strong>Actual Exit</strong></td><td style="padding:6px 8px;border:1px solid #cbd5e1">${escapeHtml(formatGateTimestamp(gp.actual_exit_at))}</td></tr>
+          <tr><td style="padding:6px 8px;border:1px solid #cbd5e1;background:#f8fafc"><strong>Actual Return</strong></td><td style="padding:6px 8px;border:1px solid #cbd5e1">${escapeHtml(formatGateTimestamp(gp.actual_return_at))}</td></tr>
+          <tr><td style="padding:6px 8px;border:1px solid #cbd5e1;background:#f8fafc"><strong>Status</strong></td><td style="padding:6px 8px;border:1px solid #cbd5e1"><strong>${escapeHtml(gp.status.toUpperCase())}</strong></td></tr>
+          ${gp.remarks ? `<tr><td style="padding:6px 8px;border:1px solid #cbd5e1;background:#f8fafc"><strong>Remarks</strong></td><td style="padding:6px 8px;border:1px solid #cbd5e1">${escapeHtml(gp.remarks)}</td></tr>` : ''}
         </table>
+        <div style="display:flex;justify-content:space-between;margin-top:36px;font-size:11px;color:#334155">
+          <div style="border-top:1px solid #64748b;padding-top:4px;min-width:120px;text-align:center">Pickup Signature</div>
+          <div style="border-top:1px solid #64748b;padding-top:4px;min-width:120px;text-align:center">Gate Security</div>
+          <div style="border-top:1px solid #64748b;padding-top:4px;min-width:120px;text-align:center">Authorised Sign</div>
+        </div>
       </div>`,
       `Gate Pass ${gp.pass_number}`
     );
@@ -1517,8 +1763,37 @@ export function StudentGatePassView({ students }: { students: BasicStudentRow[] 
                 ]}
               />
             </div>
+            <input
+              type="date"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              aria-label={t('Filter by date', 'तिथि से फ़िल्टर करें')}
+              className="h-8 px-2 text-xs rounded-[4px] border border-border bg-white text-slate-800"
+            />
+            {(dateFilter || statusFilter || search) && (
+              <VFButton
+                size="sm"
+                variant="ghost"
+                className="h-8 text-xs rounded-[4px]"
+                onClick={() => {
+                  setDateFilter('');
+                  setStatusFilter('');
+                  setSearch('');
+                }}
+              >
+                {t('Reset', 'रीसेट')}
+              </VFButton>
+            )}
           </div>
-          <VFButton size="sm" className="h-8 rounded-[4px]" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => setDrawerOpen(true)}>
+          <VFButton
+            size="sm"
+            className="h-8 rounded-[4px]"
+            leftIcon={<Plus className="h-3.5 w-3.5" />}
+            onClick={() => {
+              resetIssueForm();
+              setDrawerOpen(true);
+            }}
+          >
             {t('Issue Gate Pass', 'गेट पास जारी करें')}
           </VFButton>
         </div>
@@ -1539,6 +1814,7 @@ export function StudentGatePassView({ students }: { students: BasicStudentRow[] 
                 <VFTableHeaderCell sticky>{t('Student', 'छात्र')}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky>{t('Pickup Person', 'लेने वाले व्यक्ति')}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky>{t('Reason', 'कारण')}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{t('Exit / Return', 'निकास / वापसी')}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky align="center">{t('Status', 'स्थिति')}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky align="right">{t('Actions', 'कार्रवाई')}</VFTableHeaderCell>
               </VFTableRow>
@@ -1546,7 +1822,10 @@ export function StudentGatePassView({ students }: { students: BasicStudentRow[] 
             <VFTableBody>
               {rows.map((gp) => (
                 <VFTableRow key={gp.id}>
-                  <VFTableCell className="font-mono text-xs">{gp.pass_number}</VFTableCell>
+                  <VFTableCell>
+                    <div className="font-mono text-xs font-bold text-slate-900">{gp.pass_number}</div>
+                    <div className="font-mono text-[10px] text-slate-500">{gp.issue_date}</div>
+                  </VFTableCell>
                   <VFTableCell>
                     <div className="font-semibold text-slate-900">{gp.student_name}</div>
                     <div className="text-[11px] text-slate-500">{gp.admission_number} · {gp.class_section_label}</div>
@@ -1555,7 +1834,11 @@ export function StudentGatePassView({ students }: { students: BasicStudentRow[] 
                     <div className="font-medium text-slate-800">{gp.pickup_person_name}</div>
                     <div className="text-slate-500">{gp.pickup_relation} {gp.pickup_phone}</div>
                   </VFTableCell>
-                  <VFTableCell className="text-xs text-slate-700 max-w-xs truncate">{gp.reason}</VFTableCell>
+                  <VFTableCell className="text-xs text-slate-700 max-w-xs truncate" title={gp.reason}>{gp.reason}</VFTableCell>
+                  <VFTableCell className="text-[11px] font-mono text-slate-600">
+                    <div>↗ {formatGateTimestamp(gp.actual_exit_at)}</div>
+                    <div>↙ {formatGateTimestamp(gp.actual_return_at)}</div>
+                  </VFTableCell>
                   <VFTableCell align="center">
                     <VFBadge
                       variant={
@@ -1576,7 +1859,7 @@ export function StudentGatePassView({ students }: { students: BasicStudentRow[] 
                       {gp.status === 'issued' && (
                         <>
                           <VFButton size="sm" variant="outline" className="h-7 px-2 text-xs rounded-[4px]" leftIcon={<LogOut className="h-3 w-3" />} onClick={() => void handleTransition(gp, 'exit')}>
-                            {t('Mark Exit', 'निकास दर्ज करें')}
+                            {t('Exit', 'निकास')}
                           </VFButton>
                           <VFButton size="icon" variant="outline" className="h-7 w-7 rounded-[4px] text-rose-600" title={t('Cancel', 'रद्द')} onClick={() => void handleTransition(gp, 'cancel')}>
                             <XCircle className="h-3.5 w-3.5" />
@@ -1585,7 +1868,7 @@ export function StudentGatePassView({ students }: { students: BasicStudentRow[] 
                       )}
                       {gp.status === 'exited' && (
                         <VFButton size="sm" variant="outline" className="h-7 px-2 text-xs rounded-[4px]" leftIcon={<LogIn className="h-3 w-3" />} onClick={() => void handleTransition(gp, 'return')}>
-                          {t('Mark Return', 'वापसी दर्ज करें')}
+                          {t('Return', 'वापसी')}
                         </VFButton>
                       )}
                       <VFButton size="icon" variant="outline" className="h-7 w-7 rounded-[4px]" title={t('Print', 'प्रिंट')} onClick={() => printGatePass(gp)}>
@@ -1602,25 +1885,86 @@ export function StudentGatePassView({ students }: { students: BasicStudentRow[] 
 
       <VFDrawer isOpen={drawerOpen} onClose={() => setDrawerOpen(false)} title={t('Issue Student Gate Pass', 'छात्र गेट पास जारी करें')}>
         <form onSubmit={handleIssue} className="space-y-3 p-1">
-          <VFSelect
-            label={t('Student', 'छात्र')}
-            size="sm"
-            value={form.student_id}
-            onChange={(e) => {
-              const sid = String(e.target.value);
-              const stu = students.find((s) => s.id === sid);
-              setForm((f) => ({
-                ...f,
-                student_id: sid,
-                pickup_person_name: f.pickup_person_name || stu?.guardian || '',
-                pickup_phone: f.pickup_phone || stu?.phone || '',
-              }));
-            }}
-            options={[
-              { value: '', label: t('Select Student...', 'छात्र चुनें...') },
-              ...students.map((s) => ({ value: s.id, label: `${s.name} (${s.admNo})` })),
-            ]}
-          />
+          {/* Live Student Search Lookup */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-700 block">
+              {t('Student Lookup', 'छात्र खोजें')} <span className="text-rose-600">*</span>
+            </label>
+            {selectedStudent ? (
+              <div className="rounded-[4px] border border-blue-200 bg-blue-50/60 p-2.5 flex items-start justify-between gap-2">
+                <div className="min-w-0 text-xs">
+                  <div className="font-bold text-slate-950 truncate">{selectedStudent.full_name}</div>
+                  <div className="font-mono text-[11px] text-slate-700">
+                    {selectedStudent.admission_number} · {selectedStudent.class_section_label || '—'}
+                  </div>
+                  {(selectedStudent.primary_guardian_name || selectedStudent.guardian_phone) && (
+                    <div className="text-[11px] text-slate-600 mt-0.5">
+                      {t('Record Guardian:', 'अभिभावक रिकॉर्ड:')} {selectedStudent.primary_guardian_name || '—'}{' '}
+                      {selectedStudent.guardian_phone ? `(${selectedStudent.guardian_phone})` : ''}
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedStudent(null);
+                    setForm((f) => ({ ...f, student_id: '' }));
+                    setPickupVerified(false);
+                  }}
+                  className="text-slate-500 hover:text-slate-900 p-0.5 cursor-pointer"
+                  aria-label="Clear student"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <>
+                <VFSearchBar
+                  value={studentQueryText}
+                  onChange={setStudentQueryText}
+                  onSearch={setStudentQueryText}
+                  placeholder={t('Type name or admission no. (min 2 chars)...', 'नाम या प्रवेश क्र. लिखें...')}
+                  className="w-full"
+                />
+                {studentQueryText.trim().length >= 2 && (
+                  <div className="border border-border rounded-[4px] bg-white max-h-48 overflow-y-auto divide-y divide-border">
+                    {studentLookupQuery.isLoading ? (
+                      <div className="p-2.5 text-xs text-slate-500">{t('Searching...', 'खोज रहे हैं...')}</div>
+                    ) : (studentLookupQuery.data || []).length === 0 ? (
+                      <div className="p-2.5 text-xs text-slate-500">{t('No active student found.', 'कोई सक्रिय छात्र नहीं मिला।')}</div>
+                    ) : (
+                      (studentLookupQuery.data || []).map((stu) => (
+                        <button
+                          key={stu.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedStudent(stu);
+                            setStudentQueryText('');
+                            setForm((f) => ({
+                              ...f,
+                              student_id: stu.id,
+                              pickup_person_name: stu.primary_guardian_name || '',
+                              pickup_phone: stu.guardian_phone || '',
+                            }));
+                          }}
+                          className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-blue-50/70 cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-900 truncate">{stu.full_name}</div>
+                            <div className="text-[11px] font-mono text-slate-600">
+                              {stu.admission_number} · {stu.class_section_label || '—'}
+                            </div>
+                          </div>
+                          <VFBadge variant="outline">{t('Select', 'चुनें')}</VFBadge>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
           <VFSelect
             label={t('Pass Type', 'पास प्रकार')}
             size="sm"
@@ -1654,6 +1998,22 @@ export function StudentGatePassView({ students }: { students: BasicStudentRow[] 
               onChange={(e) => setForm((f) => ({ ...f, pickup_phone: e.target.value }))}
             />
           </div>
+          <div className="grid grid-cols-2 gap-2">
+            <VFInput
+              label={t('Expected Exit (opt.)', 'अपेक्षित निकास')}
+              type="datetime-local"
+              className="h-8 rounded-[4px]"
+              value={form.expected_exit_at}
+              onChange={(e) => setForm((f) => ({ ...f, expected_exit_at: e.target.value }))}
+            />
+            <VFInput
+              label={t('Expected Return (opt.)', 'अपेक्षित वापसी')}
+              type="datetime-local"
+              className="h-8 rounded-[4px]"
+              value={form.expected_return_at}
+              onChange={(e) => setForm((f) => ({ ...f, expected_return_at: e.target.value }))}
+            />
+          </div>
           <VFInput
             label={t('Reason', 'कारण')}
             required
@@ -1667,11 +2027,21 @@ export function StudentGatePassView({ students }: { students: BasicStudentRow[] 
             value={form.remarks}
             onChange={(e) => setForm((f) => ({ ...f, remarks: e.target.value }))}
           />
+          <div className="rounded-[4px] border border-amber-200 bg-amber-50/70 p-2.5">
+            <VFCheckbox
+              checked={pickupVerified}
+              onChange={(e) => setPickupVerified(e.target.checked)}
+              label={t(
+                'Guardian / pickup person identity and phone verified',
+                'लेने वाले व्यक्ति / अभिभावक की पहचान व फ़ोन सत्यापित किया गया'
+              )}
+            />
+          </div>
           <div className="flex justify-end gap-2 pt-3 border-t border-border">
             <VFButton type="button" variant="outline" size="sm" className="h-8 rounded-[4px]" onClick={() => setDrawerOpen(false)}>
               {t('Cancel', 'रद्द करें')}
             </VFButton>
-            <VFButton type="submit" size="sm" className="h-8 rounded-[4px]" isLoading={saving}>
+            <VFButton type="submit" size="sm" className="h-8 rounded-[4px]" isLoading={saving} disabled={!selectedStudent || !pickupVerified}>
               {t('Issue Pass', 'पास जारी करें')}
             </VFButton>
           </div>

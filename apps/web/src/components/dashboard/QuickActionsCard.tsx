@@ -6,13 +6,18 @@
 import { Link } from '@tanstack/react-router';
 import { VFCard, cn } from '@vidyafloww/ui';
 import {
+  ArrowUpRight,
+  Banknote,
   BookOpen,
   Calendar,
   CalendarCheck,
+  CalendarOff,
   ClipboardCheck,
   ClipboardList,
   FileSpreadsheet,
   GraduationCap,
+  Home,
+  Layers,
   LayoutGrid,
   ListChecks,
   LucideIcon,
@@ -20,7 +25,9 @@ import {
   MessageSquareWarning,
   NotebookPen,
   PhoneCall,
+  Receipt,
   SlidersHorizontal,
+  UserCheck,
   UserPlus,
   Users,
   Wallet,
@@ -65,13 +72,25 @@ export function isDashboardRouteAccessible(
     executiveAccess = null,
     moduleAccessKnown = true,
   }: DashboardAccessOptions,
-  moduleIdOrOptions?: string | { moduleId?: string; view?: string | null },
+  moduleIdOrOptions?:
+    | string
+    | {
+        moduleId?: string;
+        view?: string | null;
+        action?: string | null;
+        requiredAction?: string;
+      },
 ): boolean {
   const opts =
     typeof moduleIdOrOptions === 'string'
       ? { moduleId: moduleIdOrOptions }
       : (moduleIdOrOptions ?? {});
-  const resolved = resolvePermissionTarget(route, opts.view ?? null, opts.moduleId);
+  const resolved = resolvePermissionTarget(
+    route,
+    opts.view ?? null,
+    opts.moduleId,
+    opts.action ?? null,
+  );
 
   const isDemo = effectiveRoles.includes(ROLES.DEMO);
   const alwaysAvailable =
@@ -91,6 +110,7 @@ export function isDashboardRouteAccessible(
       disabledModules,
       teacherModules,
       executiveAccess,
+      moduleAccessKnown,
     },
     opts
   );
@@ -331,7 +351,116 @@ export const ARCHIVED_SHORTCUTS: ShortcutAction[] = [
     icon: FileSpreadsheet,
     accent: 'sky',
   },
+  {
+    id: 'student-promotion',
+    labelEn: 'Promote Students',
+    labelHi: 'छात्र पदोन्नति',
+    route: '/students',
+    search: { view: 'promotion' },
+    moduleId: 'students',
+    icon: ArrowUpRight,
+    accent: 'indigo',
+  },
+  {
+    id: 'student-directory',
+    labelEn: 'Student Directory',
+    labelHi: 'छात्र निर्देशिका',
+    route: '/students',
+    search: { view: 'profile' },
+    moduleId: 'students',
+    icon: GraduationCap,
+    accent: 'blue',
+  },
+  {
+    id: 'classes-houses',
+    labelEn: 'Classes & Houses',
+    labelHi: 'कक्षाएँ व हाउस',
+    route: '/academics',
+    search: { view: 'houses' },
+    moduleId: 'academics',
+    icon: Home,
+    accent: 'teal',
+  },
+  {
+    id: 'staff-attendance',
+    labelEn: 'Staff Attendance',
+    labelHi: 'स्टाफ उपस्थिति',
+    route: '/teachers',
+    search: { view: 'attendance' },
+    moduleId: 'teachers',
+    icon: UserCheck,
+    accent: 'emerald',
+  },
+  {
+    id: 'staff-payroll',
+    labelEn: 'Staff Payroll',
+    labelHi: 'स्टाफ पेरोल',
+    route: '/payroll',
+    moduleId: 'payroll',
+    icon: Banknote,
+    accent: 'amber',
+  },
+  {
+    id: 'fee-structure',
+    labelEn: 'Fee Structure',
+    labelHi: 'शुल्क संरचना',
+    route: '/finance',
+    search: { view: 'structure' },
+    moduleId: 'finance',
+    icon: Layers,
+    accent: 'violet',
+  },
+  {
+    id: 'attendance-reports',
+    labelEn: 'Attendance Reports',
+    labelHi: 'उपस्थिति रिपोर्ट',
+    route: '/reports',
+    search: { view: 'attendance-reports' },
+    moduleId: 'reports',
+    icon: CalendarCheck,
+    accent: 'emerald',
+  },
+  {
+    id: 'exam-reports',
+    labelEn: 'Exam Reports',
+    labelHi: 'परीक्षा रिपोर्ट',
+    route: '/reports',
+    search: { view: 'exam-reports' },
+    moduleId: 'reports',
+    icon: ClipboardCheck,
+    accent: 'violet',
+  },
 ];
+
+export const PRINCIPAL_QUICK_ACTIONS: ShortcutAction[] = [
+  'enroll-student',
+  'collect-fee',
+  'log-enquiry',
+  'student-promotion',
+  'classes-houses',
+  'add-staff',
+  'assign-proxy',
+  'staff-payroll',
+  'fee-structure',
+  'exam-reports',
+  'export-report',
+  'create-task',
+].map((id) => ARCHIVED_SHORTCUTS.find((s) => s.id === id)!);
+
+export const SCHOOL_EXECUTIVE_QUICK_ACTIONS: ShortcutAction[] = [
+  'enroll-student',
+  'collect-fee',
+  'log-enquiry',
+  'student-directory',
+  'student-promotion',
+  'classes-houses',
+  'add-staff',
+  'staff-attendance',
+  'assign-proxy',
+  'attendance-reports',
+  'export-report',
+  'create-task',
+].map((id) => ARCHIVED_SHORTCUTS.find((s) => s.id === id)!);
 
 export const TEACHER_QUICK_ACTIONS: ShortcutAction[] = [
   {
@@ -343,16 +472,6 @@ export const TEACHER_QUICK_ACTIONS: ShortcutAction[] = [
     moduleId: 'attendance',
     icon: CalendarCheck,
     accent: 'emerald',
-  },
-  {
-    id: 'teacher-give-homework',
-    labelEn: 'Homework',
-    labelHi: 'होमवर्क',
-    route: '/teaching',
-    search: { view: 'homework' },
-    moduleId: 'homework',
-    icon: ClipboardList,
-    accent: 'orange',
   },
   {
     id: 'teacher-enter-marks',
@@ -375,6 +494,26 @@ export const TEACHER_QUICK_ACTIONS: ShortcutAction[] = [
     accent: 'blue',
   },
   {
+    id: 'teacher-study-notes',
+    labelEn: 'Study Notes',
+    labelHi: 'अध्ययन सामग्री',
+    route: '/teaching',
+    search: { view: 'notes' },
+    moduleId: 'teaching',
+    icon: Layers,
+    accent: 'sky',
+  },
+  {
+    id: 'teacher-give-homework',
+    labelEn: 'Homework',
+    labelHi: 'होमवर्क',
+    route: '/teaching',
+    search: { view: 'homework' },
+    moduleId: 'homework',
+    icon: ClipboardList,
+    accent: 'orange',
+  },
+  {
     id: 'teacher-class-diary',
     labelEn: 'Class Diary',
     labelHi: 'कक्षा डायरी',
@@ -393,6 +532,109 @@ export const TEACHER_QUICK_ACTIONS: ShortcutAction[] = [
     moduleId: 'teaching',
     icon: ListChecks,
     accent: 'indigo',
+  },
+  {
+    id: 'teacher-timetable',
+    labelEn: 'My Timetable',
+    labelHi: 'मेरी समय-सारणी',
+    route: '/timetable',
+    search: { view: 'grid' },
+    moduleId: 'timetable',
+    icon: Calendar,
+    accent: 'cyan',
+  },
+  {
+    id: 'teacher-my-students',
+    labelEn: 'My Students',
+    labelHi: 'मेरे छात्र',
+    route: '/students',
+    search: { view: 'overview' },
+    moduleId: 'students',
+    icon: GraduationCap,
+    accent: 'amber',
+  },
+];
+
+export const FAMILY_QUICK_ACTIONS: ShortcutAction[] = [
+  {
+    id: 'family-attendance',
+    labelEn: 'Attendance',
+    labelHi: 'उपस्थिति',
+    route: '/attendance',
+    search: { view: 'family' },
+    moduleId: 'attendance',
+    icon: CalendarCheck,
+    accent: 'emerald',
+  },
+  {
+    id: 'family-leave',
+    labelEn: 'Leave Requests',
+    labelHi: 'अवकाश आवेदन',
+    route: '/attendance',
+    search: { view: 'leaves' },
+    moduleId: 'attendance',
+    icon: CalendarOff,
+    accent: 'amber',
+  },
+  {
+    id: 'family-timetable',
+    labelEn: 'Timetable',
+    labelHi: 'समय-सारणी',
+    route: '/timetable',
+    search: { view: 'grid' },
+    moduleId: 'timetable',
+    icon: Calendar,
+    accent: 'cyan',
+  },
+  {
+    id: 'family-homework',
+    labelEn: 'Homework',
+    labelHi: 'होमवर्क',
+    route: '/homework',
+    search: { view: 'review' },
+    moduleId: 'homework',
+    icon: ClipboardList,
+    accent: 'orange',
+  },
+  {
+    id: 'family-fees',
+    labelEn: 'Fees Status',
+    labelHi: 'शुल्क स्थिति',
+    route: '/',
+    search: { view: 'fees' },
+    moduleId: 'dashboard',
+    icon: Wallet,
+    accent: 'rose',
+  },
+  {
+    id: 'family-fee-history',
+    labelEn: 'Fee History',
+    labelHi: 'शुल्क इतिहास',
+    route: '/',
+    search: { view: 'fee-history' },
+    moduleId: 'dashboard',
+    icon: Receipt,
+    accent: 'teal',
+  },
+  {
+    id: 'family-exams',
+    labelEn: 'Exam Results',
+    labelHi: 'परीक्षा परिणाम',
+    route: '/',
+    search: { view: 'exams' },
+    moduleId: 'dashboard',
+    icon: GraduationCap,
+    accent: 'indigo',
+  },
+  {
+    id: 'family-circulars',
+    labelEn: 'Circulars',
+    labelHi: 'सूचनाएँ',
+    route: '/',
+    search: { view: 'circulars' },
+    moduleId: 'dashboard',
+    icon: Megaphone,
+    accent: 'blue',
   },
 ];
 
@@ -418,6 +660,7 @@ export function QuickActionsCard({
     isDashboardRouteAccessible(action.route, access, {
       moduleId: action.moduleId,
       view: action.search?.view ?? null,
+      action: action.search?.action ?? null,
     })
   );
   if (visible.length === 0) return null;

@@ -673,3 +673,123 @@ def test_school_executive_class_branch_school_scope_and_coa_rbac(finance_p0_env)
     # Cross-school header spoof with exec_user -> 403
     spoof_school_client = _client(env["exec_user"], env["other_school"])
     assert spoof_school_client.get("/api/v1/finance/invoices/").status_code == 403
+
+
+@pytest.mark.django_db
+def test_fee_student_lookup_finds_roll_and_hides_deleted_and_other_branches(finance_p0_env):
+    env = finance_p0_env
+    student = env["stu_10a"]
+    student.current_roll_number = "ROLL-107"
+    student.save(update_fields=["current_roll_number"])
+    deleted_student = env["stu_10a_b2"]
+    deleted_student.deleted_at = timezone.now()
+    deleted_student.save(update_fields=["deleted_at"])
+
+    client = _client(env["admin"], env["school"], env["branch_main"])
+    url = "/api/v1/finance/students/lookup/"
+    for search in (student.full_name, student.admission_number, student.current_roll_number):
+        response = client.get(url, {"search": search})
+        assert response.status_code == 200
+        rows = response.json()["results"]
+        assert [row["id"] for row in rows] == [str(student.id)]
+        assert rows[0]["summary"]["invoice_count"] == 0
+
+    assert client.get(url, {"search": deleted_student.admission_number}).json()["results"] == []
+    assert client.get(url, {"search": env["stu_east"].admission_number}).json()["results"] == []
+
+
+@pytest.mark.django_db
+def test_fee_lookup_refreshes_after_executive_collection(finance_p0_env):
+    env = finance_p0_env
+    student = env["stu_10a"]
+    StaffResponsibilityAssignment.objects.create(
+        school=env["school"],
+        membership=env["exec_membership"],
+        work_division=WorkDivision.STUDENTS,
+        submodule_code=CLASS_SCOPE_SUBMODULE,
+        actions=["view"],
+        grade_class_ids=[str(env["cls_10"].id)],
+    )
+    invoice = StudentFeeInvoice.objects.create(
+        school=env["school"],
+        branch=env["branch_main"],
+        student=student,
+        invoice_number="SYN-FEE-LOOKUP-1",
+        admission_number=student.admission_number,
+        student_name=student.full_name,
+        gross_fee_inr=Decimal("500.00"),
+        net_assessed_fee_inr=Decimal("500.00"),
+        due_amount_inr=Decimal("500.00"),
+    )
+    lookup = "/api/v1/finance/students/lookup/"
+    executive = _client(env["exec_user"], env["school"], env["branch_main"])
+    rows = executive.get(lookup, {"search": student.admission_number}).json()["results"]
+    assert rows[0]["summary"]["total_due_inr"] == "500.00"
+    assert executive.get(lookup, {"search": env["stu_9a"].admission_number}).json()["results"] == []
+    payload = {
+        "invoice_id": str(invoice.id),
+        "receipt_number": "SYN-FEE-R-1",
+        "amount_inr": "125.00",
+        "payment_mode": "Cash",
+    }
+    oversight = _client(env["admin"], env["school"], env["branch_main"])
+    assert oversight.post("/api/v1/finance/collect/", payload, format="json").status_code == 403
+    payment = executive.post("/api/v1/finance/collect/", payload, format="json")
+    assert payment.status_code == 201
+    receipt_id = payment.json()["data"]["receipt"]["id"]
+    assert executive.get(f"/api/v1/finance/receipts/{receipt_id}/").status_code == 200
+    updated = executive.get(lookup, {"search": student.admission_number}).json()["results"][0]
+    assert updated["summary"]["total_due_inr"] == "375.00"
+    assert updated["summary"]["total_paid_inr"] == "125.00"
+
+
+@pytest.mark.django_db
+def test_fee_collection_batch_rolls_back_and_replays(finance_p0_env):
+    env = finance_p0_env
+    student = env["stu_10a"]
+    invoices = [
+        StudentFeeInvoice.objects.create(
+            school=env["school"],
+            branch=env["branch_main"],
+            student=student,
+            invoice_number=f"SYN-BATCH-{index}",
+            admission_number=student.admission_number,
+            student_name=student.full_name,
+            gross_fee_inr=Decimal("100.00"),
+            net_assessed_fee_inr=Decimal("100.00"),
+            due_amount_inr=Decimal("100.00"),
+        )
+        for index in (1, 2)
+    ]
+    payments = [
+        {
+            "invoice_id": str(invoice.id),
+            "receipt_number": f"SYN-BATCH-R-{index}",
+            "idempotency_key": f"synthetic-fee-batch:{index}",
+            "amount_inr": amount,
+            "payment_mode": "Cash",
+        }
+        for index, (invoice, amount) in enumerate(zip(invoices, ("100.00", "200.00")), 1)
+    ]
+    client = _client(env["exec_user"], env["school"], env["branch_main"])
+    url = "/api/v1/finance/collect/"
+    rejected = client.post(url, {"payments": payments}, format="json")
+    assert rejected.status_code == 400
+    assert not FeeReceipt.objects.filter(invoice__in=invoices).exists()
+    assert all(
+        invoice.paid_amount_inr == 0
+        for invoice in StudentFeeInvoice.objects.filter(pk__in=[invoice.pk for invoice in invoices])
+    )
+
+    payments[1]["amount_inr"] = "100.00"
+    accepted = client.post(url, {"payments": payments}, format="json")
+    assert accepted.status_code == 201
+    assert all(row["invoice"]["due_amount_inr"] == "0.00" for row in accepted.json()["data"])
+    replayed = client.post(url, {"payments": payments}, format="json")
+    assert replayed.status_code == 200
+    assert all(row["idempotent_replay"] for row in replayed.json()["data"])
+    assert FeeReceipt.objects.filter(invoice__in=invoices).count() == 2
+
+    wrong_invoice = {**payments[0], "invoice_id": str(invoices[1].id)}
+    rejected_replay = client.post(url, wrong_invoice, format="json")
+    assert rejected_replay.status_code == 409

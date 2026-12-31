@@ -25,7 +25,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../layouts/ToastContainer';
 import { apiClient } from '@vidyafloww/api';
 import { isHttpsUrl } from '@vidyafloww/utils';
 import { useGlobalStore } from '../stores/globalStore';
@@ -288,16 +288,14 @@ export default function IdCards() {
         ),
       ).catch(() => {});
     }
-    toast.success(
-      `${ids.length} ${tr('card(s) moved to', 'कार्ड स्थानांतरित:')} ${hi ? STAGE_META[nextStage].hi : STAGE_META[nextStage].en}`,
-    );
+    showToast({ type: 'success', title: `${ids.length} ${tr('card(s) moved to', 'कार्ड स्थानांतरित:')} ${hi ? STAGE_META[nextStage].hi : STAGE_META[nextStage].en}` });
   };
 
   const deleteCard = (id: string) => {
     setCards(cards.filter((c) => c.id !== id));
     setSelectedIds((prev) => prev.filter((x) => x !== id));
     setConfirmState(null);
-    toast.success(tr('Record removed', 'रिकॉर्ड हटाया गया'));
+    showToast({ type: 'success', title: tr('Record removed', 'रिकॉर्ड हटाया गया') });
   };
 
   const printAndMark = (list: AdarshIdCardRecord[], markPrinted = true) => {
@@ -321,7 +319,7 @@ export default function IdCards() {
     reader.onload = () => {
       const parsed = parseAdarshCsv(String(reader.result || ''));
       if (parsed.length === 0) {
-        toast.error(tr('No valid rows found in CSV.', 'CSV में कोई मान्य पंक्ति नहीं मिली।'));
+        showToast({ type: 'error', title: tr('No valid rows found in CSV.', 'CSV में कोई मान्य पंक्ति नहीं मिली।') });
         return;
       }
       // Merge by admission_number so existing stage progress stays clean
@@ -333,7 +331,7 @@ export default function IdCards() {
       setCards(Array.from(byAdm.values()));
       setPanelConfig({ ...panelConfig, lastSyncedAt: new Date().toISOString() });
       setDrawerMode(null);
-      toast.success(`${parsed.length} ${tr('Adarsh Pro Panel records imported', 'रिकॉर्ड इम्पोर्ट हुए')}`);
+      showToast({ type: 'success', title: `${parsed.length} ${tr('Adarsh Pro Panel records imported', 'रिकॉर्ड इम्पोर्ट हुए')}` });
     };
     reader.readAsText(file);
     e.target.value = '';
@@ -361,7 +359,7 @@ export default function IdCards() {
     e.preventDefault();
     const url = apiUrlDraft.trim();
     if (!url || !isHttpsUrl(url)) {
-      toast.error(tr('Enter a valid HTTPS Adarsh Pro Panel API URL.', 'मान्य HTTPS Adarsh Pro Panel API URL दर्ज करें।'));
+      showToast({ type: 'error', title: tr('Enter a valid HTTPS Adarsh Pro Panel API URL.', 'मान्य HTTPS Adarsh Pro Panel API URL दर्ज करें।') });
       return;
     }
     setSyncing(true);
@@ -375,7 +373,7 @@ export default function IdCards() {
       const json = await resp.json();
       const mapped = mapAdarshApiPayload(json);
       if (mapped.length === 0) {
-        toast.error(tr('API returned no ID card records.', 'API से कोई रिकॉर्ड नहीं मिला।'));
+        showToast({ type: 'error', title: tr('API returned no ID card records.', 'API से कोई रिकॉर्ड नहीं मिला।') });
         return;
       }
       setCards(mapped);
@@ -386,14 +384,12 @@ export default function IdCards() {
         lastSyncedAt: new Date().toISOString(),
       });
       setDrawerMode(null);
-      toast.success(`${mapped.length} ${tr('records synced from Adarsh Pro Panel', 'रिकॉर्ड सिंक हुए')}`);
+      showToast({ type: 'success', title: `${mapped.length} ${tr('records synced from Adarsh Pro Panel', 'रिकॉर्ड सिंक हुए')}` });
     } catch {
-      toast.error(
-        tr(
+      showToast({ type: 'error', title: tr(
           'Could not reach Adarsh Pro Panel API. Check the URL/CORS or import CSV instead.',
           'Adarsh Pro Panel API से कनेक्ट नहीं हो सका। URL/CORS जाँचें या CSV इम्पोर्ट करें।',
-        ),
-      );
+        ) });
     } finally {
       setSyncing(false);
     }
@@ -913,7 +909,7 @@ export default function IdCards() {
                         setCards([]);
                         setDrawerMode(null);
                         setConfirmState(null);
-                        toast.success(tr('Cleared all ID card records', 'सभी रिकॉर्ड हटाए गए'));
+                        showToast({ type: 'success', title: tr('Cleared all ID card records', 'सभी रिकॉर्ड हटाए गए') });
                       },
                     })
                   }

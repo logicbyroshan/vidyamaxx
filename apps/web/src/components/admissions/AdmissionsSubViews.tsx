@@ -71,6 +71,13 @@ function normalizeEnquiryStatus(status?: string) {
   return 'OPEN';
 }
 
+function formatShortDate(raw?: string) {
+  if (!raw) return '—';
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw.slice(0, 10);
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
 export function AdmissionsOverviewView({
   applications,
   enquiries,
@@ -183,25 +190,25 @@ export function AdmissionsOverviewView({
         <VFStatCard
           title={hi ? 'कुल पूछताछ' : 'Total Enquiries'}
           value={String(enquiries.length)}
-          accentColor="blue"
+          accentColor="none"
           icon={<PhoneCall className="h-[18px] w-[18px]" />}
         />
         <VFStatCard
           title={hi ? 'समीक्षा लंबित' : 'Pending Review'}
           value={String(pendingApps)}
-          accentColor="amber"
+          accentColor="none"
           icon={<Clock className="h-[18px] w-[18px]" />}
         />
         <VFStatCard
           title={hi ? 'नामांकन हेतु स्वीकृत' : 'Approved to Enroll'}
           value={String(approvedApps)}
-          accentColor="indigo"
+          accentColor="none"
           icon={<ClipboardCheck className="h-[18px] w-[18px]" />}
         />
         <VFStatCard
           title={hi ? 'नामांकित छात्र' : 'Enrolled Students'}
           value={String(enrolledApps)}
-          accentColor="emerald"
+          accentColor="none"
           icon={<GraduationCap className="h-[18px] w-[18px]" />}
         />
       </div>
@@ -213,15 +220,15 @@ export function AdmissionsOverviewView({
           title={hi ? 'प्रवेश व पूछताछ झलक' : 'Admissions & Enquiries Snapshot'}
           actions={
             <div className="flex items-center gap-1.5 flex-wrap">
-              <div className="inline-flex h-7 items-stretch rounded-[4px] border border-border overflow-hidden bg-white">
+              <div className="inline-flex h-8 items-stretch rounded-[4px] border border-slate-200 overflow-hidden bg-white">
                 {(['all', 'applications', 'enquiries'] as const).map((tab) => (
                   <button
                     key={tab}
                     type="button"
                     onClick={() => setFilter(tab)}
                     className={cn(
-                      'h-full px-2.5 inline-flex items-center text-[11px] font-bold transition-colors border-r last:border-r-0 border-border whitespace-nowrap cursor-pointer',
-                      filter === tab ? 'bg-primary text-white' : 'bg-white text-slate-800 hover:bg-muted'
+                      'h-full px-2.5 inline-flex items-center text-[11px] font-bold transition-colors border-r last:border-r-0 border-slate-200 whitespace-nowrap cursor-pointer',
+                      filter === tab ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'
                     )}
                   >
                     {tab === 'all'
@@ -234,6 +241,7 @@ export function AdmissionsOverviewView({
               </div>
               <VFButton
                 size="sm"
+                className="h-8 rounded-[4px]"
                 onClick={() => (filter === 'enquiries' ? onOpenEnquiries() : onOpenApplications())}
               >
                 {hi ? 'सभी देखें' : 'View All'}
@@ -255,6 +263,7 @@ export function AdmissionsOverviewView({
             <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
               <VFTableHead>
                 <VFTableRow>
+                  <VFTableHeaderCell sticky>{hi ? 'प्रकार' : 'Type'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{hi ? 'क्रमांक' : 'Ref No.'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{hi ? 'आवेदक' : 'Candidate'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
@@ -274,16 +283,21 @@ export function AdmissionsOverviewView({
                       })
                     }
                   >
-                    <VFTableCell className="font-mono text-xs font-semibold text-primary">
+                    <VFTableCell className="whitespace-nowrap">
+                      <VFBadge variant={row.kind === 'application' ? 'primary' : 'outline'} className="rounded-[3px] text-[10px]">
+                        {row.kind === 'application' ? (hi ? 'आवेदन' : 'App') : (hi ? 'पूछताछ' : 'Enq')}
+                      </VFBadge>
+                    </VFTableCell>
+                    <VFTableCell className="font-mono text-xs font-semibold text-foreground whitespace-nowrap">
                       {row.refNo}
                     </VFTableCell>
                     <VFTableCell className="font-bold text-slate-950">{row.name}</VFTableCell>
-                    <VFTableCell>
-                      <VFBadge variant="outline">{row.grade}</VFBadge>
+                    <VFTableCell className="whitespace-nowrap">
+                      <VFBadge variant="outline" className="rounded-[3px]">{row.grade}</VFBadge>
                     </VFTableCell>
                     <VFTableCell className="text-xs text-slate-700">{row.guardian}</VFTableCell>
-                    <VFTableCell align="center">
-                      <VFBadge variant={row.variant}>{row.statusLabel}</VFBadge>
+                    <VFTableCell align="center" className="whitespace-nowrap">
+                      <VFBadge variant={row.variant} className="rounded-[3px]">{row.statusLabel}</VFBadge>
                     </VFTableCell>
                   </VFTableRow>
                 ))}
@@ -346,9 +360,9 @@ export function AdmissionsOverviewView({
               </div>
               <div className="flex-1 min-w-0 divide-y divide-slate-200 text-xs">
                 {[
-                  { label: hi ? 'लंबित' : 'Pending', value: pendingApps, p: pct(pendingApps, applications.length), dot: 'bg-amber-500', text: 'text-amber-800' },
-                  { label: hi ? 'स्वीकृत' : 'Approved', value: approvedApps, p: pct(approvedApps, applications.length), dot: 'bg-blue-600', text: 'text-blue-800' },
-                  { label: hi ? 'नामांकित' : 'Enrolled', value: enrolledApps, p: pct(enrolledApps, applications.length), dot: 'bg-emerald-600', text: 'text-emerald-800' },
+                  { label: hi ? 'लंबित' : 'Pending', value: pendingApps, p: pct(pendingApps, applications.length), dot: 'bg-amber-600', text: 'text-slate-800' },
+                  { label: hi ? 'स्वीकृत' : 'Approved', value: approvedApps, p: pct(approvedApps, applications.length), dot: 'bg-blue-700', text: 'text-slate-800' },
+                  { label: hi ? 'नामांकित' : 'Enrolled', value: enrolledApps, p: pct(enrolledApps, applications.length), dot: 'bg-emerald-700', text: 'text-slate-800' },
                 ].map((item) => (
                   <div key={item.label} className="py-1.5 flex items-center justify-between gap-2">
                     <span className={cn('inline-flex items-center gap-1.5 font-semibold truncate', item.text)}>
@@ -367,21 +381,21 @@ export function AdmissionsOverviewView({
           <VFCard
             className="shrink-0"
             title={hi ? 'त्वरित कार्य' : 'Quick Actions'}
-            bodyClassName="p-2.5 grid grid-cols-2 gap-1.5"
+            bodyClassName="p-2.5 grid grid-cols-2 gap-2"
           >
-            <VFButton size="sm" className="w-full justify-between" onClick={onNewAdmission}>
+            <VFButton size="sm" className="h-8 rounded-[4px] w-full justify-between" onClick={onNewAdmission}>
               <span>{hi ? 'नया प्रवेश' : 'Enroll Student'}</span>
               <UserPlus className="h-3.5 w-3.5" />
             </VFButton>
-            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={onNewEnquiry}>
+            <VFButton size="sm" variant="outline" className="h-8 rounded-[4px] w-full justify-between" onClick={onNewEnquiry}>
               <span>{hi ? 'नई पूछताछ' : 'New Enquiry'}</span>
               <PhoneCall className="h-3.5 w-3.5" />
             </VFButton>
-            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={onOpenDesigner}>
+            <VFButton size="sm" variant="outline" className="h-8 rounded-[4px] w-full justify-between" onClick={onOpenDesigner}>
               <span>{hi ? 'फ़ॉर्म डिज़ाइन' : 'Form Designer'}</span>
               <LayoutTemplate className="h-3.5 w-3.5" />
             </VFButton>
-            <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={onOpenReports}>
+            <VFButton size="sm" variant="outline" className="h-8 rounded-[4px] w-full justify-between" onClick={onOpenReports}>
               <span>{hi ? 'रिपोर्ट' : 'Reports'}</span>
               <FileSpreadsheet className="h-3.5 w-3.5" />
             </VFButton>
@@ -418,6 +432,7 @@ export function AdmissionsReportsView({
         phone: a.guardian_phone || a.phone || '—',
         source: a.source || 'Direct',
         status: normalizeStage(a.stage),
+        date: formatShortDate(a.created_at),
       })),
       ...enquiries.map((e) => ({
         id: `enq-${e.id}`,
@@ -430,6 +445,7 @@ export function AdmissionsReportsView({
         phone: e.phone || e.guardian_phone || '—',
         source: e.source || 'Walk-In',
         status: normalizeEnquiryStatus(e.status).toLowerCase(),
+        date: formatShortDate(e.created_at),
       })),
     ];
     return mapped.filter((r) => {
@@ -455,11 +471,11 @@ export function AdmissionsReportsView({
       : 0;
 
   const handleExportCsv = () => {
-    const header = ['Type', 'Ref No', 'Candidate', 'Class', 'Guardian', 'Phone', 'Source', 'Status'];
+    const header = ['Type', 'Ref No', 'Candidate', 'Class', 'Guardian', 'Phone', 'Source', 'Date', 'Status'];
     const lines = [
       header.map(escapeCsvCell).join(','),
       ...rows.map((r) =>
-        [r.typeLabel, r.refNo, r.candidate, r.grade, r.guardian, r.phone, r.source, r.status]
+        [r.typeLabel, r.refNo, r.candidate, r.grade, r.guardian, r.phone, r.source, r.date, r.status]
           .map(escapeCsvCell)
           .join(',')
       ),
@@ -487,6 +503,7 @@ export function AdmissionsReportsView({
           <td>${escapeHtml(r.guardian)}</td>
           <td>${escapeHtml(r.phone)}</td>
           <td>${escapeHtml(r.source)}</td>
+          <td>${escapeHtml(r.date)}</td>
           <td style="text-transform:uppercase">${escapeHtml(r.status)}</td>
         </tr>`
       )
@@ -506,7 +523,7 @@ export function AdmissionsReportsView({
         <th>${hi ? 'प्रकार' : 'Type'}</th><th>${hi ? 'क्रमांक' : 'Ref No.'}</th>
         <th>${hi ? 'आवेदक' : 'Candidate'}</th><th>${hi ? 'कक्षा' : 'Class'}</th>
         <th>${hi ? 'अभिभावक' : 'Guardian'}</th><th>${hi ? 'फ़ोन' : 'Phone'}</th>
-        <th>${hi ? 'स्रोत' : 'Source'}</th><th>${hi ? 'स्थिति' : 'Status'}</th>
+        <th>${hi ? 'स्रोत' : 'Source'}</th><th>${hi ? 'तिथि' : 'Date'}</th><th>${hi ? 'स्थिति' : 'Status'}</th>
       </tr></thead><tbody>${bodyRows}</tbody></table>
     </body></html>`;
     printHtmlViaIframe(html, title);
@@ -518,25 +535,25 @@ export function AdmissionsReportsView({
         <VFStatCard
           title={hi ? 'कुल रिकॉर्ड' : 'Total Pipeline'}
           value={String(applications.length + enquiries.length)}
-          accentColor="blue"
+          accentColor="none"
           icon={<FileSpreadsheet className="h-[18px] w-[18px]" />}
         />
         <VFStatCard
           title={hi ? 'आवेदन' : 'Applications'}
           value={String(applications.length)}
-          accentColor="indigo"
+          accentColor="none"
           icon={<ClipboardCheck className="h-[18px] w-[18px]" />}
         />
         <VFStatCard
           title={hi ? 'नामांकित' : 'Enrolled'}
           value={String(enrolledCount)}
-          accentColor="emerald"
+          accentColor="none"
           icon={<CheckCircle2 className="h-[18px] w-[18px]" />}
         />
         <VFStatCard
           title={hi ? 'रूपांतरण दर' : 'Conversion Rate'}
           value={`${conversionRate}%`}
-          accentColor="primary"
+          accentColor="none"
           icon={<TrendingUp className="h-[18px] w-[18px]" />}
         />
       </div>
@@ -598,31 +615,33 @@ export function AdmissionsReportsView({
               <VFTableHeaderCell sticky>{hi ? 'अभिभावक' : 'Guardian'}</VFTableHeaderCell>
               <VFTableHeaderCell sticky>{hi ? 'फ़ोन' : 'Phone'}</VFTableHeaderCell>
               <VFTableHeaderCell sticky>{hi ? 'स्रोत' : 'Source'}</VFTableHeaderCell>
+              <VFTableHeaderCell sticky>{hi ? 'तिथि' : 'Date'}</VFTableHeaderCell>
               <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
             </VFTableRow>
           </VFTableHead>
           <VFTableBody>
             {rows.length === 0 ? (
               <VFTableRow>
-                <VFTableCell colSpan={8} className="py-10 text-center text-xs text-muted-foreground">
+                <VFTableCell colSpan={9} className="py-10 text-center text-xs text-muted-foreground">
                   {hi ? 'फ़िल्टर से मेल खाता कोई रिकॉर्ड नहीं मिला।' : 'No admission or enquiry records match the current filter.'}
                 </VFTableCell>
               </VFTableRow>
             ) : (
               rows.map((r) => (
                 <VFTableRow key={r.id}>
-                  <VFTableCell>
-                    <VFBadge variant={r.kind === 'application' ? 'primary' : 'outline'}>
+                  <VFTableCell className="whitespace-nowrap">
+                    <VFBadge variant={r.kind === 'application' ? 'primary' : 'outline'} className="rounded-[3px]">
                       {r.typeLabel}
                     </VFBadge>
                   </VFTableCell>
-                  <VFTableCell className="font-mono font-semibold text-primary">{r.refNo}</VFTableCell>
+                  <VFTableCell className="font-mono font-semibold text-foreground whitespace-nowrap">{r.refNo}</VFTableCell>
                   <VFTableCell className="font-bold text-slate-950">{r.candidate}</VFTableCell>
-                  <VFTableCell>{r.grade}</VFTableCell>
+                  <VFTableCell className="whitespace-nowrap">{r.grade}</VFTableCell>
                   <VFTableCell className="text-slate-700">{r.guardian}</VFTableCell>
-                  <VFTableCell className="font-mono">{r.phone}</VFTableCell>
-                  <VFTableCell className="text-slate-700">{r.source}</VFTableCell>
-                  <VFTableCell align="center">
+                  <VFTableCell className="font-mono whitespace-nowrap">{r.phone}</VFTableCell>
+                  <VFTableCell className="text-slate-700 whitespace-nowrap">{r.source}</VFTableCell>
+                  <VFTableCell className="font-mono text-xs text-slate-600 whitespace-nowrap">{r.date}</VFTableCell>
+                  <VFTableCell align="center" className="whitespace-nowrap">
                     <VFBadge
                       variant={
                         r.status === 'enrolled' || r.status === 'converted'

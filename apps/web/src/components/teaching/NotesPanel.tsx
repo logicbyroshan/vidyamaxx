@@ -244,6 +244,7 @@ export function NotesPanel({
     readLocalNotesMap(schoolId),
   );
   const [isLoading, setIsLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState(false);
   const [deleteTarget, setDeleteTarget] = React.useState<NoteResourceItem | null>(null);
   const [isDeleting, setIsDeleting] = React.useState(false);
 
@@ -267,10 +268,15 @@ export function NotesPanel({
   const [previewNote, setPreviewNote] = React.useState<NoteResourceItem | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
 
-  const loadNotes = React.useCallback(async () => {
+  const loadNotes = React.useCallback(async (signal?: AbortSignal) => {
     setIsLoading(true);
+    setLoadError(false);
     try {
-      const res = await apiClient.get(API_ENDPOINTS.TEACHING.RESOURCES);
+      const res = await apiClient.get(API_ENDPOINTS.TEACHING.RESOURCES, {
+        params: { page_size: 100 },
+        signal,
+      });
+      if (signal?.aborted) return;
       const rows = extractApiList<{
         id: string;
         resource_code: string;
@@ -300,15 +306,20 @@ export function NotesPanel({
         })),
       );
     } catch {
-      setNotes([]);
+      if (!signal?.aborted) {
+        setNotes([]);
+        setLoadError(true);
+      }
     } finally {
-      setIsLoading(false);
+      if (!signal?.aborted) setIsLoading(false);
     }
   }, []);
 
   React.useEffect(() => {
-    loadNotes();
+    const controller = new AbortController();
+    void loadNotes(controller.signal);
     setLocalMap(readLocalNotesMap(schoolId));
+    return () => controller.abort();
   }, [loadNotes, schoolId]);
 
   const resetForm = (nextMode: 'create' | 'upload' = 'create') => {
@@ -496,6 +507,13 @@ export function NotesPanel({
       {isLoading ? (
         <div className="bg-white border border-border rounded-[4px] p-6 text-sm text-muted-foreground">
           {t('Loading notes…', 'नोट्स लोड हो रहे हैं…')}
+        </div>
+      ) : loadError ? (
+        <div role="alert" className="bg-white border border-border rounded-[4px] p-4 flex items-center justify-between gap-2 text-xs text-destructive">
+          <span>{t('Could not load study notes.', 'स्टडी नोट्स लोड नहीं हो सके।')}</span>
+          <VFButton size="sm" variant="outline" className="h-8 rounded-[4px]" onClick={() => void loadNotes()}>
+            {t('Retry', 'पुनः प्रयास')}
+          </VFButton>
         </div>
       ) : filteredNotes.length === 0 ? (
         <VFEmptyState
