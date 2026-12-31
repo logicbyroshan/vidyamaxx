@@ -56,6 +56,7 @@ import { FeesOverviewView, type FeeView } from '../components/finance/FeesOvervi
 import {
   FeeReceiptDesigner,
   buildReceiptDocumentHtml,
+  extractDepositAccount,
   loadFeeReceiptDesign,
 } from '../components/finance/FeeReceiptDesigner';
 import { printHtmlViaIframe } from '../components/profile/types';
@@ -424,6 +425,7 @@ function FinanceWorkspace({
   const [collectAmountInput, setCollectAmountInput] = useState('');
   const [collectReceiptInput, setCollectReceiptInput] = useState('');
   const [collectPaymentMode, setCollectPaymentMode] = useState('UPI / QR Code');
+  const [collectDepositAccount, setCollectDepositAccount] = useState('');
   const [collectPeriodInput, setCollectPeriodInput] = useState('');
   const [collectInstrumentRef, setCollectInstrumentRef] = useState('');
   const [collectBankName, setCollectBankName] = useState('');
@@ -614,6 +616,43 @@ function FinanceWorkspace({
       return resp.data?.data ?? resp.data;
     },
   });
+
+  const depositAccountsQuery = useQuery({
+    queryKey: [BASE, 'deposit-accounts', ...scopeKey],
+    gcTime: 60_000,
+    enabled: Boolean(scope?.school_id) && teacherTasksReady && (activeView === 'collection' || activeView === 'history'),
+    queryFn: async ({ signal }) =>
+      extractApiList<{ id: string; account_code: string; account_name: string; account_type: string }>(
+        await apiClient.get(`${BASE}accounts/`, { signal }),
+      ),
+  });
+
+  const depositAccountOptions = useMemo(() => {
+    const assets = (depositAccountsQuery.data ?? []).filter(
+      (a) => String(a.account_type || '').toUpperCase() === 'ASSET',
+    );
+    if (assets.length > 0) {
+      return assets.map((a) => ({
+        label: `${a.account_name} (${a.account_code})`,
+        value: a.account_name,
+      }));
+    }
+    return [
+      { label: t('HDFC Institutional Current Account', 'बैंक मुख्य खाता'), value: 'HDFC Institutional Current Account' },
+      { label: t('Campus Cash Chest', 'कैम्पस नकद पेटी'), value: 'Campus Cash Chest' },
+    ];
+  }, [depositAccountsQuery.data, lang]);
+
+  useEffect(() => {
+    if (depositAccountOptions.length === 0) return;
+    const isCash = collectPaymentMode.toLowerCase().includes('cash');
+    const preferred = isCash
+      ? depositAccountOptions.find((o) => o.value.toLowerCase().includes('cash'))
+      : depositAccountOptions.find((o) => !o.value.toLowerCase().includes('cash'));
+    if (!collectDepositAccount || !depositAccountOptions.some((o) => o.value === collectDepositAccount)) {
+      setCollectDepositAccount((preferred ?? depositAccountOptions[0]).value);
+    }
+  }, [depositAccountOptions, collectPaymentMode, collectDepositAccount]);
 
   const receiptPrefix = (receiptSetupQuery.data?.prefix || 'RCP').trim().toUpperCase() || 'RCP';
 
@@ -1888,6 +1927,7 @@ function FinanceWorkspace({
     const totalToCollect = isMulti ? selectedTotalDue : singleAmt;
     const refParts = [
       collectPeriodInput.trim() || (isMulti ? 'Multi-invoice Settlement' : selectedUnpaidInvoices[0].period_label || 'Installment Payment'),
+      collectDepositAccount.trim() ? `Account: ${collectDepositAccount.trim()}` : '',
       collectInstrumentRef.trim() ? `Ref: ${collectInstrumentRef.trim()}` : '',
       collectBankName.trim() ? `Bank: ${collectBankName.trim()}` : '',
     ].filter(Boolean);
@@ -2562,24 +2602,15 @@ function FinanceWorkspace({
         {/* SEPARATE FEE COLLECTION FORM PAGE — Student Picker + Left(Dues & History) + Right(Payment Form), No Stat Cards */}
         {activeView === 'collection' && collectionFormOpen && (
           <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-y-auto no-scrollbar pr-0.5">
-            {/* Compact Top Bar: Back + Student Search/Select Picker + Selected Student Info */}
-            <div className="rounded-[4px] border border-slate-200 bg-white px-3 py-2 shrink-0 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
-                <VFButton
-                  size="sm"
-                  variant="outline"
-                  className="h-8 px-2.5 rounded-[4px] shrink-0"
-                  leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
-                  onClick={handleClearStudent}
-                >
-                  {t('Back', 'वापस')}
-                </VFButton>
-
-                <div className="relative w-full sm:w-[360px]">
+            {/* Search-First Top Bar: Student Search Input FIRST, Subtle Back Button on Right */}
+            <div className="rounded-[4px] border border-slate-200 bg-white px-3 py-2.5 shrink-0 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
+                <div className="relative w-full sm:w-[400px]">
                   <div className="relative flex items-center">
                     <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 pointer-events-none" />
                     <input
                       type="text"
+                      autoFocus={!selectedStudent}
                       value={studentLookupText}
                       onFocus={() => setLookupDropdownOpen(true)}
                       onChange={(e) => {
@@ -2587,8 +2618,8 @@ function FinanceWorkspace({
                         setLookupDropdownOpen(true);
                       }}
                       placeholder={t(
-                        'Search & select student (name, adm no., roll)...',
-                        'विद्यार्थी खोजें और चुनें (नाम, प्रवेश क्र., रोल)...',
+                        'Search student by name, admission no., or roll no...',
+                        'नाम, प्रवेश संख्या या रोल नंबर से विद्यार्थी खोजें...',
                       )}
                       className="h-8 w-full rounded-[4px] border border-border bg-white pl-8 pr-8 text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                     />
@@ -2708,24 +2739,24 @@ function FinanceWorkspace({
                 )}
               </div>
 
-              {selectedStudent && (
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {!selectedStudent.id.startsWith('local:') && (
-                    <VFButton
-                      size="sm"
-                      variant="outline"
-                      className="h-7 px-2.5 rounded-[4px]"
-                      rightIcon={<ExternalLink className="h-3 w-3" />}
-                      onClick={() =>
-                        void navigate({
-                          to: '/students/$studentId',
-                          params: { studentId: selectedStudent.id },
-                        })
-                      }
-                    >
-                      {t('Profile', 'प्रोफ़ाइल')}
-                    </VFButton>
-                  )}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {selectedStudent && !selectedStudent.id.startsWith('local:') && (
+                  <VFButton
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2.5 rounded-[4px]"
+                    rightIcon={<ExternalLink className="h-3 w-3" />}
+                    onClick={() =>
+                      void navigate({
+                        to: '/students/$studentId',
+                        params: { studentId: selectedStudent.id },
+                      })
+                    }
+                  >
+                    {t('Profile', 'प्रोफ़ाइल')}
+                  </VFButton>
+                )}
+                {selectedStudent && (
                   <VFButton
                     size="sm"
                     variant="outline"
@@ -2741,8 +2772,17 @@ function FinanceWorkspace({
                   >
                     <X className="h-3 w-3" />
                   </VFButton>
-                </div>
-              )}
+                )}
+                <VFButton
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2.5 rounded-[4px]"
+                  leftIcon={<ArrowLeft className="h-3 w-3" />}
+                  onClick={handleClearStudent}
+                >
+                  {t('Back', 'वापस')}
+                </VFButton>
+              </div>
             </div>
 
             {/* Issued Receipt Summary */}
@@ -3116,12 +3156,28 @@ function FinanceWorkspace({
                       <VFSelect
                         label={t('Payment Mode *', 'भुगतान माध्यम *')}
                         value={collectPaymentMode}
-                        onChange={(e) => setCollectPaymentMode(String(e.target.value))}
+                        onChange={(e) => {
+                          const mode = String(e.target.value);
+                          setCollectPaymentMode(mode);
+                          const isCash = mode.toLowerCase().includes('cash');
+                          const preferred = isCash
+                            ? depositAccountOptions.find((o) => o.value.toLowerCase().includes('cash'))
+                            : depositAccountOptions.find((o) => !o.value.toLowerCase().includes('cash'));
+                          if (preferred) setCollectDepositAccount(preferred.value);
+                        }}
                         className="h-8 rounded-[4px]"
                         options={activePaymentModeOptions.map((o) => ({
                           label: o.label,
                           value: o.value,
                         }))}
+                      />
+
+                      <VFSelect
+                        label={t('Deposit To Account *', 'जमा खाता (किस खाते में गया) *')}
+                        value={collectDepositAccount}
+                        onChange={(e) => setCollectDepositAccount(String(e.target.value))}
+                        className="h-8 rounded-[4px]"
+                        options={depositAccountOptions}
                       />
 
                       <VFInput
@@ -3246,13 +3302,10 @@ function FinanceWorkspace({
                 <VFTableRow>
                   <VFTableHeaderCell sticky>{t('Invoice #', 'बिल क्र.')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{t('Student', 'विद्यार्थी')}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{t('Adm No.', 'प्रवेश क्र.')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{t('Class', 'कक्षा')}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{t('Roll No.', 'रोल क्र.')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{t('Period', 'अवधि')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{t('Due Date', 'देय तिथि')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="right">{t('Net (₹)', 'शुद्ध (₹)')}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky align="right">{t('Fine (₹)', 'दंड (₹)')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="right">{t('Paid (₹)', 'भुगतान (₹)')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="right">{t('Due (₹)', 'बकाया (₹)')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="center">{t('Status', 'स्थिति')}</VFTableHeaderCell>
@@ -3282,13 +3335,10 @@ function FinanceWorkspace({
                         r.student_name
                       )}
                     </VFTableCell>
-                    <VFTableCell className="font-mono text-xs text-slate-700">{r.admission_number}</VFTableCell>
                     <VFTableCell className="text-xs text-slate-800">{r.class_section_label || '—'}</VFTableCell>
-                    <VFTableCell className="font-mono text-xs text-slate-700">{r.roll_number || '—'}</VFTableCell>
                     <VFTableCell className="text-xs text-slate-700">{r.period_label || translatePaymentPlan(r.payment_plan)}</VFTableCell>
                     <VFTableCell className="font-mono text-xs text-slate-600">{r.due_date || '—'}</VFTableCell>
                     <VFTableCell align="right" className="font-mono text-xs">₹{Number(r.net_assessed_fee_inr || 0).toLocaleString('en-IN')}</VFTableCell>
-                    <VFTableCell align="right" className="font-mono text-xs text-amber-700">₹{Number(r.late_fine_inr || 0).toLocaleString('en-IN')}</VFTableCell>
                     <VFTableCell align="right" className="font-mono text-xs text-emerald-700 font-semibold">₹{Number(r.paid_amount_inr || 0).toLocaleString('en-IN')}</VFTableCell>
                     <VFTableCell align="right" className="font-mono text-xs font-bold text-slate-950">₹{Number(r.due_amount_inr || 0).toLocaleString('en-IN')}</VFTableCell>
                     <VFTableCell align="center">
@@ -3353,33 +3403,31 @@ function FinanceWorkspace({
               <VFTableHead>
                 <VFTableRow>
                   <VFTableHeaderCell sticky>{t('Receipt #', 'रसीद क्र.')}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{t('Invoice #', 'बिल क्र.')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{t('Student', 'विद्यार्थी')}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{t('Adm No.', 'प्रवेश क्र.')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{t('Class', 'कक्षा')}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{t('Roll No.', 'रोल क्र.')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{t('Mode', 'माध्यम')}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{t('Reference', 'संदर्भ')}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{t('Deposit Account', 'जमा खाता')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="right">{t('Amount (₹)', 'राशि (₹)')}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{t('Cashier', 'कैशियर')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{t('Date', 'दिनांक')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="center">{t('Status', 'स्थिति')}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="right">{t('Actions', 'कार्य')}</VFTableHeaderCell>
                 </VFTableRow>
               </VFTableHead>
               <VFTableBody>
-                {visibleHistoryReceipts.map((rec) => (
+                {visibleHistoryReceipts.map((rec) => {
+                  const accountName =
+                    extractDepositAccount(rec.period_label) ||
+                    (rec.payment_mode.toLowerCase().includes('cash')
+                      ? t('Campus Cash Chest', 'कैम्पस नकद पेटी')
+                      : t('Institutional Bank Account', 'संस्थागत बैंक खाता'));
+                  return (
                   <VFTableRow key={rec.id}>
                     <VFTableCell className="font-mono text-xs font-bold text-slate-950">{rec.receipt_number}</VFTableCell>
-                    <VFTableCell className="font-mono text-xs text-slate-700">{rec.invoice_number}</VFTableCell>
                     <VFTableCell className="font-semibold text-slate-950">{rec.student_name}</VFTableCell>
-                    <VFTableCell className="font-mono text-xs text-slate-700">{rec.admission_number}</VFTableCell>
                     <VFTableCell className="text-xs text-slate-700">{rec.class_section_label || '—'}</VFTableCell>
-                    <VFTableCell className="font-mono text-xs text-slate-700">{rec.roll_number || '—'}</VFTableCell>
                     <VFTableCell className="text-xs font-medium text-slate-800">{translatePaymentMode(rec.payment_mode)}</VFTableCell>
-                    <VFTableCell className="text-xs text-muted-foreground max-w-[180px] truncate">{rec.period_label || '—'}</VFTableCell>
+                    <VFTableCell className="text-xs text-slate-700 max-w-[190px] truncate" title={accountName}>{accountName}</VFTableCell>
                     <VFTableCell align="right" className="font-mono text-xs font-bold text-emerald-700">₹{Number(rec.amount_inr || 0).toLocaleString('en-IN')}</VFTableCell>
-                    <VFTableCell className="text-xs text-slate-700">{rec.cashier_name || '—'}</VFTableCell>
                     <VFTableCell className="font-mono text-xs text-slate-600">{rec.paid_at ? rec.paid_at.slice(0, 10) : '—'}</VFTableCell>
                     <VFTableCell align="center">
                       <VFBadge variant={statusTone(rec.status)} className="rounded-[3px]">
@@ -3416,7 +3464,8 @@ function FinanceWorkspace({
                       </div>
                     </VFTableCell>
                   </VFTableRow>
-                ))}
+                  );
+                })}
               </VFTableBody>
             </VFTable>
           )
