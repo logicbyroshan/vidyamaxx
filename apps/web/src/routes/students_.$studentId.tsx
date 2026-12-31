@@ -34,10 +34,8 @@ import {
   Copy,
   CreditCard,
   Edit3,
-  ExternalLink,
   FileText,
   History,
-  IdCard,
   MessageSquare,
   RotateCcw,
   UserCheck,
@@ -49,7 +47,6 @@ import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog'
 import {
   StudentAcademicsPanel,
   StudentDocumentsPanel,
-  StudentVisitingPassPanel,
 } from '../components/students/StudentProfilePanels';
 import { useTranslation } from '../hooks/useTranslation';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
@@ -130,7 +127,6 @@ function StudentProfilePage() {
     if (raw.startsWith('hist')) return 'history';
     if (raw.startsWith('doc')) return 'documents';
     if (raw.startsWith('guard')) return 'guardians';
-    if (raw.startsWith('visit') || raw.startsWith('gate')) return 'visiting-pass';
     return 'overview';
   }, [isTeacher]);
 
@@ -138,7 +134,7 @@ function StudentProfilePage() {
   const [directStudent, setDirectStudent] = React.useState<StudentRecord | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [activeTab, setActiveTab] = React.useState<
-    'overview' | 'academics' | 'fees' | 'history' | 'documents' | 'guardians' | 'visiting-pass'
+    'overview' | 'academics' | 'fees' | 'history' | 'documents' | 'guardians'
   >(initialTabFromQuery);
 
   const [isEditingStudent, setIsEditingStudent] = React.useState(false);
@@ -741,7 +737,6 @@ function StudentProfilePage() {
     { id: 'history', label: isHindi ? 'इतिहास' : 'History', icon: <History className="h-3.5 w-3.5" /> },
     { id: 'documents', label: isHindi ? 'दस्तावेज़' : 'Documents', icon: <FileText className="h-3.5 w-3.5" /> },
     { id: 'guardians', label: isHindi ? 'अभिभावक' : 'Guardians', icon: <Users className="h-3.5 w-3.5" /> },
-    { id: 'visiting-pass', label: isHindi ? 'विजिटिंग पास' : 'Visiting Pass', icon: <IdCard className="h-3.5 w-3.5" /> },
   ];
 
   return (
@@ -1211,8 +1206,8 @@ function StudentProfilePage() {
                     to="/finance"
                     search={{ view: 'collection', ...(activeAdmNo ? { adm: activeAdmNo } : {}) } as never}
                   >
-                    <VFButton size="sm" variant="primary" rightIcon={<ExternalLink className="h-3.5 w-3.5" />}>
-                      {isHindi ? 'फ़ीस भुगतान पेज खोलें' : 'Go to Fee Collection'}
+                    <VFButton size="sm" variant="primary" leftIcon={<CreditCard className="h-3.5 w-3.5" />}>
+                      {isHindi ? 'भुगतान करें' : 'Pay'}
                     </VFButton>
                   </Link>
                 }
@@ -1548,15 +1543,6 @@ function StudentProfilePage() {
           {activeTab === 'documents' && (
             <StudentDocumentsPanel
               studentUuid={activeStudentUuid}
-              isTeacher={isTeacher}
-              isHindi={isHindi}
-            />
-          )}
-
-          {activeTab === 'visiting-pass' && (
-            <StudentVisitingPassPanel
-              student={activeStudent}
-              schoolName={activeMembership?.school_name || 'AdarshFlow School'}
               isTeacher={isTeacher}
               isHindi={isHindi}
             />

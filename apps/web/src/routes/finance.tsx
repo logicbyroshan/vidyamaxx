@@ -3,6 +3,24 @@ import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-route
 import Finance from '../pages/Finance';
 import type { FeeView } from '../components/finance/FeesOverviewView';
 
+function stripRouterQuotes(raw: string | null): string {
+  if (!raw) return '';
+  let val = raw.trim();
+  if (val.length >= 2 && ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'")))) {
+    try {
+      const parsed = JSON.parse(val);
+      if (typeof parsed === 'string' || typeof parsed === 'number') {
+        val = String(parsed);
+      } else {
+        val = val.slice(1, -1);
+      }
+    } catch {
+      val = val.slice(1, -1);
+    }
+  }
+  return val.replace(/^["']+|["']+$/g, '').trim();
+}
+
 function FinanceRoute() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -12,9 +30,14 @@ function FinanceRoute() {
     [location.searchStr],
   );
 
+  const admParam = stripRouterQuotes(searchParams.get('adm'));
+  const studentParam = stripRouterQuotes(searchParams.get('student'));
+  const searchParam = stripRouterQuotes(searchParams.get('search'));
+  const invoiceParam = stripRouterQuotes(searchParams.get('invoice'));
+
   const activeView: FeeView = React.useMemo(() => {
     try {
-      const v = searchParams.get('view') || '';
+      const v = stripRouterQuotes(searchParams.get('view'));
       if (v === 'allocation') {
         return 'structure';
       }
@@ -29,17 +52,17 @@ function FinanceRoute() {
       ) {
         return v;
       }
-      if (searchParams.get('adm') || searchParams.get('student')) {
+      if (admParam || studentParam) {
         return 'collection';
       }
       return 'overview';
     } catch {
       return 'overview';
     }
-  }, [searchParams]);
+  }, [searchParams, admParam, studentParam]);
 
-  const initialSearch = searchParams.get('adm') || searchParams.get('search') || '';
-  const initialAutoOpenInvoice = Boolean(searchParams.get('adm') || searchParams.get('invoice'));
+  const initialSearch = admParam || studentParam || searchParam;
+  const initialAutoOpenInvoice = Boolean(admParam || studentParam || invoiceParam);
 
   return (
     <Finance
