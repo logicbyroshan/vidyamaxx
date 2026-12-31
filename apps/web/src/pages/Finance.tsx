@@ -2599,192 +2599,9 @@ function FinanceWorkspace({
           </div>
         )}
 
-        {/* SEPARATE FEE COLLECTION FORM PAGE — Student Picker + Left(Dues & History) + Right(Payment Form), No Stat Cards */}
+        {/* SEPARATE FEE COLLECTION FORM PAGE — No Top Header Bar, Student Search inside Pending Dues Section */}
         {activeView === 'collection' && collectionFormOpen && (
-          <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-y-auto no-scrollbar pr-0.5">
-            {/* Search-First Top Bar: Student Search Input FIRST, Subtle Back Button on Right */}
-            <div className="rounded-[4px] border border-slate-200 bg-white px-3 py-2.5 shrink-0 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
-                <div className="relative w-full sm:w-[400px]">
-                  <div className="relative flex items-center">
-                    <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 pointer-events-none" />
-                    <input
-                      type="text"
-                      autoFocus={!selectedStudent}
-                      value={studentLookupText}
-                      onFocus={() => setLookupDropdownOpen(true)}
-                      onChange={(e) => {
-                        setStudentLookupText(e.target.value);
-                        setLookupDropdownOpen(true);
-                      }}
-                      placeholder={t(
-                        'Search student by name, admission no., or roll no...',
-                        'नाम, प्रवेश संख्या या रोल नंबर से विद्यार्थी खोजें...',
-                      )}
-                      className="h-8 w-full rounded-[4px] border border-border bg-white pl-8 pr-8 text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
-                    />
-                    {studentLookupText && (
-                      <button
-                        type="button"
-                        aria-label={t('Clear search', 'खोज साफ़ करें')}
-                        onClick={() => {
-                          setStudentLookupText('');
-                          setLookupDropdownOpen(false);
-                        }}
-                        className="absolute right-2 text-muted-foreground hover:text-foreground"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-
-                  {lookupDropdownOpen && (
-                    <div className="absolute z-40 left-0 right-0 mt-1 rounded-[4px] border border-border bg-white shadow-sm overflow-hidden">
-                      <div className="px-2.5 py-1.5 bg-slate-50 border-b border-border flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
-                        <span>
-                          {debouncedLookup
-                            ? t('Matching Students', 'मिलान किए गए विद्यार्थी')
-                            : t('Select Student', 'विद्यार्थी चुनें')}
-                        </span>
-                        <button
-                          type="button"
-                          className="text-primary hover:underline"
-                          onClick={() => setLookupDropdownOpen(false)}
-                        >
-                          {t('Close', 'बंद करें')}
-                        </button>
-                      </div>
-                      <div className="max-h-64 overflow-y-auto divide-y divide-border">
-                        {studentLookupQuery.isFetching && debouncedLookup ? (
-                          <div className="p-3 text-xs text-muted-foreground">
-                            {t('Searching students...', 'विद्यार्थी खोजे जा रहे हैं...')}
-                          </div>
-                        ) : mergedLookupResults.length === 0 ? (
-                          <div className="p-3 text-xs text-muted-foreground">
-                            {t('No matching students found.', 'कोई मिलान विद्यार्थी नहीं मिला।')}
-                          </div>
-                        ) : (
-                          mergedLookupResults.map((stu) => (
-                            <button
-                              key={stu.id}
-                              type="button"
-                              onClick={() => {
-                                handleSelectStudent(stu);
-                                setStudentLookupText('');
-                              }}
-                              className="w-full px-3 py-2 text-left hover:bg-orange-50/75 transition-colors flex items-center justify-between gap-3"
-                            >
-                              <div className="min-w-0">
-                                <p className="text-xs font-bold text-slate-950 truncate">{stu.full_name}</p>
-                                <p className="text-[11px] font-mono text-slate-600 truncate">
-                                  {stu.admission_number}
-                                  {stu.roll_number ? ` · ${t('Roll', 'रोल')}: ${stu.roll_number}` : ''}
-                                  {stu.class_section_label ? ` · ${stu.class_section_label}` : ''}
-                                </p>
-                              </div>
-                              <div className="text-right shrink-0">
-                                <p className="text-xs font-mono font-bold text-slate-950">
-                                  ₹{Number(stu.summary.total_due_inr || 0).toLocaleString('en-IN')}
-                                </p>
-                                <VFBadge
-                                  variant={
-                                    stu.summary.overdue_count > 0
-                                      ? 'danger'
-                                      : Number(stu.summary.total_due_inr || 0) > 0
-                                        ? 'warning'
-                                        : 'success'
-                                  }
-                                  className="rounded-[2px]"
-                                >
-                                  {stu.summary.overdue_count > 0
-                                    ? t('Overdue', 'अतिदेय')
-                                    : Number(stu.summary.total_due_inr || 0) > 0
-                                      ? t('Pending', 'बकाया')
-                                      : t('Cleared', 'चुकता')}
-                                </VFBadge>
-                              </div>
-                            </button>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {selectedStudent && (
-                  <div className="flex items-center gap-2 flex-wrap min-w-0">
-                    <span className="text-sm font-black text-slate-950 truncate">{selectedStudent.full_name}</span>
-                    <span className="text-xs font-mono text-slate-600">
-                      {selectedStudent.admission_number}
-                      {selectedStudent.roll_number ? ` · ${t('Roll', 'रोल')}: ${selectedStudent.roll_number}` : ''}
-                      {selectedStudent.class_section_label ? ` · ${selectedStudent.class_section_label}` : ''}
-                    </span>
-                    <VFBadge
-                      variant={
-                        selectedStudentSummary.overdue_count > 0
-                          ? 'danger'
-                          : Number(selectedStudentSummary.total_due_inr) > 0
-                            ? 'warning'
-                            : 'success'
-                      }
-                      className="rounded-[2px]"
-                    >
-                      {selectedStudentSummary.overdue_count > 0
-                        ? `${selectedStudentSummary.overdue_count} ${t('Overdue', 'अतिदेय')}`
-                        : Number(selectedStudentSummary.total_due_inr) > 0
-                          ? t('Pending', 'बकाया')
-                          : t('Cleared', 'चुकता')}
-                    </VFBadge>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                {selectedStudent && !selectedStudent.id.startsWith('local:') && (
-                  <VFButton
-                    size="sm"
-                    variant="outline"
-                    className="h-7 px-2.5 rounded-[4px]"
-                    rightIcon={<ExternalLink className="h-3 w-3" />}
-                    onClick={() =>
-                      void navigate({
-                        to: '/students/$studentId',
-                        params: { studentId: selectedStudent.id },
-                      })
-                    }
-                  >
-                    {t('Profile', 'प्रोफ़ाइल')}
-                  </VFButton>
-                )}
-                {selectedStudent && (
-                  <VFButton
-                    size="sm"
-                    variant="outline"
-                    className="h-7 px-2 rounded-[4px]"
-                    title={t('Change student', 'विद्यार्थी बदलें')}
-                    onClick={() => {
-                      setSelectedStudent(null);
-                      setSelectedInvoiceIds([]);
-                      setCollectAmountInput('');
-                      setLastIssuedReceipts([]);
-                      setLookupDropdownOpen(true);
-                    }}
-                  >
-                    <X className="h-3 w-3" />
-                  </VFButton>
-                )}
-                <VFButton
-                  size="sm"
-                  variant="outline"
-                  className="h-7 px-2.5 rounded-[4px]"
-                  leftIcon={<ArrowLeft className="h-3 w-3" />}
-                  onClick={handleClearStudent}
-                >
-                  {t('Back', 'वापस')}
-                </VFButton>
-              </div>
-            </div>
-
+          <div className="flex-1 min-h-0 w-full flex flex-col gap-2.5 overflow-y-auto overflow-x-hidden">
             {/* Issued Receipt Summary */}
             {lastIssuedReceipts.length > 0 && (
               <VFCard
@@ -2851,47 +2668,228 @@ function FinanceWorkspace({
               </VFCard>
             )}
 
-            {/* Two-Column Split: LEFT = Student Dues & Payment History | RIGHT = Payment Form */}
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-2.5 flex-1 min-h-0">
-              {/* LEFT SIDE: Student Dues + Payment History */}
-              <div className="xl:col-span-6 min-w-0 flex flex-col gap-2.5">
+            {/* Two-Column Split: LEFT = Student Selector + Pending Dues + Payment History | RIGHT = Payment Details */}
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-2.5 w-full min-w-0 items-start">
+              {/* LEFT SIDE: Student Search & Pending Dues + Payment History */}
+              <div className="min-w-0 w-full flex flex-col gap-2.5">
                 <VFCard
-                  className="w-full"
+                  className="w-full min-w-0 overflow-visible"
                   title={
                     selectedStudent
                       ? `${t('Pending Dues', 'बकाया बिल')} (${visibleStudentInvoices.length})`
                       : t('Pending Dues', 'बकाया बिल')
                   }
                   actions={
-                    selectedStudent ? (
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <VFCheckbox
-                          label={t('Show cleared', 'चुकता दिखाएँ')}
-                          checked={showClearedForStudent}
-                          onChange={(e) => setShowClearedForStudent(e.target.checked)}
-                        />
-                        {unpaidStudentInvoices.length > 0 && (
-                          <VFButton
-                            size="sm"
-                            variant="outline"
-                            className="h-7 rounded-[4px]"
-                            onClick={handleSelectAllUnpaid}
-                          >
-                            {selectedUnpaidInvoices.length === unpaidStudentInvoices.length
-                              ? t('Clear', 'हटाएँ')
-                              : t(`Select All (${unpaidStudentInvoices.length})`, `सभी चुनें (${unpaidStudentInvoices.length})`)}
-                          </VFButton>
-                        )}
-                      </div>
-                    ) : undefined
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {selectedStudent && (
+                        <>
+                          <VFCheckbox
+                            label={t('Show cleared', 'चुकता दिखाएँ')}
+                            checked={showClearedForStudent}
+                            onChange={(e) => setShowClearedForStudent(e.target.checked)}
+                          />
+                          {unpaidStudentInvoices.length > 0 && (
+                            <VFButton
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2 rounded-[4px]"
+                              onClick={handleSelectAllUnpaid}
+                            >
+                              {selectedUnpaidInvoices.length === unpaidStudentInvoices.length
+                                ? t('Clear', 'हटाएँ')
+                                : t(`All (${unpaidStudentInvoices.length})`, `सभी (${unpaidStudentInvoices.length})`)}
+                            </VFButton>
+                          )}
+                        </>
+                      )}
+                      <VFButton
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 rounded-[4px]"
+                        leftIcon={<ArrowLeft className="h-3 w-3" />}
+                        onClick={handleClearStudent}
+                      >
+                        {t('List', 'सूची')}
+                      </VFButton>
+                    </div>
                   }
                   bodyClassName="p-0"
                 >
-                  {!selectedStudent ? (
-                    <div className="px-3 py-6 text-center text-xs text-muted-foreground">
-                      {t('Search and select a student above to view their pending dues and payment history.', 'बकाया बिल और भुगतान इतिहास देखने के लिए ऊपर से विद्यार्थी खोजें और चुनें।')}
+                  {/* Student Search & Add Section directly inside Pending Dues card */}
+                  <div className="p-2.5 border-b border-slate-200 bg-slate-50/70 space-y-2">
+                    <div className="relative w-full">
+                      <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        autoFocus={!selectedStudent}
+                        value={studentLookupText}
+                        onFocus={() => setLookupDropdownOpen(true)}
+                        onChange={(e) => {
+                          setStudentLookupText(e.target.value);
+                          setLookupDropdownOpen(true);
+                        }}
+                        placeholder={t(
+                          'Search & add student by name, admission no., or roll no...',
+                          'नाम, प्रवेश संख्या या रोल नंबर से विद्यार्थी खोजें और जोड़ें...',
+                        )}
+                        className="h-8 w-full rounded-[4px] border border-border bg-white pl-8 pr-8 text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                      />
+                      {studentLookupText && (
+                        <button
+                          type="button"
+                          aria-label={t('Clear search', 'खोज साफ़ करें')}
+                          onClick={() => {
+                            setStudentLookupText('');
+                            setLookupDropdownOpen(false);
+                          }}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
-                  ) : selectedStudentInvoicesQuery.isLoading && selectedStudentInvoices.length === 0 ? (
+
+                    {/* Selected Student Identity Pill */}
+                    {selectedStudent && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-slate-200 bg-white px-2.5 py-1.5">
+                        <div className="flex items-center gap-2 flex-wrap min-w-0">
+                          <span className="text-xs font-black text-slate-950 truncate">{selectedStudent.full_name}</span>
+                          <span className="text-[11px] font-mono text-slate-600">
+                            {selectedStudent.admission_number}
+                            {selectedStudent.roll_number ? ` · ${t('Roll', 'रोल')}: ${selectedStudent.roll_number}` : ''}
+                            {selectedStudent.class_section_label ? ` · ${selectedStudent.class_section_label}` : ''}
+                          </span>
+                          <VFBadge
+                            variant={
+                              selectedStudentSummary.overdue_count > 0
+                                ? 'danger'
+                                : Number(selectedStudentSummary.total_due_inr) > 0
+                                  ? 'warning'
+                                  : 'success'
+                            }
+                            className="rounded-[2px]"
+                          >
+                            {selectedStudentSummary.overdue_count > 0
+                              ? `${selectedStudentSummary.overdue_count} ${t('Overdue', 'अतिदेय')}`
+                              : Number(selectedStudentSummary.total_due_inr) > 0
+                                ? t('Pending', 'बकाया')
+                                : t('Cleared', 'चुकता')}
+                          </VFBadge>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {!selectedStudent.id.startsWith('local:') && (
+                            <VFButton
+                              size="sm"
+                              variant="outline"
+                              className="h-6 px-2 rounded-[3px] text-[11px]"
+                              rightIcon={<ExternalLink className="h-3 w-3" />}
+                              onClick={() =>
+                                void navigate({
+                                  to: '/students/$studentId',
+                                  params: { studentId: selectedStudent.id },
+                                })
+                              }
+                            >
+                              {t('Profile', 'प्रोफ़ाइल')}
+                            </VFButton>
+                          )}
+                          <VFButton
+                            size="sm"
+                            variant="outline"
+                            className="h-6 px-1.5 rounded-[3px]"
+                            title={t('Change student', 'विद्यार्थी बदलें')}
+                            onClick={() => {
+                              setSelectedStudent(null);
+                              setSelectedInvoiceIds([]);
+                              setCollectAmountInput('');
+                              setLastIssuedReceipts([]);
+                              setLookupDropdownOpen(true);
+                            }}
+                          >
+                            <X className="h-3 w-3" />
+                          </VFButton>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Inline Student Results List (never overlaps or clips outside card!) */}
+                    {(!selectedStudent || (lookupDropdownOpen && studentLookupText.trim().length > 0)) && (
+                      <div className="rounded-[4px] border border-slate-200 bg-white overflow-hidden">
+                        <div className="px-2.5 py-1 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-[10.5px] font-bold text-slate-600 uppercase tracking-wide">
+                          <span>
+                            {debouncedLookup
+                              ? t('Matching Students', 'मिलान किए गए विद्यार्थी')
+                              : t('Select Student', 'विद्यार्थी चुनें')}
+                          </span>
+                          {selectedStudent && (
+                            <button
+                              type="button"
+                              className="text-primary hover:underline normal-case"
+                              onClick={() => setLookupDropdownOpen(false)}
+                            >
+                              {t('Close', 'बंद करें')}
+                            </button>
+                          )}
+                        </div>
+                        <div className="max-h-56 overflow-y-auto divide-y divide-slate-200">
+                          {studentLookupQuery.isFetching && debouncedLookup ? (
+                            <div className="p-3 text-xs text-muted-foreground">
+                              {t('Searching students...', 'विद्यार्थी खोजे जा रहे हैं...')}
+                            </div>
+                          ) : mergedLookupResults.length === 0 ? (
+                            <div className="p-3 text-xs text-muted-foreground">
+                              {t('No matching students found.', 'कोई मिलान विद्यार्थी नहीं मिला।')}
+                            </div>
+                          ) : (
+                            mergedLookupResults.map((stu) => (
+                              <button
+                                key={stu.id}
+                                type="button"
+                                onClick={() => {
+                                  handleSelectStudent(stu);
+                                  setStudentLookupText('');
+                                  setLookupDropdownOpen(false);
+                                }}
+                                className="w-full px-3 py-2 text-left hover:bg-orange-50/75 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold text-slate-950 truncate">{stu.full_name}</p>
+                                  <p className="text-[11px] font-mono text-slate-600 truncate">
+                                    {stu.admission_number}
+                                    {stu.roll_number ? ` · ${t('Roll', 'रोल')}: ${stu.roll_number}` : ''}
+                                    {stu.class_section_label ? ` · ${stu.class_section_label}` : ''}
+                                  </p>
+                                </div>
+                                <div className="text-right shrink-0">
+                                  <p className="text-xs font-mono font-bold text-slate-950">
+                                    ₹{Number(stu.summary.total_due_inr || 0).toLocaleString('en-IN')}
+                                  </p>
+                                  <VFBadge
+                                    variant={
+                                      stu.summary.overdue_count > 0
+                                        ? 'danger'
+                                        : Number(stu.summary.total_due_inr || 0) > 0
+                                          ? 'warning'
+                                          : 'success'
+                                    }
+                                    className="rounded-[2px]"
+                                  >
+                                    {stu.summary.overdue_count > 0
+                                      ? t('Overdue', 'अतिदेय')
+                                      : Number(stu.summary.total_due_inr || 0) > 0
+                                        ? t('Pending', 'बकाया')
+                                        : t('Cleared', 'चुकता')}
+                                  </VFBadge>
+                                </div>
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {!selectedStudent ? null : selectedStudentInvoicesQuery.isLoading && selectedStudentInvoices.length === 0 ? (
                     <div className="p-2.5">
                       <VFLoadingTable rows={4} cols={5} />
                     </div>
@@ -3074,12 +3072,12 @@ function FinanceWorkspace({
               </div>
 
               {/* RIGHT SIDE: Payment Form */}
-              <div id="collect-fee-form" className="xl:col-span-6 min-w-0">
+              <div id="collect-fee-form" className="min-w-0 w-full">
                 <VFCard
-                  className="w-full"
+                  className="w-full min-w-0 overflow-hidden"
                   title={t('Payment Details', 'भुगतान विवरण')}
                   actions={
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       {isTeacherTaskOnly && canTaskCollectionView && !canTaskCollectionCreate ? (
                         <VFBadge variant="secondary" className="rounded-[3px] text-[10px]">
                           {t('View Only', 'केवल देखें')}
@@ -3089,15 +3087,15 @@ function FinanceWorkspace({
                           {selectedUnpaidInvoices.length} {t('selected', 'चयनित')} · ₹{selectedTotalDue.toFixed(2)}
                         </VFBadge>
                       ) : (
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-[11px] text-muted-foreground truncate">
                           {t('Select invoice(s) to collect', 'बिल चुनें')}
                         </span>
                       )}
                     </div>
                   }
-                  bodyClassName="p-3.5 space-y-3"
+                  bodyClassName="p-3 space-y-3 min-w-0"
                 >
-                  <form className="space-y-3" onSubmit={submitStudentCollection}>
+                  <form className="space-y-3 min-w-0" onSubmit={submitStudentCollection}>
                     {selectedUnpaidInvoices.length > 1 && (
                       <div className="rounded-[4px] border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-mono space-y-1">
                         {selectedUnpaidInvoices.map((inv, idx) => (
@@ -3111,7 +3109,7 @@ function FinanceWorkspace({
                       </div>
                     )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2.5 min-w-0">
                       <VFInput
                         name="receipt_number"
                         label={
