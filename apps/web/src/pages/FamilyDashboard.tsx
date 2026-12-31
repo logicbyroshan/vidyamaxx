@@ -1940,19 +1940,19 @@ export function FamilyDashboard() {
                     title={tr('Total Assessed', 'कुल निर्धारित शुल्क')}
                     value={currency.format(totalFeeAssessed)}
                     icon={<Receipt className="h-4 w-4" />}
-                    accentColor="none"
+                    accentColor="blue"
                   />
                   <VFStatCard
                     title={tr('Total Paid', 'कुल भुगतान')}
                     value={currency.format(totalFeePaid)}
                     icon={<CheckCircle2 className="h-4 w-4" />}
-                    accentColor="none"
+                    accentColor="emerald"
                   />
                   <VFStatCard
                     title={tr('Balance Due', 'कुल बकाया')}
                     value={currency.format(totalFeeDue)}
                     icon={<IndianRupee className="h-4 w-4" />}
-                    accentColor="none"
+                    accentColor="amber"
                   />
                 </div>
                 {activeView === 'pay-fees' ? (
@@ -3255,16 +3255,16 @@ export function FamilyDashboard() {
           <>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
               <button type="button" onClick={() => go('/attendance', { view: 'family' })} className="text-left cursor-pointer">
-                <VFStatCard title={tr('Avg Attendance', 'औसत उपस्थिति')} value={avgAttendance !== null ? `${avgAttendance}%` : '—'} icon={<CalendarCheck className="h-4 w-4" />} accentColor="none" />
+                <VFStatCard title={tr('Avg Attendance', 'औसत उपस्थिति')} value={avgAttendance !== null ? `${avgAttendance}%` : '—'} icon={<CalendarCheck className="h-4 w-4" />} accentColor="emerald" />
               </button>
               <button type="button" onClick={() => go('/', { view: 'fees' })} className="text-left cursor-pointer">
-                <VFStatCard title={tr('Total Fees Due', 'कुल बकाया शुल्क')} value={currency.format(totalFeeDue)} icon={<IndianRupee className="h-4 w-4" />} accentColor="none" />
+                <VFStatCard title={tr('Total Fees Due', 'कुल बकाया शुल्क')} value={currency.format(totalFeeDue)} icon={<IndianRupee className="h-4 w-4" />} accentColor="amber" />
               </button>
               <button type="button" onClick={() => go('/homework', { view: 'review' })} className="text-left cursor-pointer">
-                <VFStatCard title={tr('Active Homework', 'कुल गृहकार्य')} value={scopeHomework.length} icon={<BookOpenCheck className="h-4 w-4" />} accentColor="none" />
+                <VFStatCard title={tr('Active Homework', 'कुल गृहकार्य')} value={scopeHomework.length} icon={<BookOpenCheck className="h-4 w-4" />} accentColor="purple" />
               </button>
               <button type="button" onClick={() => go('/', { view: 'library' })} className="text-left cursor-pointer">
-                <VFStatCard title={tr('Children Enrolled', 'नामांकित बच्चे')} value={allChildren.length} description={`${totalLoans} ${tr('library books', 'पुस्तकें')}`} icon={<Users className="h-4 w-4" />} accentColor="none" />
+                <VFStatCard title={tr('Children Enrolled', 'नामांकित बच्चे')} value={allChildren.length} description={`${totalLoans} ${tr('library books', 'पुस्तकें')}`} icon={<Users className="h-4 w-4" />} accentColor="blue" />
               </button>
             </div>
 
@@ -3470,7 +3470,7 @@ export function FamilyDashboard() {
                   title={tr('Attendance', 'उपस्थिति')}
                   value={focusedChild.attendance_pct !== null && focusedChild.attendance_pct !== undefined ? `${focusedChild.attendance_pct}%` : '—'}
                   icon={<CalendarCheck className="h-4 w-4" />}
-                  accentColor="none"
+                  accentColor="emerald"
                 />
               </button>
               <button type="button" onClick={() => go('/', { view: 'exams' })} className="text-left cursor-pointer">
@@ -3478,7 +3478,7 @@ export function FamilyDashboard() {
                   title={tr('Academic GPA', 'ग्रेड औसत')}
                   value={focusedChild.gpa ?? '—'}
                   icon={<GraduationCap className="h-4 w-4" />}
-                  accentColor="none"
+                  accentColor="blue"
                 />
               </button>
               <button type="button" onClick={() => go('/', { view: 'fees' })} className="text-left cursor-pointer">
@@ -3486,7 +3486,7 @@ export function FamilyDashboard() {
                   title={tr('Fees Due', 'बकाया शुल्क')}
                   value={currency.format(totalFeeDue)}
                   icon={<IndianRupee className="h-4 w-4" />}
-                  accentColor="none"
+                  accentColor="amber"
                 />
               </button>
               <button type="button" onClick={() => go('/homework', { view: 'review' })} className="text-left cursor-pointer">
@@ -3494,7 +3494,7 @@ export function FamilyDashboard() {
                   title={tr('Homework', 'गृहकार्य')}
                   value={scopeHomework.length}
                   icon={<BookOpenCheck className="h-4 w-4" />}
-                  accentColor="none"
+                  accentColor="purple"
                 />
               </button>
             </div>
