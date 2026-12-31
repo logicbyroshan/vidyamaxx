@@ -51,11 +51,20 @@ class ExaminationCycleSerializer(serializers.ModelSerializer):
 
 
 class StudentExamMarkSerializer(serializers.ModelSerializer):
+    examination_name = serializers.CharField(source="examination.name", read_only=True, default="")
+    examination_term = serializers.CharField(source="examination.term_label", read_only=True, default="")
+    examination_status = serializers.CharField(source="examination.status", read_only=True, default="")
+    examination_start_date = serializers.DateField(source="examination.start_date", read_only=True, allow_null=True)
+
     class Meta:
         model = StudentExamMark
         fields = [
             "id",
             "examination",
+            "examination_name",
+            "examination_term",
+            "examination_status",
+            "examination_start_date",
             "student",
             "admission_number",
             "student_name",
@@ -74,7 +83,15 @@ class StudentExamMarkSerializer(serializers.ModelSerializer):
             "remarks",
             "created_at",
         ]
-        read_only_fields = ["id", "total_marks", "created_at"]
+        read_only_fields = [
+            "id",
+            "examination_name",
+            "examination_term",
+            "examination_status",
+            "examination_start_date",
+            "total_marks",
+            "created_at",
+        ]
         validators = []
 
     def validate(self, attrs):

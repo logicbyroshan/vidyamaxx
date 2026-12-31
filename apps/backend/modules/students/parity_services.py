@@ -1373,6 +1373,9 @@ def build_gate_pass_report(school_id, branch_id, scoped_students_qs, params) -> 
     class_sec = (params.get("class_section") or "").strip()
     if class_sec:
         qs = qs.filter(student__class_section_label__iexact=class_sec)
+    student_id = (params.get("student_id") or params.get("student") or "").strip()
+    if student_id:
+        qs = qs.filter(student_id=student_id)
     grade_class_id = (params.get("grade_class_id") or "").strip()
     if grade_class_id:
         qs = qs.filter(student__current_grade_class_id=grade_class_id)
