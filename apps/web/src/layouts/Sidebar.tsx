@@ -54,8 +54,29 @@ import {
   type Role,
   formatEffectiveRoleLabels,
 } from '@vidyafloww/constants';
-import { useSchoolDisabledModules } from '../lib/schoolModules';
+import { useSchoolModuleSettings } from '../lib/schoolModules';
 import { isWorkspaceTargetAllowed } from '../lib/workspaceAccess';
+import {
+  TEACHER_TASK_CATALOG,
+  useTeacherTasks,
+  type TeacherTaskKey,
+} from '../hooks/useTeacherTasks';
+
+const TEACHER_TASK_ICONS: Record<TeacherTaskKey, LucideIcon> = {
+  'fees.collection': Wallet,
+  'fees.history': Receipt,
+  'admissions.enquiries': PhoneCall,
+  'academics.calendar': CalendarDays,
+  'timetable.substitutions': CalendarRange,
+};
+
+const TEACHER_TASK_MODULE_ID: Record<TeacherTaskKey, string> = {
+  'fees.collection': 'finance',
+  'fees.history': 'finance',
+  'admissions.enquiries': 'enquiries',
+  'academics.calendar': 'calendar',
+  'timetable.substitutions': 'timetable',
+};
 
 interface NavSubItem {
   id: string;
@@ -432,7 +453,22 @@ export function Sidebar() {
   const roleLabel = formatEffectiveRoleLabels(effectiveRoles);
 
   const moduleScopeId = activeMembership?.school_id || currentUser?.active_school_id || 'platform';
-  const disabledModules = useSchoolDisabledModules(moduleScopeId);
+  const isDemo = effectiveRoles.includes(ROLES.DEMO);
+  const needsModuleSettings = !isDemo && moduleScopeId !== 'platform';
+  const moduleSettingsQuery = useSchoolModuleSettings(moduleScopeId);
+  const teacherTasksState = useTeacherTasks();
+  const moduleAccessKnown = !needsModuleSettings || moduleSettingsQuery.isSuccess;
+  const disabledModules = isDemo ? [] : (moduleSettingsQuery.data?.disabled ?? []);
+  const resolvedTeacherTasks = teacherTasksState.isError ? {} : teacherTasksState.tasks;
+
+  const isTeacherOnlyRole =
+    !isDemo &&
+    effectiveRoles.includes(ROLES.TEACHER) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
+    !effectiveRoles.includes(ROLES.PRINCIPAL) &&
+    !effectiveRoles.includes(ROLES.PLATFORM_ADMIN) &&
+    !effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE);
 
   const isSubItemAllowed = (sub: NavSubItem) =>
     isWorkspaceTargetAllowed(
@@ -443,6 +479,8 @@ export function Sidebar() {
         disabledModules,
         teacherModules,
         executiveAccess,
+        teacherTasks: resolvedTeacherTasks,
+        moduleAccessKnown,
       },
       {
         view: sub.search?.view ?? null,
@@ -458,6 +496,11 @@ export function Sidebar() {
         if (item.roles && !effectiveRoles.some((r) => item.roles!.includes(r))) {
           return null;
         }
+        // For teacher-only users, delegated finance/admissions tasks render strictly in
+        // the compact Branch Tasks section so narrow grants never leak sibling sub-items.
+        if (isTeacherOnlyRole && (item.id === 'finance' || item.id === 'admissions')) {
+          return null;
+        }
         if (item.children) {
           const allowedChildren = item.children.filter(isSubItemAllowed);
           if (allowedChildren.length === 0) return null;
@@ -470,6 +513,8 @@ export function Sidebar() {
             disabledModules,
             teacherModules,
             executiveAccess,
+            teacherTasks: resolvedTeacherTasks,
+            moduleAccessKnown,
           })
         ) {
           return null;
@@ -478,6 +523,13 @@ export function Sidebar() {
       })
       .filter((x): x is NavItem => x !== null),
   })).filter((group) => group.items.length > 0);
+
+  const branchTaskItems = React.useMemo(() => {
+    if (!isTeacherOnlyRole || !teacherTasksState.isKnown || !moduleAccessKnown) return [];
+    return teacherTasksState.taskKeys
+      .map((key) => TEACHER_TASK_CATALOG[key])
+      .filter((meta) => meta && !disabledModules.includes(TEACHER_TASK_MODULE_ID[meta.key]));
+  }, [isTeacherOnlyRole, teacherTasksState.isKnown, teacherTasksState.taskKeys, moduleAccessKnown, disabledModules]);
 
   const dashboardItem =
     visibleGroups
@@ -595,6 +647,7 @@ export function Sidebar() {
         lang,
         displayName,
         roleLabel,
+        branchTaskItems.map((meta) => `${meta.key}:${isHindi ? meta.labelHi : meta.labelEn}`).join(','),
         visibleGroups
           .map((g) =>
             g.items
@@ -608,7 +661,7 @@ export function Sidebar() {
           )
           .join(';'),
       ].join('#'),
-    [lang, displayName, roleLabel, visibleGroups, getNavLabel, getSubLabel]
+    [lang, displayName, roleLabel, branchTaskItems, visibleGroups, getNavLabel, getSubLabel]
   );
 
   React.useLayoutEffect(() => {
@@ -738,7 +791,7 @@ export function Sidebar() {
           </button>
 
           {sidebarExpanded && isOpen && (
-            <div className="mt-1 mb-1.5 ml-1 p-1 rounded-[4px] border border-border bg-muted/50 flex flex-col gap-0.5">
+            <div className="mt-1 mb-1.5 ml-1 p-1 rounded-[4px] border border-slate-200 bg-slate-50 flex flex-col gap-0.5">
               {item.children.map((sub) => {
                 const SubIcon = sub.icon;
                 const active = isSubItemActive(sub);
@@ -748,13 +801,13 @@ export function Sidebar() {
                     to={sub.route as never}
                     search={(sub.search ?? {}) as never}
                     className={cn(
-                      'flex items-center gap-2 h-[32px] px-[6px] rounded-[3px] border text-[13.5px] whitespace-nowrap truncate transition-colors',
+                      'flex items-center gap-2 h-8 px-[6px] rounded-[3px] border text-[13.5px] whitespace-nowrap truncate transition-colors',
                       active
-                        ? 'bg-white border-orange-500 text-orange-950 font-bold shadow-2xs'
-                        : 'border-transparent text-slate-800 hover:bg-white/80 hover:border-slate-300 hover:text-slate-950 font-semibold'
+                        ? 'bg-white border-slate-300 text-slate-950 font-bold shadow-2xs'
+                        : 'border-transparent text-slate-700 hover:bg-white hover:border-slate-200 hover:text-slate-950 font-medium'
                     )}
                   >
-                    <SubIcon className={cn('h-[18px] w-[18px] shrink-0', active ? 'text-orange-700' : 'text-slate-600')} />
+                    <SubIcon className={cn('h-[18px] w-[18px] shrink-0', active ? 'text-slate-900' : 'text-slate-500')} />
                     <span className="truncate">{getSubLabel(sub)}</span>
                   </Link>
                 );
@@ -836,9 +889,7 @@ export function Sidebar() {
               <span className="h-[18px] w-[18px] shrink-0" />
               <span className="ml-2 text-[13.5px] font-bold">
                 {item.children && item.children.length === 1
-                  ? isHindi
-                    ? item.children[0].labelHi
-                    : item.children[0].labelEn
+                  ? getSubLabel(item.children[0])
                   : getNavLabel(item)}
               </span>
               {item.children && item.children.length > 1 && (
@@ -848,10 +899,16 @@ export function Sidebar() {
             {item.children && item.children.length > 1 && item.children.map((sub) => (
               <div key={`m-${sub.id}`} className="flex items-center pl-[22px] pr-[18px] whitespace-nowrap">
                 <span className="h-[18px] w-[18px] shrink-0" />
-                <span className="ml-2 text-[13.5px] font-bold">{isHindi ? sub.labelHi : sub.labelEn}</span>
+                <span className="ml-2 text-[13.5px] font-bold">{getSubLabel(sub)}</span>
               </div>
             ))}
           </React.Fragment>
+        ))}
+        {branchTaskItems.map((meta) => (
+          <div key={`m-task-${meta.key}`} className="flex items-center px-[14px] whitespace-nowrap">
+            <span className="h-[18px] w-[18px] shrink-0" />
+            <span className="ml-2 text-[13.5px] font-bold">{isHindi ? meta.labelHi : meta.labelEn}</span>
+          </div>
         ))}
         <div className="flex items-center p-[8px] whitespace-nowrap">
           <span className="h-[28px] w-[28px] shrink-0" />
@@ -907,6 +964,59 @@ export function Sidebar() {
             </div>
           </div>
         ))}
+
+        {branchTaskItems.length > 0 && (
+          <div>
+            <div className="h-[1px] bg-slate-300 my-1.5 -mx-[8px]" />
+            {sidebarExpanded && (
+              <div className="px-[6px] pt-0.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 select-none truncate">
+                {isHindi ? 'शाखा कार्य' : 'Branch Tasks'}
+              </div>
+            )}
+            <div className="flex flex-col gap-0.5">
+              {branchTaskItems.map((meta) => {
+                const TaskIcon = TEACHER_TASK_ICONS[meta.key];
+                const taskLabel = isHindi ? meta.labelHi : meta.labelEn;
+                const isTaskActive = meta.view
+                  ? location.pathname === meta.route && currentView === meta.view
+                  : location.pathname === meta.route;
+                return (
+                  <Link
+                    key={meta.key}
+                    to={meta.route as never}
+                    search={(meta.view ? { view: meta.view } : {}) as never}
+                    title={!sidebarExpanded ? taskLabel : undefined}
+                    className={cn(
+                      'flex items-center w-full h-8 px-[6px] justify-start rounded-[4px] border outline-none overflow-hidden transition-colors duration-200',
+                      isTaskActive
+                        ? 'bg-white border-slate-300 text-slate-950 font-bold shadow-2xs'
+                        : 'border-transparent text-slate-700 hover:bg-slate-50 hover:border-slate-200 hover:text-slate-950 font-medium'
+                    )}
+                  >
+                    <TaskIcon
+                      className={cn(
+                        'shrink-0 h-[18px] w-[18px] transition-colors duration-200',
+                        isTaskActive ? 'text-slate-900' : 'text-slate-600'
+                      )}
+                    />
+                    <span
+                      aria-hidden={!sidebarExpanded}
+                      style={sidebarExpanded ? { maxWidth: `${expandedLabelMaxWidth}px` } : undefined}
+                      className={cn(
+                        'text-[13.5px] leading-snug overflow-hidden font-[inherit] whitespace-nowrap truncate transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                        sidebarExpanded
+                          ? 'ml-2 opacity-100 translate-x-0'
+                          : 'ml-0 opacity-0 max-w-0 -translate-x-1 pointer-events-none'
+                      )}
+                    >
+                      {taskLabel}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ── BOTTOM USER PROFILE CARD ── locked 32px height matching nav & header controls */}

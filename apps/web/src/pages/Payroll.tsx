@@ -7,6 +7,7 @@ import {
   Lock,
   Plus,
   Printer,
+  RefreshCw,
   ShieldAlert,
   Trash2,
   UserPlus,
@@ -170,8 +171,13 @@ export default function Payroll() {
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const membership = useGlobalStore((s) => s.activeMembership);
   const memberships = useGlobalStore((s) => s.memberships);
+  const hasDivisionAccess = useGlobalStore((s) => s.hasDivisionAccess);
   const branch = useGlobalStore((s) => s.activeBranchId);
   const effectiveRoles = getEffectiveRoles(membership, memberships);
+  const canViewPayroll =
+    effectiveRoles.includes(ROLES.SCHOOL_ADMIN) ||
+    effectiveRoles.includes(ROLES.PRINCIPAL) ||
+    (effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) && hasDivisionAccess('payroll', 'view'));
 
   if (!membership?.school_id) {
     return (
@@ -188,24 +194,20 @@ export default function Payroll() {
     );
   }
 
-  if (
-    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
-    !effectiveRoles.includes(ROLES.PRINCIPAL) &&
-    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE)
-  ) {
+  if (!canViewPayroll) {
     return (
       <VFPageContainer>
-        <VFCard className="p-6 border-rose-200/70">
+        <VFCard className="p-6 border border-border rounded-[4px]">
           <div className="flex items-start gap-3">
             <ShieldAlert className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
             <div className="space-y-1">
               <h2 className="text-base font-bold text-foreground">
-                {t('School Administrator Access Only', 'केवल विद्यालय प्रशासक के लिए')}
+                {t('Payroll Access Required', 'वेतन मॉड्यूल अनुमति आवश्यक')}
               </h2>
               <p className="text-sm text-muted-foreground">
                 {t(
-                  'Payroll ledger management and payslip finalization are restricted to School Administrators and Executives.',
-                  'वेतन लेजर प्रबंधन और पेस्लिप को अंतिम रूप देना केवल विद्यालय प्रशासकों (School Admin) और एग्जीक्यूटिव तक सीमित है।',
+                  'Payroll ledger management and payslip finalization are restricted to School Administrators, Principals, and Executives with explicit Payroll access.',
+                  'वेतन लेजर प्रबंधन और पेस्लिप को अंतिम रूप देना केवल विद्यालय प्रशासकों, प्रधानाचार्य और स्पष्ट वेतन अनुमति वाले एग्जीक्यूटिव तक सीमित है।',
                 )}
               </p>
             </div>
@@ -232,7 +234,15 @@ function PayrollLedger() {
   const t = (en: string, hi: string) => (lang === 'hi' ? hi : en);
   const queryClient = useQueryClient();
   const scope = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
+  const hasDivisionAccess = useGlobalStore((s) => s.hasDivisionAccess);
   const branch = useGlobalStore((s) => s.activeBranchId);
+  const effRoles = getEffectiveRoles(scope, memberships);
+  const isFullPayrollAdmin = effRoles.includes(ROLES.SCHOOL_ADMIN) || effRoles.includes(ROLES.PRINCIPAL);
+  const canCreate = isFullPayrollAdmin || hasDivisionAccess('payroll', 'create');
+  const canEdit = isFullPayrollAdmin || hasDivisionAccess('payroll', 'edit');
+  const canDelete = isFullPayrollAdmin || hasDivisionAccess('payroll', 'delete');
+  const canApprove = isFullPayrollAdmin || hasDivisionAccess('payroll', 'approve');
 
   const now = new Date();
   const [periodMonth, setPeriodMonth] = useState<number>(now.getMonth() + 1);
@@ -292,7 +302,10 @@ function PayrollLedger() {
     enabled: Boolean(scope?.school_id),
     queryFn: async ({ signal }) =>
       extractApiList<PayrollRunSummary>(
-        await apiClient.get(`${PAYROLL_BASE}runs/`, { signal }),
+        await apiClient.get(`${PAYROLL_BASE}runs/`, {
+          params: { page: 1, page_size: 100 },
+          signal,
+        }),
       ),
   });
 
@@ -685,16 +698,19 @@ function PayrollLedger() {
             `${runsQuery.data.length} शाखा वेतन रन`,
           )}
         </span>
-        <VFButton
-          size="sm"
-          leftIcon={<Plus className="h-3.5 w-3.5" />}
-          onClick={() => {
-            setFeedback(null);
-            setCreateOpen(true);
-          }}
-        >
-          {t('Create Draft Run', 'ड्राफ्ट रन बनाएं')}
-        </VFButton>
+        {canCreate && (
+          <VFButton
+            size="sm"
+            className="h-8"
+            leftIcon={<Plus className="h-3.5 w-3.5" />}
+            onClick={() => {
+              setFeedback(null);
+              setCreateOpen(true);
+            }}
+          >
+            {t('Create Draft Run', 'ड्राफ्ट रन बनाएं')}
+          </VFButton>
+        )}
       </VFPageToolbar>
 
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-2">
@@ -722,13 +738,43 @@ function PayrollLedger() {
 
         {/* Query Error */}
         {runsQuery.isError && (
-          <VFCard className="p-4 border-destructive/40">
+          <VFCard className="p-4 border border-destructive/40 rounded-[4px] flex items-center justify-between gap-3">
             <p className="text-sm text-destructive">
               {getErrorMessage(
                 runsQuery.error,
                 t('Unable to load payroll runs.', 'वेतन रन लोड करने में असमर्थ।'),
               )}
             </p>
+            <VFButton
+              size="sm"
+              variant="outline"
+              className="h-8"
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+              onClick={() => void runsQuery.refetch()}
+            >
+              {t('Retry', 'पुनः प्रयास')}
+            </VFButton>
+          </VFCard>
+        )}
+
+        {/* Run Detail Error */}
+        {runDetailQuery.isError && (
+          <VFCard className="p-4 border border-destructive/40 rounded-[4px] flex items-center justify-between gap-3">
+            <p className="text-sm text-destructive">
+              {getErrorMessage(
+                runDetailQuery.error,
+                t('Unable to load selected payroll run details.', 'वेतन रन विवरण लोड करने में असमर्थ।'),
+              )}
+            </p>
+            <VFButton
+              size="sm"
+              variant="outline"
+              className="h-8"
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+              onClick={() => void runDetailQuery.refetch()}
+            >
+              {t('Retry', 'पुनः प्रयास')}
+            </VFButton>
           </VFCard>
         )}
 
@@ -739,25 +785,25 @@ function PayrollLedger() {
               title={t('Staff Payslips', 'स्टाफ पेस्लिप')}
               value={activeRun.total_staff_count}
               icon={<Users className="h-4 w-4" />}
-              accentColor="blue"
+              accentColor="none"
             />
             <VFStatCard
               title={t('Total Gross Earnings', 'कुल सकल आय')}
               value={formatInr(activeRun.total_gross_inr)}
               icon={<Wallet className="h-4 w-4" />}
-              accentColor="emerald"
+              accentColor="none"
             />
             <VFStatCard
               title={t('Total Deductions', 'कुल कटौती')}
               value={formatInr(activeRun.total_deductions_inr)}
               icon={<FileText className="h-4 w-4" />}
-              accentColor="amber"
+              accentColor="none"
             />
             <VFStatCard
               title={t('Total Net Payable', 'कुल शुद्ध देय')}
               value={formatInr(activeRun.total_net_pay_inr)}
               icon={<CheckCircle2 className="h-4 w-4" />}
-              accentColor="primary"
+              accentColor="none"
             />
           </div>
         )}
@@ -778,6 +824,7 @@ function PayrollLedger() {
             <VFTableHead>
               <VFTableRow>
                 <VFTableHeaderCell>{t('Period', 'अवधि')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{t('Branch', 'शाखा')}</VFTableHeaderCell>
                 <VFTableHeaderCell>{t('Status', 'स्थिति')}</VFTableHeaderCell>
                 <VFTableHeaderCell>{t('Staff', 'स्टाफ')}</VFTableHeaderCell>
                 <VFTableHeaderCell>{t('Gross', 'सकल')}</VFTableHeaderCell>
@@ -797,14 +844,8 @@ function PayrollLedger() {
                       isSelected ? 'bg-primary/10' : 'hover:bg-muted/40'
                     }`}
                   >
-                    <VFTableCell className="font-semibold">
-                      {run.period_label}
-                      {run.branch_name ? (
-                        <span className="block text-xs font-normal text-muted-foreground">
-                          {run.branch_name}
-                        </span>
-                      ) : null}
-                    </VFTableCell>
+                    <VFTableCell className="font-semibold">{run.period_label}</VFTableCell>
+                    <VFTableCell className="text-xs text-muted-foreground">{run.branch_name || '—'}</VFTableCell>
                     <VFTableCell>
                       <VFBadge variant={run.status === 'FINALIZED' ? 'success' : 'warning'}>
                         {run.status === 'FINALIZED'
@@ -867,10 +908,11 @@ function PayrollLedger() {
                 >
                   {t('Export CSV', 'CSV निर्यात')}
                 </VFButton>
-                {isDraftRun ? (
+                {isDraftRun && canApprove ? (
                   <VFButton
                     variant="success"
                     size="sm"
+                    className="h-8"
                     onClick={handleFinalize}
                     isLoading={finalizeRunMutation.isPending}
                     disabled={payslips.length === 0}
@@ -878,12 +920,12 @@ function PayrollLedger() {
                   >
                     {t('Finalize Run', 'रन अंतिम करें')}
                   </VFButton>
-                ) : (
+                ) : !isDraftRun ? (
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                     <Lock className="h-3.5 w-3.5" />
                     {t('Locked Ledger', 'लॉक लेजर')}
                   </span>
-                )}
+                ) : null}
               </div>
             </div>
 
@@ -898,7 +940,7 @@ function PayrollLedger() {
                 className="max-w-xs"
               />
 
-              {isDraftRun && unaddedStaff.length > 0 && (
+              {isDraftRun && canCreate && unaddedStaff.length > 0 && (
                 <div className="flex items-center gap-2 ml-auto">
                   <VFSelect
                     size="sm"
@@ -943,7 +985,9 @@ function PayrollLedger() {
               <VFTable>
                 <VFTableHead>
                   <VFTableRow>
-                    <VFTableHeaderCell>{t('Staff', 'स्टाफ')}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{t('Emp ID', 'कोड')}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{t('Staff Name', 'स्टाफ')}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{t('Designation', 'पद')}</VFTableHeaderCell>
                     <VFTableHeaderCell>{t('Base', 'मूल वेतन')}</VFTableHeaderCell>
                     <VFTableHeaderCell>{t('Earnings', 'आय')}</VFTableHeaderCell>
                     <VFTableHeaderCell>{t('Deductions', 'कटौती')}</VFTableHeaderCell>
@@ -961,12 +1005,9 @@ function PayrollLedger() {
                           active ? 'bg-primary/10' : 'hover:bg-muted/40'
                         }`}
                       >
-                        <VFTableCell>
-                          <div className="font-semibold text-foreground">{slip.staff_name}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {slip.employee_code} · {slip.designation_title || slip.department_name}
-                          </div>
-                        </VFTableCell>
+                        <VFTableCell className="font-mono text-xs text-muted-foreground">{slip.employee_code}</VFTableCell>
+                        <VFTableCell className="font-semibold text-foreground">{slip.staff_name}</VFTableCell>
+                        <VFTableCell className="text-xs text-muted-foreground">{slip.designation_title || slip.department_name || '—'}</VFTableCell>
                         <VFTableCell>{formatInr(slip.base_salary_inr)}</VFTableCell>
                         <VFTableCell className="text-emerald-600 dark:text-emerald-400">
                           {formatInr(slip.total_earnings_inr)}
@@ -1064,7 +1105,7 @@ function PayrollLedger() {
                 </div>
 
                 {/* Base Salary & Remarks Editor (Draft) or Read-Only Summary (Finalized) */}
-                {isDraftRun ? (
+                {isDraftRun && canEdit ? (
                   <form
                     onSubmit={handleUpdatePayslip}
                     className="space-y-2.5 rounded-[4px] border border-border p-3"
@@ -1167,7 +1208,7 @@ function PayrollLedger() {
                               {item.item_type === 'EARNING' ? '+' : '-'}
                               {formatInr(item.amount_inr)}
                             </span>
-                            {isDraftRun && (
+                            {isDraftRun && canDelete && (
                               <VFButton
                                 variant="ghost"
                                 size="icon"
@@ -1188,7 +1229,7 @@ function PayrollLedger() {
                 </div>
 
                 {/* Add Manual Earning / Deduction Form (Draft Only) */}
-                {isDraftRun && (
+                {isDraftRun && canCreate && (
                   <form
                     onSubmit={handleAddLineItem}
                     className="space-y-2.5 rounded-[4px] border border-border p-3 bg-muted/10"

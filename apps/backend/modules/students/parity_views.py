@@ -324,6 +324,7 @@ class StudentRollNumberGenerateView(APIView):
             per_section=bool(d.get("per_section", True)),
             dry_run=bool(d.get("dry_run", False)),
             include_inactive=bool(d.get("include_inactive", False)),
+            assignments=d.get("assignments"),
         )
         return Response({"success": True, "data": result}, status=status.HTTP_200_OK)
 

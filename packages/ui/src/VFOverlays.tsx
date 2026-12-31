@@ -52,21 +52,21 @@ export function VFDialog({
                   exit={{ opacity: 0, scale: 0.97, y: 4 }}
                   transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                   className={cn(
-                    "pointer-events-auto w-full max-w-lg bg-card border border-border rounded-[4px] shadow-2xl overflow-hidden flex flex-col max-h-[88vh] outline-none",
+                    "pointer-events-auto w-full max-w-lg bg-card border border-slate-200 rounded-[4px] shadow-2xl overflow-hidden flex flex-col max-h-[88vh] outline-none",
                     className
                   )}
                 >
                   {/* Header */}
                   {!hideHeader && (title || description) && (
-                    <div className="flex items-start justify-between px-3 py-2 border-b border-border bg-slate-100">
-                      <div className="space-y-0.5">
+                    <div className="flex items-start justify-between px-3 py-2 border-b border-slate-200 bg-slate-50 shrink-0 gap-2">
+                      <div className="space-y-0.5 min-w-0">
                         {title && (
-                          <DialogPrimitive.Title className="text-sm font-black text-foreground leading-tight tracking-tight">
+                          <DialogPrimitive.Title className="text-sm font-black text-foreground leading-snug tracking-tight">
                             {title}
                           </DialogPrimitive.Title>
                         )}
                         {description && (
-                          <DialogPrimitive.Description className="text-sm text-muted-foreground">
+                          <DialogPrimitive.Description className="text-xs text-muted-foreground leading-snug">
                             {description}
                           </DialogPrimitive.Description>
                         )}
@@ -74,7 +74,7 @@ export function VFDialog({
                       <DialogPrimitive.Close asChild>
                         <button
                           onClick={onClose}
-                          className="text-muted-foreground hover:text-foreground p-1 rounded-[4px] hover:bg-muted transition-colors outline-none"
+                          className="text-muted-foreground hover:text-foreground p-1 rounded-[4px] hover:bg-muted transition-colors outline-none cursor-pointer shrink-0"
                           aria-label="Close dialog"
                         >
                           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -92,7 +92,7 @@ export function VFDialog({
 
                   {/* Footer */}
                   {footerActions && (
-                    <div className="flex items-center justify-end gap-2 px-3 py-2 border-t border-border bg-slate-100">
+                    <div className="flex items-center justify-end gap-2 px-3 py-2 border-t border-slate-200 bg-slate-50 shrink-0">
                       {footerActions}
                     </div>
                   )}
@@ -196,7 +196,7 @@ export function VFConfirmDialog({
         </>
       }
     >
-      <div className={cn("-mx-5 -mt-5 px-4 py-3 border-b border-border flex items-start gap-3", variantMeta.headerBg)}>
+      <div className={cn("-mx-3 -mt-3 px-4 py-3 border-b border-border flex items-start gap-3", variantMeta.headerBg)}>
         <div className={cn("h-9 w-9 shrink-0 rounded-[4px] border flex items-center justify-center", variantMeta.iconBg)}>
           <Icon className="h-5 w-5" />
         </div>
@@ -341,7 +341,7 @@ export function VFStatusModal({
         </>
       }
     >
-      <div className={cn("-mx-5 -mt-5 px-4 py-3.5 border-b border-border flex items-start gap-3", meta.headerBg)}>
+      <div className={cn("-mx-3 -mt-3 px-4 py-3.5 border-b border-border flex items-start gap-3", meta.headerBg)}>
         <div className={cn("h-10 w-10 shrink-0 rounded-[4px] border flex items-center justify-center", meta.iconBg)}>
           <Icon className="h-5 w-5" />
         </div>
@@ -437,7 +437,7 @@ export function VFDrawer({
 
                   {/* Visible Header (if not hidden) */}
                   {!hideHeader && (
-                    <div className="flex items-center justify-between px-3 py-2.5 border-b border-border bg-slate-100 shrink-0">
+                    <div className="flex items-center justify-between px-3 py-2 border-b border-slate-200 bg-slate-50 shrink-0">
                       <div className="space-y-0.5 min-w-0 flex-1 pr-3">
                         <DialogPrimitive.Title className="text-base font-black text-foreground leading-tight tracking-tight truncate">
                           {title}
@@ -473,7 +473,7 @@ export function VFDrawer({
 
                   {/* Footer */}
                   {footerActions && (
-                    <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-border bg-slate-100 shrink-0">
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-slate-200 bg-slate-50 shrink-0">
                       {footerActions}
                     </div>
                   )}

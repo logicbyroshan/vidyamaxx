@@ -9,6 +9,7 @@ from .views import (
     FeeStructureDetailView,
     FeeStructureGenerateInvoicesView,
     FeeStructureListCreateView,
+    FinanceStudentLookupView,
     ScholarshipGrantListCreateView,
     StudentFeeInvoiceExportView,
     StudentFeeInvoiceListCreateView,
@@ -29,6 +30,7 @@ urlpatterns = [
         FeeStructureGenerateInvoicesView.as_view(),
         name="finance-structure-generate-invoices",
     ),
+    path("students/lookup/", FinanceStudentLookupView.as_view(), name="finance-student-lookup"),
     path("invoices/", StudentFeeInvoiceListCreateView.as_view(), name="finance-invoices"),
     path("invoices/export/", StudentFeeInvoiceExportView.as_view(), name="finance-invoices-export"),
     path(

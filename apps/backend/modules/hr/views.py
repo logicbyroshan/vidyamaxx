@@ -1,6 +1,6 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
@@ -192,7 +192,11 @@ class StaffListCreateView(APIView):
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
-        qs = StaffProfile.objects.for_school(request.school.id).for_branch(branch_id)
+        qs = (
+            StaffProfile.objects.for_school(request.school.id)
+            .for_branch(branch_id)
+            .select_related("shift", "salary_type")
+        )
         dept = request.query_params.get("department")
         if dept:
             qs = qs.filter(department_name__iexact=dept)
@@ -253,7 +257,9 @@ class StaffDetailView(APIView):
     def _get_staff(self, request, pk):
         branch_id = getattr(getattr(request, "branch", None), "id", None)
         return get_object_or_404(
-            StaffProfile.objects.for_school(request.school.id).for_branch(branch_id),
+            StaffProfile.objects.for_school(request.school.id)
+            .for_branch(branch_id)
+            .select_related("shift", "salary_type"),
             id=pk,
         )
 
@@ -313,7 +319,7 @@ class StaffExitView(APIView):
 
 def _assert_staff_read_access(request, membership, staff: StaffProfile) -> bool:
     roles = effective_roles(request)
-    if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL, UserType.SCHOOL_EXECUTIVE}:
+    if roles & {UserType.PLATFORM_ADMIN, UserType.PLATFORM_EXECUTIVE, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL}:
         return True
     if evaluate_staff_responsibility(
         membership, work_division=WorkDivision.STAFF_HR, action="view", effective_user_types=roles
@@ -343,9 +349,17 @@ class StaffHistoryView(APIView):
         total_count = events_qs.count()
         limit_param = request.query_params.get("limit")
         offset_param = request.query_params.get("offset")
-        if limit_param and str(limit_param).isdigit():
-            offset = int(offset_param) if (offset_param and str(offset_param).isdigit()) else 0
-            events_qs = events_qs[offset : offset + int(limit_param)]
+        try:
+            limit = int(limit_param) if limit_param is not None else 100
+        except (TypeError, ValueError):
+            limit = 100
+        limit = max(1, min(limit, 200))
+        try:
+            offset = int(offset_param) if offset_param is not None else 0
+        except (TypeError, ValueError):
+            offset = 0
+        offset = max(0, offset)
+        events_qs = events_qs[offset : offset + limit]
         payload = StaffLifecycleEventSerializer(events_qs, many=True).data
         return Response(
             {
@@ -429,7 +443,7 @@ class StaffDocumentListCreateView(APIView):
             )
             if not can_conf:
                 docs_qs = docs_qs.filter(Q(is_confidential=False) | Q(uploaded_by_id=membership.user_id))
-        payload = [_serialize_staff_doc(sf) for sf in docs_qs]
+        payload = [_serialize_staff_doc(sf) for sf in docs_qs[:200]]
         return Response({"success": True, "data": payload, "results": payload})
 
     @transaction.atomic
@@ -495,7 +509,9 @@ class MyStaffProfilePayslipsView(APIView):
     @extend_schema(operation_id="v1_staff_my_profile")
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
-        staff_qs = StaffProfile.objects.for_school(request.school.id).select_related("school", "branch")
+        staff_qs = StaffProfile.objects.for_school(request.school.id).select_related(
+            "school", "branch", "shift", "salary_type"
+        )
         staff = (
             staff_qs.filter(Q(membership_id=membership.id) | Q(user_id=request.user.id))
             .order_by("-created_at")
@@ -558,7 +574,7 @@ class StaffDossierFieldListCreateView(APIView):
     @extend_schema(operation_id="v1_staff_dossier_fields_list")
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
-        qs = StaffDossierFieldConfig.objects.for_school(request.school.id)
+        qs = StaffDossierFieldConfig.objects.for_school(request.school.id)[:200]
         payload = StaffDossierFieldSerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
@@ -578,18 +594,54 @@ class StaffDossierFieldListCreateView(APIView):
 
 
 class IsSchoolAdminOnly(BasePermission):
-    """Requires an active SCHOOL_ADMIN or SCHOOL_EXECUTIVE membership for the active school context."""
+    """
+    Requires an active SCHOOL_ADMIN, PRINCIPAL, or SCHOOL_EXECUTIVE membership for the active school context.
+    Restricted SCHOOL_EXECUTIVE accounts fail closed unless explicitly granted the `payroll` module
+    and the action required by the view/HTTP method.
+    """
 
-    message = "Only School Administrators and Executives can access payroll ledger endpoints."
+    message = "Only School Administrators and authorized Executives can access payroll ledger endpoints."
+
+    METHOD_ACTION_MAP = {
+        "GET": "view",
+        "HEAD": "view",
+        "OPTIONS": "view",
+        "POST": "create",
+        "PUT": "edit",
+        "PATCH": "edit",
+        "DELETE": "delete",
+    }
 
     def has_permission(self, request, view):
         if not request.user or not request.user.is_authenticated:
             return False
         membership = resolve_user_tenant_context(request, require_school=True)
-        return bool(
+        if not membership:
+            return False
+        roles = effective_roles(request)
+        if roles & {UserType.SCHOOL_ADMIN, UserType.PRINCIPAL}:
+            return True
+        if UserType.SCHOOL_EXECUTIVE not in roles:
+            return False
+
+        from core.permissions.executive_views import executive_access_allows, get_executive_access
+        from core.users.models import Membership as MembershipModel
+
+        exec_mem = (
             membership
-            and request_has_role(request, UserType.SCHOOL_ADMIN, UserType.PRINCIPAL, UserType.SCHOOL_EXECUTIVE)
+            if membership.user_type == UserType.SCHOOL_EXECUTIVE
+            else MembershipModel.objects.filter(
+                user_id=membership.user_id,
+                school_id=request.school.id,
+                user_type=UserType.SCHOOL_EXECUTIVE,
+                is_active=True,
+            ).first()
         )
+        if exec_mem is None:
+            return False
+        access = get_executive_access(request.school.id, exec_mem)
+        required_action = getattr(view, "required_action", None) or self.METHOD_ACTION_MAP.get(request.method, "view")
+        return executive_access_allows(access, "payroll", required_action)
 
 
 def _scope_payroll_queryset(queryset, request):
@@ -752,8 +804,15 @@ class PayrollRunListCreateView(APIView):
         if status_param in (PayrollRun.Status.DRAFT, PayrollRun.Status.FINALIZED):
             qs = qs.filter(status=status_param)
 
-        payload = PayrollRunSummarySerializer(qs, many=True).data
-        return Response({"success": True, "data": payload, "results": payload})
+        from common.pagination import paginate_api_queryset
+        return paginate_api_queryset(
+            request,
+            qs,
+            PayrollRunSummarySerializer,
+            default_page_size=20,
+            max_page_size=100,
+            fallback_limit=100,
+        )
 
     @extend_schema(operation_id="v1_payroll_runs_create", request=PayrollRunCreateSerializer)
     def post(self, request):
@@ -818,7 +877,7 @@ class PayrollRunDetailView(APIView):
                     "department_name": s.department_name,
                     "base_salary_inr": str(s.base_salary_inr),
                 }
-                for s in unadded_qs
+                for s in unadded_qs[:200]
             ]
 
         return Response(
@@ -868,6 +927,7 @@ class PayrollRunAddPayslipView(APIView):
 
 class PayrollRunFinalizeView(APIView):
     permission_classes = [IsSchoolAdminOnly]
+    required_action = "approve"
     serializer_class = PayrollRunDetailSerializer
 
     @extend_schema(operation_id="v1_payroll_runs_finalize", request=PayrollRunFinalizeSerializer)
@@ -1020,9 +1080,10 @@ class MyStaffAttendanceView(APIView):
         qs = StaffAttendanceRegister.objects.for_school(request.school.id).filter(staff=staff).order_by("-attendance_date")
         rows = list(qs[:60])
         counts = {"PRESENT": 0, "LATE": 0, "HALF_DAY": 0, "LEAVE": 0, "ABSENT": 0}
-        for r in qs:
-            if r.status in counts:
-                counts[r.status] += 1
+        for row_stat in qs.values("status").annotate(cnt=Count("id")):
+            st = row_stat["status"]
+            if st in counts:
+                counts[st] = row_stat["cnt"]
         total = sum(counts.values())
         return Response(
             {

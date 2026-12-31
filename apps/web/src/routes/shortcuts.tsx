@@ -24,10 +24,15 @@ import {
   ArrowLeft,
   ArrowUp,
   ArrowDown,
+  ArrowUpRight,
+  Banknote,
+  Home,
+  Layers,
   RotateCcw,
   Check,
   Plus,
   Trash2,
+  UserCheck,
   MessageSquareWarning,
 } from 'lucide-react';
 import { useGlobalStore, getEffectiveUserRoles, DEFAULT_DASHBOARD_SHORTCUTS } from '../stores/globalStore';
@@ -62,9 +67,17 @@ export const ALL_SHORTCUT_ACTIONS: ShortcutAction[] = [
   { id: 'assign-proxy', label: 'Assign Proxy', labelHi: 'प्रॉक्सी लगाएँ', desc: 'Allocate substitute teacher for absent faculty', descHi: 'अनुपस्थित शिक्षक के स्थान पर प्रॉक्सी लगाएँ', route: '/timetable?view=grid&action=proxy', icon: Calendar, category: 'Academic' },
   { id: 'send-notice', label: 'Send Notice', labelHi: 'सूचना भेजें', desc: 'Broadcast circular to parents or staff', descHi: 'अभिभावकों या स्टाफ को सूचना भेजें', route: '/communication?action=compose', icon: Megaphone, category: 'Communication' },
   { id: 'issue-id-card', label: 'Issue ID Card', labelHi: 'पहचान पत्र बनाएँ', desc: 'Generate and print student ID cards', descHi: 'छात्र पहचान पत्र बनाएँ व प्रिंट करें', route: '/students?view=id-cards', icon: GraduationCap, category: 'Core' },
-  { id: 'create-task', label: 'New Task', labelHi: 'नया कार्य', desc: 'Create and assign a follow-up task', descHi: 'नया कार्य जोड़ें और सौंपें', route: '/tasks?action=new', icon: ListChecks, category: 'Operations' },
+  { id: 'create-task', label: 'New Task', labelHi: 'नया कार्य', desc: 'Open task board to track follow-ups', descHi: 'फॉलो-अप ट्रैक करने के लिए कार्य बोर्ड खोलें', route: '/tasks?action=new', icon: ListChecks, category: 'Operations' },
   { id: 'lodge-complaint', label: 'Log Complaint', labelHi: 'शिकायत दर्ज करें', desc: 'Record a grievance ticket for tracking', descHi: 'ट्रैकिंग हेतु नई शिकायत दर्ज करें', route: '/complaints?action=new', icon: MessageSquareWarning, category: 'Operations' },
   { id: 'export-report', label: 'Export Report', labelHi: 'रिपोर्ट डाउनलोड', desc: 'Open custom CSV/HTML report builder', descHi: 'कस्टम रिपोर्ट बिल्डर खोलें', route: '/reports?action=new', icon: FileSpreadsheet, category: 'Operations' },
+  { id: 'student-promotion', label: 'Promote Students', labelHi: 'छात्र पदोन्नति', desc: 'Promote students across classes and sessions', descHi: 'छात्रों को अगली कक्षा व सत्र में पदोन्नत करें', route: '/students?view=promotion', icon: ArrowUpRight, category: 'Core' },
+  { id: 'student-directory', label: 'Student Directory', labelHi: 'छात्र निर्देशिका', desc: 'Browse enrolled student roster & profiles', descHi: 'नामांकित छात्रों की सूची व प्रोफ़ाइल देखें', route: '/students?view=profile', icon: GraduationCap, category: 'Core' },
+  { id: 'classes-houses', label: 'Classes & Houses', labelHi: 'कक्षाएँ व हाउस', desc: 'Manage school houses and class assignments', descHi: 'विद्यालय हाउस व कक्षा आवंटन प्रबंधित करें', route: '/academics?view=houses', icon: Home, category: 'Academic' },
+  { id: 'staff-attendance', label: 'Staff Attendance', labelHi: 'स्टाफ उपस्थिति', desc: 'Monitor daily staff attendance & punch logs', descHi: 'दैनिक स्टाफ उपस्थिति व पंच लॉग देखें', route: '/teachers?view=attendance', icon: UserCheck, category: 'Academic' },
+  { id: 'staff-payroll', label: 'Staff Payroll', labelHi: 'स्टाफ पेरोल', desc: 'Open monthly staff payroll & salary runs', descHi: 'मासिक स्टाफ पेरोल व वेतन प्रविष्टियाँ खोलें', route: '/payroll', icon: Banknote, category: 'Finance' },
+  { id: 'fee-structure', label: 'Fee Structure', labelHi: 'शुल्क संरचना', desc: 'Configure class-wise fee heads & schedules', descHi: 'कक्षावार शुल्क मद व संरचना कॉन्फ़िगर करें', route: '/finance?view=structure', icon: Layers, category: 'Finance' },
+  { id: 'attendance-reports', label: 'Attendance Reports', labelHi: 'उपस्थिति रिपोर्ट', desc: 'Review school-wide attendance analytics', descHi: 'संपूर्ण विद्यालय उपस्थिति विश्लेषण देखें', route: '/reports?view=attendance-reports', icon: CalendarCheck, category: 'Operations' },
+  { id: 'exam-reports', label: 'Exam Reports', labelHi: 'परीक्षा रिपोर्ट', desc: 'Review institutional examination reports', descHi: 'संस्थागत परीक्षा रिपोर्ट देखें', route: '/reports?view=exam-reports', icon: ClipboardCheck, category: 'Academic' },
 ];
 
 const MAX_SHORTCUTS = 12;
@@ -80,17 +93,24 @@ function ShortcutsConfigPage() {
     currentUser,
     responsibilities,
     teacherModules,
+    executiveAccess,
   } = useGlobalStore();
   const effectiveRoles = getEffectiveUserRoles(activeMembership, memberships, currentUser?.user_type);
   const schoolScopeId = activeMembership?.school_id || currentUser?.active_school_id || 'platform';
   const moduleSettingsQuery = useSchoolModuleSettings(schoolScopeId);
   const disabledModules = moduleSettingsQuery.data?.disabled ?? [];
-  const moduleAccessKnown = schoolScopeId === 'platform' || !moduleSettingsQuery.isPending;
+  const moduleAccessKnown =
+    schoolScopeId === 'platform' ||
+    (moduleSettingsQuery.isSuccess &&
+      !moduleSettingsQuery.isError &&
+      Array.isArray(moduleSettingsQuery.data?.disabled));
   const accessibleShortcuts = React.useMemo(
     () =>
       ALL_SHORTCUT_ACTIONS.filter((action) => {
         const [pathname, queryStr = ''] = action.route.split('?');
-        const view = new URLSearchParams(queryStr).get('view');
+        const params = new URLSearchParams(queryStr);
+        const view = params.get('view');
+        const queryAction = params.get('action');
         const archived = ARCHIVED_SHORTCUTS.find((s) => s.id === action.id);
         return isDashboardRouteAccessible(
           pathname,
@@ -99,12 +119,13 @@ function ShortcutsConfigPage() {
             responsibilities,
             disabledModules,
             teacherModules,
+            executiveAccess,
             moduleAccessKnown,
           },
-          { moduleId: archived?.moduleId, view }
+          { moduleId: archived?.moduleId, view, action: queryAction }
         );
       }),
-    [effectiveRoles, responsibilities, disabledModules, teacherModules, moduleAccessKnown]
+    [effectiveRoles, responsibilities, disabledModules, teacherModules, executiveAccess, moduleAccessKnown]
   );
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
@@ -302,7 +323,7 @@ function ShortcutsConfigPage() {
           <VFButton
             size="sm"
             onClick={handleSave}
-            disabled={isSaving || selectedIds.length === 0}
+            disabled={isSaving || !moduleAccessKnown || selectedIds.length === 0}
             className="h-8 rounded-[4px] px-4 text-xs font-bold cursor-pointer"
             leftIcon={<Check className="h-3.5 w-3.5" />}
           >

@@ -7,14 +7,14 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-slate-200 text-slate-950 border border-slate-500",
-        primary: "bg-orange-100 text-orange-950 border border-orange-500",
-        secondary: "bg-cyan-100 text-cyan-950 border border-cyan-500",
-        success: "bg-emerald-100 text-emerald-950 border border-emerald-500",
-        warning: "bg-amber-100 text-amber-950 border border-amber-500",
-        danger: "bg-rose-100 text-rose-950 border border-rose-500",
-        info: "bg-sky-100 text-sky-950 border border-sky-500",
-        outline: "text-slate-950 border border-slate-600 bg-slate-100",
+        default: "bg-slate-100 text-slate-800 border border-slate-300",
+        primary: "bg-orange-50 text-orange-900 border border-orange-200",
+        secondary: "bg-cyan-50 text-cyan-900 border border-cyan-200",
+        success: "bg-emerald-50 text-emerald-900 border border-emerald-200",
+        warning: "bg-amber-50 text-amber-900 border border-amber-200",
+        danger: "bg-rose-50 text-rose-900 border border-rose-200",
+        info: "bg-sky-50 text-sky-900 border border-sky-200",
+        outline: "text-slate-800 border border-slate-300 bg-white",
       },
       size: {
         sm: "min-h-[22px] py-0.5 px-2 text-[11px]",
@@ -66,7 +66,7 @@ export function VFStatusChip({ status, label, className, ...props }: VFStatusChi
   return (
     <span
       className={cn(
-        "inline-flex items-center justify-center gap-1 min-h-[22px] py-0.5 px-2 rounded-[4px] text-[11px] font-semibold leading-[1.2] whitespace-nowrap select-none",
+        "inline-flex items-center justify-center gap-1 min-h-[22px] py-0.5 px-2 rounded-[4px] border border-slate-200/80 text-[11px] font-semibold leading-[1.2] whitespace-nowrap select-none",
         statusStyles,
         className
       )}

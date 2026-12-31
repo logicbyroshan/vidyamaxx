@@ -371,6 +371,10 @@ class StudentOptionalSubjectDetailView(APIView):
         ser = StudentOptionalSubjectSerializer(obj, data=request.data, partial=True)
         _scope_optional_subject_refs(ser, request.school.id, branch_id)
         ser.is_valid(raise_exception=True)
+        grade_class = ser.validated_data.get("grade_class", obj.grade_class)
+        section = ser.validated_data.get("section", obj.section)
+        if section and grade_class and section.grade_class_id != grade_class.id:
+            raise ValidationError({"section": "Selected section does not belong to the selected class."})
         obj = ser.save(updated_by_id=membership.user_id)
         return Response({"success": True, "data": StudentOptionalSubjectSerializer(obj).data})
 

@@ -389,6 +389,11 @@
   font-size: clamp(12px, 0.76rem, 13px);
 }
 
+/* Enterprise Toast layering: always above drawers/modals (z-50) and portaled dropdowns (z-[120]) */
+[data-sonner-toaster] {
+  z-index: 9999 !important;
+}
+
 /* Enterprise Accessibility: respect user reduced-motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

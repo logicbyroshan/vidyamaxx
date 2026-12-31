@@ -42,7 +42,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../layouts/ToastContainer';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import {
@@ -358,16 +358,14 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
     );
     setSelectedIds([]);
     setConfirmState(null);
-    toast.success(
-      `${ids.length} ${tr('report card(s) moved to', 'रिपोर्ट कार्ड स्थानांतरित:')} ${hi ? STAGE_META[nextStage].hi : STAGE_META[nextStage].en}`,
-    );
+    showToast({ type: 'success', title: `${ids.length} ${tr('report card(s) moved to', 'रिपोर्ट कार्ड स्थानांतरित:')} ${hi ? STAGE_META[nextStage].hi : STAGE_META[nextStage].en}` });
   };
 
   const deleteCard = (id: string) => {
     setCards(cards.filter((c) => c.id !== id));
     setSelectedIds((prev) => prev.filter((x) => x !== id));
     setConfirmState(null);
-    toast.success(tr('Report card deleted', 'रिपोर्ट कार्ड हटाया गया'));
+    showToast({ type: 'success', title: tr('Report card deleted', 'रिपोर्ट कार्ड हटाया गया') });
   };
 
   const printCards = (list: ReportCardRecord[], markPublished = false) => {
@@ -433,12 +431,12 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
   const handleSaveCard = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.full_name.trim() || !form.admission_number.trim()) {
-      toast.error(tr('Student name and Admission No. are required.', 'छात्र का नाम और प्रवेश क्र. आवश्यक हैं।'));
+      showToast({ type: 'error', title: tr('Student name and Admission No. are required.', 'छात्र का नाम और प्रवेश क्र. आवश्यक हैं।') });
       return;
     }
     const cleanSubjects = form.subjects.filter((s) => s.subject_name.trim().length > 0);
     if (cleanSubjects.length === 0) {
-      toast.error(tr('Add at least one subject.', 'कम से कम एक विषय जोड़ें।'));
+      showToast({ type: 'error', title: tr('Add at least one subject.', 'कम से कम एक विषय जोड़ें।') });
       return;
     }
     const attNum = form.attendance_pct.trim() ? Number(form.attendance_pct) : NaN;
@@ -468,7 +466,7 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
             : c,
         ),
       );
-      toast.success(tr('Report card updated', 'रिपोर्ट कार्ड अपडेट हुआ'));
+      showToast({ type: 'success', title: tr('Report card updated', 'रिपोर्ट कार्ड अपडेट हुआ') });
     } else {
       const next: ReportCardRecord = {
         id: `rc-${Date.now()}`,
@@ -491,7 +489,7 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
         updated_at: now,
       };
       setCards([next, ...cards]);
-      toast.success(tr('Report card created', 'रिपोर्ट कार्ड बन गया'));
+      showToast({ type: 'success', title: tr('Report card created', 'रिपोर्ट कार्ड बन गया') });
     }
     setDrawerMode(null);
   };
@@ -509,7 +507,7 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
     setCards(Array.from(byKey.values()));
     setCsvPreview([]);
     setTab('records');
-    toast.success(`${incoming.length} ${tr('report card(s) synced', 'रिपोर्ट कार्ड सिंक हुए')}`);
+    showToast({ type: 'success', title: `${incoming.length} ${tr('report card(s) synced', 'रिपोर्ट कार्ड सिंक हुए')}` });
   };
 
   const handleCsvUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -519,11 +517,11 @@ function ReportCardsWorkspace({ scope, schoolId }: { scope: string; schoolId: st
     reader.onload = () => {
       const parsed = parseReportCardCsv(String(reader.result || ''), activeSession);
       if (parsed.length === 0) {
-        toast.error(tr('No valid rows found in CSV.', 'CSV में कोई मान्य पंक्ति नहीं मिली।'));
+        showToast({ type: 'error', title: tr('No valid rows found in CSV.', 'CSV में कोई मान्य पंक्ति नहीं मिली।') });
         return;
       }
       setCsvPreview(parsed);
-      toast.success(`${parsed.length} ${tr('student report card(s) parsed', 'छात्र रिपोर्ट कार्ड पढ़े गए')}`);
+      showToast({ type: 'success', title: `${parsed.length} ${tr('student report card(s) parsed', 'छात्र रिपोर्ट कार्ड पढ़े गए')}` });
     };
     reader.readAsText(file);
     e.target.value = '';

@@ -73,7 +73,7 @@ export function FamilyExamSeatsPanel({ studentId }: FamilyExamSeatsPanelProps) {
     sitting === 'morning' ? t('Morning', 'पूर्वाह्न') : t('Afternoon', 'अपराह्न');
 
   return (
-    <VFCard className="rounded-[4px] p-5">
+    <VFCard className="rounded-[4px] border border-border p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold">
@@ -87,7 +87,7 @@ export function FamilyExamSeatsPanel({ studentId }: FamilyExamSeatsPanelProps) {
           </p>
         </div>
         {seatsQuery.data && seats.length > 0 && (
-          <VFBadge variant="info">
+          <VFBadge variant="info" className="rounded-[4px]">
             {t(`${seats.length} seat(s)`, `${seats.length} सीट`)}
           </VFBadge>
         )}
@@ -122,9 +122,14 @@ export function FamilyExamSeatsPanel({ studentId }: FamilyExamSeatsPanelProps) {
             <VFTableHead>
               <VFTableRow>
                 {isParent && (
-                  <VFTableHeaderCell>{t('Student', 'विद्यार्थी')}</VFTableHeaderCell>
+                  <>
+                    <VFTableHeaderCell>{t('Student', 'विद्यार्थी')}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{t('Admission No.', 'प्रवेश क्र.')}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{t('Class', 'कक्षा')}</VFTableHeaderCell>
+                  </>
                 )}
                 <VFTableHeaderCell>{t('Examination', 'परीक्षा')}</VFTableHeaderCell>
+                <VFTableHeaderCell>{t('Code', 'कोड')}</VFTableHeaderCell>
                 <VFTableHeaderCell>{t('Date', 'तिथि')}</VFTableHeaderCell>
                 <VFTableHeaderCell>{t('Sitting', 'पाली')}</VFTableHeaderCell>
                 <VFTableHeaderCell>{t('Room', 'कक्ष')}</VFTableHeaderCell>
@@ -135,26 +140,32 @@ export function FamilyExamSeatsPanel({ studentId }: FamilyExamSeatsPanelProps) {
               {seats.map((seat) => (
                 <VFTableRow key={seat.id}>
                   {isParent && (
-                    <VFTableCell>
-                      <div className="font-medium">{seat.student_name}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {seat.admission_number} · {seat.class_section_label}
-                      </div>
-                    </VFTableCell>
+                    <>
+                      <VFTableCell className="font-medium">{seat.student_name}</VFTableCell>
+                      <VFTableCell className="font-mono text-xs text-muted-foreground">
+                        {seat.admission_number}
+                      </VFTableCell>
+                      <VFTableCell className="text-xs">{seat.class_section_label}</VFTableCell>
+                    </>
                   )}
-                  <VFTableCell>
-                    <div className="font-medium">{seat.exam_name}</div>
-                    <div className="text-xs text-muted-foreground">{seat.exam_code}</div>
+                  <VFTableCell className="font-medium">{seat.exam_name}</VFTableCell>
+                  <VFTableCell className="font-mono text-xs text-muted-foreground">
+                    {seat.exam_code}
                   </VFTableCell>
-                  <VFTableCell>{formatDate(seat.exam_date)}</VFTableCell>
+                  <VFTableCell className="whitespace-nowrap">{formatDate(seat.exam_date)}</VFTableCell>
                   <VFTableCell>
-                    <VFBadge variant={seat.sitting === 'morning' ? 'primary' : 'secondary'}>
+                    <VFBadge
+                      variant={seat.sitting === 'morning' ? 'primary' : 'secondary'}
+                      className="rounded-[4px]"
+                    >
                       {sittingLabel(seat.sitting)}
                     </VFBadge>
                   </VFTableCell>
                   <VFTableCell className="font-medium">{seat.room}</VFTableCell>
                   <VFTableCell>
-                    <VFBadge variant="outline">#{seat.seat_number}</VFBadge>
+                    <VFBadge variant="outline" className="rounded-[4px] font-mono">
+                      #{seat.seat_number}
+                    </VFBadge>
                   </VFTableCell>
                 </VFTableRow>
               ))}

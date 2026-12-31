@@ -29,9 +29,8 @@ import {
 import { useTranslation } from '../../hooks/useTranslation';
 import {
   confirmAction,
-  showCompletionModal,
-  showErrorModal,
 } from '../../lib/actionModal';
+import { showToast } from '../../layouts/ToastContainer';
 
 interface HouseSummaryRow {
   id?: string | null;
@@ -110,7 +109,7 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
   const staffQuery = useQuery({
     queryKey: ['student-houses-staff'],
     queryFn: async () => {
-      const res = await apiClient.get(API_ENDPOINTS.STAFF.LIST);
+      const res = await apiClient.get(API_ENDPOINTS.STAFF.LIST, { params: { page_size: 100 } });
       return extractApiList<StaffOption>(res);
     },
   });
@@ -166,7 +165,8 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
 
   const handleSaveHouse = async () => {
     if (!hName.trim()) {
-      showErrorModal({
+      showToast({
+        type: 'error',
         title: t('House Name Required', 'हाउस नाम आवश्यक'),
         description: t('Please enter a house name.', 'कृपया हाउस का नाम दर्ज करें।'),
       });
@@ -192,12 +192,14 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
       }
       setHouseDrawerOpen(false);
       await invalidateAll();
-      showCompletionModal({
+      showToast({
+        type: 'success',
         title: editingHouse?.id ? t('House Updated', 'हाउस अपडेट हुआ') : t('House Created', 'हाउस बनाया गया'),
         description: t(`Saved ${hName.trim()} settings and leadership.`, `${hName.trim()} की जानकारी सहेजी गई।`),
       });
     } catch (err: any) {
-      showErrorModal({
+      showToast({
+        type: 'error',
         title: t('Save Failed', 'सहेजने में त्रुटि'),
         description: err?.response?.data?.message || (err instanceof Error ? err.message : 'Unable to save house.'),
       });
@@ -222,10 +224,16 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
     try {
       await apiClient.delete(`/api/v1/students/houses/${h.id}/`);
       await invalidateAll();
-    } catch (err) {
-      showErrorModal({
+      showToast({
+        type: 'success',
+        title: t('House Deleted', 'हाउस हटाया गया'),
+        description: t(`Removed "${h.house_name}".`, `"${h.house_name}" हटाया गया।`),
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
         title: t('Delete Failed', 'हटाने में त्रुटि'),
-        description: err instanceof Error ? err.message : 'Unable to delete house.',
+        description: err?.response?.data?.message || (err instanceof Error ? err.message : 'Unable to delete house.'),
       });
     }
   };
@@ -246,14 +254,16 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
       setAssignSearch('');
       setAssignSelectedIds([]);
       await invalidateAll();
-      showCompletionModal({
+      showToast({
+        type: 'success',
         title: t('Students Assigned', 'छात्र आवंटित हुए'),
         description: t(`Moved ${movedCount} student(s) to ${targetName}.`, `${movedCount} छात्र ${targetName} में जोड़े गए।`),
       });
-    } catch (err) {
-      showErrorModal({
+    } catch (err: any) {
+      showToast({
+        type: 'error',
         title: t('Assignment Failed', 'आवंटन विफल'),
-        description: err instanceof Error ? err.message : 'Unable to assign students.',
+        description: err?.response?.data?.message || (err instanceof Error ? err.message : 'Unable to assign students.'),
       });
     } finally {
       setAssigning(false);
@@ -267,28 +277,28 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
         <VFStatCard
           title={t('Configured Houses', 'कुल हाउस')}
           value={String(configurableHouses.length)}
-          accentColor="blue"
+          accentColor="none"
           icon={<Home className="h-[18px] w-[18px]" />}
           isLoading={housesQuery.isPending}
         />
         <VFStatCard
           title={t('Assigned Students', 'आवंटित छात्र')}
           value={assignedStudents.toLocaleString('en-IN')}
-          accentColor="emerald"
+          accentColor="none"
           icon={<UserCheck className="h-[18px] w-[18px]" />}
           isLoading={housesQuery.isPending}
         />
         <VFStatCard
           title={t('Unassigned', 'बिना हाउस')}
           value={(unassignedRow?.total_students ?? 0).toLocaleString('en-IN')}
-          accentColor="amber"
+          accentColor="none"
           icon={<Users className="h-[18px] w-[18px]" />}
           isLoading={housesQuery.isPending}
         />
         <VFStatCard
           title={t('Heads Assigned', 'नियुक्त प्रमुख')}
           value={`${configurableHouses.filter((h) => Boolean(h.house_head_name)).length} / ${configurableHouses.length}`}
-          accentColor="indigo"
+          accentColor="none"
           icon={<Crown className="h-[18px] w-[18px]" />}
           isLoading={housesQuery.isPending}
         />
@@ -319,32 +329,50 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
             [0, 1, 2, 3].map((i) => (
               <div key={i} className="h-52 rounded-[4px] border border-border bg-white animate-pulse" />
             ))
+          ) : housesQuery.isError ? (
+            <div className="col-span-full rounded-[4px] border border-border bg-white p-6 text-center space-y-2">
+              <p className="text-sm font-bold text-foreground">
+                {t('Could not load houses', 'हाउस लोड नहीं हो सके')}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {t('Please try again in a moment.', 'कृपया कुछ देर बाद पुनः प्रयास करें।')}
+              </p>
+              <VFButton size="sm" variant="outline" onClick={() => void housesQuery.refetch()}>
+                {t('Retry', 'पुनः प्रयास')}
+              </VFButton>
+            </div>
           ) : (
             <>
               {configurableHouses.map((h) => {
-                const color = h.color_hex || '#2563eb';
+                const color = h.color_hex || '#64748b';
                 const share = totalStudents > 0 ? Math.round((h.total_students / totalStudents) * 100) : 0;
                 return (
                   <VFCard
                     key={h.house_name}
-                    className="flex flex-col overflow-hidden"
+                    className="flex flex-col overflow-hidden rounded-[4px]"
                     bodyClassName="p-4 flex flex-col gap-3 flex-1"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className="h-10 w-10 rounded-[4px] flex items-center justify-center shrink-0 text-white shadow-xs"
-                          style={{ backgroundColor: color }}
-                        >
-                          <Home className="h-5 w-5" />
+                        <span className="h-9 w-9 rounded-[4px] border border-border bg-slate-100 text-foreground flex items-center justify-center shrink-0">
+                          <Home className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
-                          <h3 className="text-base font-black text-slate-950 truncate leading-tight">
-                            {h.house_name}
-                          </h3>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className="h-2.5 w-2.5 rounded-[2px] border border-slate-300 shrink-0"
+                              style={{ backgroundColor: color }}
+                              aria-hidden="true"
+                            />
+                            <h3 className="text-base font-black text-foreground truncate leading-tight">
+                              {h.house_name}
+                            </h3>
+                          </div>
                           <div className="flex items-center gap-1.5 mt-0.5">
-                            <VFBadge variant="outline" className="font-mono text-[10px]">{h.code}</VFBadge>
-                            <span className="font-mono text-[11px] text-muted-foreground">{share}%</span>
+                            <VFBadge variant="outline" className="font-mono text-[10px] rounded-[4px]">{h.code}</VFBadge>
+                            {totalStudents > 0 && (
+                              <span className="font-mono text-[11px] text-muted-foreground">{share}%</span>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -354,6 +382,7 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
                           onClick={() => openEditHouse(h)}
                           className="h-7 w-7 rounded-[4px] border border-border bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer"
                           title={t('Edit House & Leadership', 'हाउस व प्रमुख बदलें')}
+                          aria-label={t('Edit House & Leadership', 'हाउस व प्रमुख बदलें')}
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
@@ -361,8 +390,9 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
                           <button
                             type="button"
                             onClick={() => void handleDeleteHouse(h)}
-                            className="h-7 w-7 rounded-[4px] border border-border bg-white hover:bg-rose-50 hover:border-rose-300 text-rose-600 inline-flex items-center justify-center cursor-pointer"
+                            className="h-7 w-7 rounded-[4px] border border-border bg-white hover:bg-slate-100 text-destructive inline-flex items-center justify-center cursor-pointer"
                             title={t('Delete House', 'हाउस हटाएँ')}
+                            aria-label={t('Delete House', 'हाउस हटाएँ')}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -371,7 +401,7 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
                     </div>
 
                     {h.motto && (
-                      <p className="text-xs text-muted-foreground italic border-l-2 pl-2.5" style={{ borderColor: color }}>
+                      <p className="text-xs text-muted-foreground italic border-l-2 border-border pl-2.5">
                         "{h.motto}"
                       </p>
                     )}
@@ -380,28 +410,28 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
                     <div className="space-y-1.5 text-xs bg-slate-50 rounded-[4px] border border-border/70 p-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-muted-foreground font-semibold">
-                          <UserCheck className="h-3.5 w-3.5 text-primary" />
+                          <UserCheck className="h-3.5 w-3.5 text-muted-foreground" />
                           {t('House Head', 'हाउस प्रमुख')}
                         </span>
-                        <span className="font-bold text-slate-950 truncate">
+                        <span className="font-bold text-foreground truncate">
                           {h.house_head_name || t('Not assigned', 'नियुक्त नहीं')}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-muted-foreground font-semibold">
-                          <Crown className="h-3.5 w-3.5 text-amber-600" />
+                          <Crown className="h-3.5 w-3.5 text-muted-foreground" />
                           {t('Captain', 'कप्तान')}
                         </span>
-                        <span className="font-semibold text-slate-900 truncate">
+                        <span className="font-semibold text-foreground truncate">
                           {h.captain_name || '—'}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-muted-foreground font-semibold">
-                          <Shield className="h-3.5 w-3.5 text-slate-500" />
+                          <Shield className="h-3.5 w-3.5 text-muted-foreground" />
                           {t('Vice-Captain', 'उप-कप्तान')}
                         </span>
-                        <span className="font-semibold text-slate-900 truncate">
+                        <span className="font-semibold text-foreground truncate">
                           {h.vice_captain_name || '—'}
                         </span>
                       </div>
@@ -410,17 +440,18 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
                     {/* Strength & Actions Footer */}
                     <div className="mt-auto pt-2 border-t border-border flex items-center justify-between gap-2">
                       <div>
-                        <p className="font-mono text-sm font-black text-slate-950">
+                        <p className="font-mono text-sm font-black text-foreground">
                           {h.total_students.toLocaleString('en-IN')} <span className="text-[11px] font-medium text-muted-foreground">{t('students', 'छात्र')}</span>
                         </p>
                         <p className="font-mono text-[11px] text-muted-foreground">
                           {t('Boys', 'छात्र')}: {h.male_count} · {t('Girls', 'छात्राएँ')}: {h.female_count}
+                          {h.other_count > 0 ? ` · ${t('Other', 'अन्य')}: ${h.other_count}` : ''}
                         </p>
                       </div>
                       <VFButton
                         size="sm"
                         variant="outline"
-                        className="h-8 text-xs"
+                        className="h-8 text-xs rounded-[4px]"
                         leftIcon={<UserPlus className="h-3.5 w-3.5" />}
                         onClick={() => {
                           setAssignHouseTarget(h);
@@ -438,7 +469,7 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
               <button
                 type="button"
                 onClick={openCreateHouse}
-                className="min-h-[210px] rounded-[4px] border border-dashed border-slate-300 bg-slate-50/50 hover:bg-orange-50/40 hover:border-primary/60 p-4 flex flex-col items-center justify-center gap-2 text-sm font-bold text-slate-700 hover:text-primary transition-colors cursor-pointer"
+                className="min-h-[210px] rounded-[4px] border border-dashed border-slate-300 bg-slate-50/50 hover:bg-slate-100 hover:border-slate-400 p-4 flex flex-col items-center justify-center gap-2 text-sm font-bold text-slate-700 hover:text-foreground transition-colors cursor-pointer"
               >
                 <Plus className="h-6 w-6" />
                 <span>{t('Add New House', 'नया हाउस जोड़ें')}</span>
@@ -593,11 +624,21 @@ export function StudentHousesView({ onUpdated }: { onUpdated?: () => void }) {
                   }
                   className={cn(
                     'flex items-center justify-between gap-2 px-3 py-2 cursor-pointer text-xs hover:bg-slate-50',
-                    checked && 'bg-orange-50/70'
+                    checked && 'bg-slate-100'
                   )}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <VFCheckbox label="" checked={checked} onChange={() => {}} />
+                    <div onClick={(e) => e.stopPropagation()}>
+                      <VFCheckbox
+                        label=""
+                        checked={checked}
+                        onChange={() =>
+                          setAssignSelectedIds((prev) =>
+                            prev.includes(st.id) ? prev.filter((id) => id !== st.id) : [...prev, st.id]
+                          )
+                        }
+                      />
+                    </div>
                     <div className="min-w-0">
                       <p className="font-bold text-slate-950 truncate">{st.full_name}</p>
                       <p className="font-mono text-[10.5px] text-muted-foreground">

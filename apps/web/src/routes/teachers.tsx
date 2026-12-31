@@ -19,6 +19,7 @@ import {
   VFDataTable,
   VFButton,
   VFBadge,
+  VFCard,
   VFDrawer,
   VFInput,
   VFPersonPhoto,
@@ -36,12 +37,14 @@ import {
   FileSpreadsheet,
   Archive,
   Printer,
+  RefreshCw,
+  ShieldAlert,
 } from 'lucide-react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
-import { API_ENDPOINTS } from '@vidyafloww/constants';
+import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { escapeCsvCell } from '@vidyafloww/utils';
 import { escapeHtml, printHtmlViaIframe } from '../components/profile/types';
@@ -64,7 +67,16 @@ export interface StaffDossierFieldConfig {
 }
 
 function StaffPage() {
-  const { activeSession, addNotification, activeBranchId, activeMembership } = useGlobalStore();
+  const { activeSession, addNotification, activeBranchId, activeMembership, memberships, hasDivisionAccess } = useGlobalStore();
+  const effectiveRoles = React.useMemo(
+    () => getEffectiveRoles(activeMembership, memberships),
+    [activeMembership, memberships],
+  );
+  const isPrincipal = effectiveRoles.includes(ROLES.PRINCIPAL) || effectiveRoles.includes(ROLES.DEMO);
+  const isSchoolAdmin = effectiveRoles.includes(ROLES.SCHOOL_ADMIN);
+  const canAccessMasters = isPrincipal;
+  const canAccessRoles = isPrincipal || isSchoolAdmin;
+  const canCreateStaff = hasDivisionAccess('staff_hr', 'create');
   const navigate = useNavigate();
   const { t, lang } = useTranslation();
   const isHindi = lang === 'hi';
@@ -108,17 +120,20 @@ function StaffPage() {
   const [staffTotalItems, setStaffTotalItems] = React.useState<number>(0);
   const [staffTotalPages, setStaffTotalPages] = React.useState<number>(1);
   const [isStaffLoading, setIsStaffLoading] = React.useState<boolean>(false);
+  const [staffError, setStaffError] = React.useState<string | null>(null);
 
   // Sync unified staff roster from Django backend (/api/v1/staff/) with real DB pagination on roster view
   const loadStaff = React.useCallback(async () => {
     setIsStaffLoading(true);
+    setStaffError(null);
     try {
-      const params: Record<string, string | number> = {};
-      if (isStaffRosterView) {
-        params.page = staffPage;
-        params.page_size = staffPageSize;
-        if (staffSearch.trim()) params.search = staffSearch.trim();
-      }
+      const params: Record<string, string | number> = isStaffRosterView
+        ? {
+            page: staffPage,
+            page_size: staffPageSize,
+            ...(staffSearch.trim() ? { search: staffSearch.trim() } : {}),
+          }
+        : { page: 1, page_size: 100 };
       const res = await apiClient.get(API_ENDPOINTS.STAFF.LIST, { params });
       const rows = extractApiList<ApiStaffRow>(res);
       setStaffList(rows.map(mapApiStaffToRecord));
@@ -131,10 +146,12 @@ function StaffPage() {
           : Math.max(1, Math.ceil(count / staffPageSize))
       );
     } catch (err) {
+      const msg = err instanceof Error ? err.message : (isHindi ? 'स्टाफ सूची लोड नहीं हुई' : 'Failed to load staff roster.');
+      setStaffError(msg);
       showToast({
         type: 'error',
         title: isHindi ? 'स्टाफ सूची लोड नहीं हुई' : 'Failed to Load Staff Roster',
-        description: err instanceof Error ? err.message : undefined,
+        description: msg,
       });
     } finally {
       setIsStaffLoading(false);
@@ -163,12 +180,12 @@ function StaffPage() {
 
   // Support direct task shortcut `/teachers?action=add`
   React.useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !canCreateStaff) return;
     const action = new URLSearchParams(window.location.search).get('action');
     if (action === 'add') {
       setIsAddStaffDrawerOpen(true);
     }
-  }, []);
+  }, [canCreateStaff]);
   const [addStaffStep, setAddStaffStep] = React.useState<'personal' | 'academic' | 'payroll'>('personal');
   const buildDefaultNewStaffForm = (count: number) => ({
     name: '',
@@ -640,18 +657,73 @@ function StaffPage() {
         <StaffDepartmentsView staff={staffList} onStaffUpdated={loadStaff} />
       ) : activeStaffView === 'subjects' || activeStaffView === 'subjects-class-teacher' ? (
         <StaffSubjectsAndClassTeacherView staff={staffList} onStaffUpdated={loadStaff} />
-      ) : activeStaffView === 'masters' ? (
-        <StaffMastersView staff={staffList} initialTab="leave-types" onStaffUpdated={loadStaff} />
-      ) : activeStaffView === 'bulk-updates' ? (
-        <StaffMastersView staff={staffList} initialTab="bulk-updates" onStaffUpdated={loadStaff} />
+      ) : activeStaffView === 'masters' || activeStaffView === 'bulk-updates' ? (
+        canAccessMasters ? (
+          <StaffMastersView
+            staff={staffList}
+            initialTab={activeStaffView === 'bulk-updates' ? 'bulk-updates' : 'leave-types'}
+            onStaffUpdated={loadStaff}
+          />
+        ) : (
+          <VFCard className="p-6 border border-border rounded-[4px] max-w-xl">
+            <div className="flex items-start gap-3">
+              <ShieldAlert className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <h2 className="text-sm font-bold text-foreground">
+                  {isHindi ? 'केवल प्रधानाचार्य के लिए' : 'Principal Access Required'}
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  {isHindi
+                    ? 'स्टाफ मास्टर्स और बल्क अपडेट केवल प्रधानाचार्य (Principal) द्वारा प्रबंधित किए जा सकते हैं।'
+                    : 'Staff masters and bulk updates are restricted to Principal accounts.'}
+                </p>
+              </div>
+            </div>
+          </VFCard>
+        )
       ) : activeStaffView === 'attendance' ? (
         <StaffAttendancePunchView staff={staffList} />
       ) : activeStaffView === 'reports' ? (
         <StaffReportsView staff={staffList} />
       ) : activeStaffView === 'roles' ? (
-        <StaffRoleAccessView staff={staffList} />
+        canAccessRoles ? (
+          <StaffRoleAccessView staff={staffList} />
+        ) : (
+          <VFCard className="p-6 border border-border rounded-[4px] max-w-xl">
+            <div className="flex items-start gap-3">
+              <ShieldAlert className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <h2 className="text-sm font-bold text-foreground">
+                  {isHindi ? 'केवल प्रधानाचार्य / व्यवस्थापक के लिए' : 'Principal or School Admin Access Required'}
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  {isHindi
+                    ? 'भूमिका एवं पहुँच नियंत्रण केवल प्रधानाचार्य और विद्यालय प्रशासक के लिए उपलब्ध है।'
+                    : 'Role and access management is restricted to Principal and School Admin accounts.'}
+                </p>
+              </div>
+            </div>
+          </VFCard>
+        )
       ) : (
         <>
+      {staffError && (
+        <div
+          role="alert"
+          className="mb-2 flex items-center justify-between gap-2 rounded-[4px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+        >
+          <span>{staffError}</span>
+          <VFButton
+            size="sm"
+            variant="outline"
+            className="h-7 px-2.5 text-xs bg-white"
+            leftIcon={<RefreshCw className="h-3 w-3" />}
+            onClick={() => void loadStaff()}
+          >
+            {isHindi ? 'पुनः प्रयास' : 'Retry'}
+          </VFButton>
+        </div>
+      )}
       {/* MAIN STAFF DATA TABLE */}
       <VFDataTable
         columns={staffColumns}
@@ -679,18 +751,22 @@ function StaffPage() {
             <VFButton
               variant="outline"
               size="sm"
+              className="h-8"
               leftIcon={<Download className="h-3.5 w-3.5" />}
               onClick={() => setIsExportModalOpen(true)}
             >
               {t('action.export')}
             </VFButton>
-            <VFButton
-              size="sm"
-              leftIcon={<Plus className="h-3.5 w-3.5" />}
-              onClick={() => setIsAddStaffDrawerOpen(true)}
-            >
-              {t('action.add') + ' ' + t('nav.teachers')}
-            </VFButton>
+            {canCreateStaff && (
+              <VFButton
+                size="sm"
+                className="h-8"
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
+                onClick={() => setIsAddStaffDrawerOpen(true)}
+              >
+                {t('action.add') + ' ' + t('nav.teachers')}
+              </VFButton>
+            )}
           </>
         }
       />

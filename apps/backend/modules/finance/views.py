@@ -1,11 +1,12 @@
 import csv
 from decimal import Decimal
-from django.db.models import Q
+from django.db import transaction
+from django.db.models import Count, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -15,6 +16,7 @@ from common.permissions import (
     effective_roles,
     request_has_role,
     resolve_user_tenant_context,
+    scope_operational_branch,
 )
 from core.permissions.models import WorkDivision
 from core.permissions.services import get_active_class_scope
@@ -63,14 +65,18 @@ def _get_executive_class_scope(request, membership):
         return get_active_class_scope(request.school.id, exec_membership)
 
     if roles == {UserType.TEACHER}:
+        from core.permissions.teacher_tasks import has_branch_task
+
         scope = get_active_class_scope(request.school.id, membership)
-        return scope if scope is not None else {"grade_class_ids": [], "section_ids": []}
+        if scope is not None or has_branch_task(request, membership):
+            return scope
+        return {"grade_class_ids": [], "section_ids": []}
 
     return None
 
 
 def _scope_student_linked_qs(qs, request, membership, *, student_prefix: str = "student__"):
-    qs = qs.for_school(request.school.id).for_branch(_branch_id(request))
+    qs = scope_operational_branch(qs.for_school(request.school.id), request)
     scope = _get_executive_class_scope(request, membership)
     if scope is None:
         return qs
@@ -368,6 +374,7 @@ class FeeTransactionSerializer(serializers.ModelSerializer):
 class StudentFeeInvoiceSerializer(serializers.ModelSerializer):
     receipts = FeeReceiptSerializer(many=True, read_only=True)
     fee_structure_name = serializers.SerializerMethodField()
+    roll_number = serializers.SerializerMethodField()
 
     class Meta:
         model = StudentFeeInvoice
@@ -379,6 +386,7 @@ class StudentFeeInvoiceSerializer(serializers.ModelSerializer):
             "fee_structure_name",
             "academic_session",
             "admission_number",
+            "roll_number",
             "student_name",
             "class_section_label",
             "payment_plan",
@@ -410,6 +418,11 @@ class StudentFeeInvoiceSerializer(serializers.ModelSerializer):
         if not obj.fee_structure_id:
             return None
         return obj.fee_structure.name or obj.fee_structure.grade_class_label
+
+    def get_roll_number(self, obj):
+        if not obj.student_id or not obj.student:
+            return ""
+        return obj.student.current_roll_number or ""
 
     def validate(self, attrs):
         gross = attrs.get("gross_fee_inr", Decimal("54000.00"))
@@ -674,9 +687,15 @@ def _filtered_invoices_qs(request, membership):
         request,
         membership,
     )
-    adm_no = request.query_params.get("admission_number")
+    student_id = (request.query_params.get("student_id") or "").strip()
+    if student_id:
+        qs = qs.filter(student_id=student_id)
+    adm_no = (request.query_params.get("admission_number") or "").strip()
     if adm_no:
         qs = qs.filter(admission_number=adm_no)
+    roll_no = (request.query_params.get("roll_number") or "").strip()
+    if roll_no:
+        qs = qs.filter(student__current_roll_number__icontains=roll_no)
     status_param = request.query_params.get("status")
     if status_param:
         qs = qs.filter(status__iexact=status_param)
@@ -689,14 +708,128 @@ def _filtered_invoices_qs(request, membership):
             Q(invoice_number__icontains=search)
             | Q(student_name__icontains=search)
             | Q(admission_number__icontains=search)
+            | Q(student__current_roll_number__icontains=search)
             | Q(class_section_label__icontains=search)
             | Q(period_label__icontains=search)
         )
     return qs
 
 
+class FinanceStudentLookupView(APIView):
+    """
+    Scoped student-first fee lookup endpoint supporting search by name,
+    admission_number, or roll_number along with aggregated fee summary totals.
+    """
+
+    work_division = WorkDivision.FEES_FINANCE
+    work_submodule = "fees.collection"
+    permission_classes = [HasWorkDivisionAccess]
+
+    def get(self, request):
+        membership = resolve_user_tenant_context(request, require_school=True)
+        search = (request.query_params.get("search") or "").strip()
+        adm_no = (request.query_params.get("admission_number") or "").strip()
+        roll_no = (request.query_params.get("roll_number") or "").strip()
+        raw_limit = request.query_params.get("limit") or "25"
+        try:
+            limit = min(max(int(raw_limit), 1), 50)
+        except (TypeError, ValueError):
+            limit = 25
+
+        students_qs = _scope_student_linked_qs(
+            Student.objects.all(),
+            request,
+            membership,
+            student_prefix="",
+        )
+        if adm_no:
+            students_qs = students_qs.filter(admission_number__iexact=adm_no)
+        if roll_no:
+            students_qs = students_qs.filter(current_roll_number__icontains=roll_no)
+        if search:
+            students_qs = students_qs.filter(
+                Q(full_name__icontains=search)
+                | Q(admission_number__icontains=search)
+                | Q(current_roll_number__icontains=search)
+            )
+
+        students = list(students_qs.order_by("full_name", "admission_number")[:limit])
+        student_ids = [s.id for s in students]
+
+        summary_map = {}
+        if student_ids:
+            inv_agg = (
+                _scope_student_linked_qs(StudentFeeInvoice.objects.all(), request, membership)
+                .filter(student_id__in=student_ids)
+                .values("student_id")
+                .annotate(
+                    invoice_count=Count("id"),
+                    pending_count=Count("id", filter=Q(status=StudentFeeInvoice.Status.PENDING)),
+                    overdue_count=Count("id", filter=Q(status=StudentFeeInvoice.Status.OVERDUE)),
+                    cleared_count=Count("id", filter=Q(status=StudentFeeInvoice.Status.CLEARED)),
+                    total_gross=Sum("gross_fee_inr"),
+                    total_concession=Sum("scholarship_relief_inr"),
+                    total_net=Sum("net_assessed_fee_inr"),
+                    total_fines=Sum("late_fine_inr"),
+                    total_paid=Sum("paid_amount_inr"),
+                    total_due=Sum("due_amount_inr"),
+                    overdue_due=Sum("due_amount_inr", filter=Q(status=StudentFeeInvoice.Status.OVERDUE)),
+                )
+            )
+            for row in inv_agg:
+                summary_map[row["student_id"]] = row
+
+        grant_map = {}
+        if student_ids:
+            grant_agg = (
+                _scope_student_linked_qs(ScholarshipGrant.objects.all(), request, membership)
+                .filter(student_id__in=student_ids, status=ScholarshipGrant.Status.ACTIVE)
+                .values("student_id")
+                .annotate(active_grants=Count("id"), total_waiver=Sum("waiver_amount_inr"))
+            )
+            for row in grant_agg:
+                grant_map[row["student_id"]] = row
+
+        def _fmt(val):
+            return f"{(val or Decimal('0.00')):.2f}"
+
+        results = []
+        for s in students:
+            agg = summary_map.get(s.id) or {}
+            g_agg = grant_map.get(s.id) or {}
+            total_net = agg.get("total_net") or Decimal("0.00")
+            total_fines = agg.get("total_fines") or Decimal("0.00")
+            results.append(
+                {
+                    "id": str(s.id),
+                    "admission_number": s.admission_number,
+                    "full_name": s.full_name,
+                    "roll_number": s.current_roll_number or "",
+                    "class_section_label": s.class_section_label or "",
+                    "status": s.status,
+                    "summary": {
+                        "invoice_count": int(agg.get("invoice_count") or 0),
+                        "pending_count": int(agg.get("pending_count") or 0),
+                        "overdue_count": int(agg.get("overdue_count") or 0),
+                        "cleared_count": int(agg.get("cleared_count") or 0),
+                        "total_gross_inr": _fmt(agg.get("total_gross")),
+                        "total_concession_inr": _fmt(agg.get("total_concession")),
+                        "total_assessed_inr": _fmt(total_net + total_fines),
+                        "total_fines_inr": _fmt(total_fines),
+                        "total_paid_inr": _fmt(agg.get("total_paid")),
+                        "total_due_inr": _fmt(agg.get("total_due")),
+                        "overdue_due_inr": _fmt(agg.get("overdue_due")),
+                        "active_grants_count": int(g_agg.get("active_grants") or 0),
+                        "active_waiver_inr": _fmt(g_agg.get("total_waiver")),
+                    },
+                }
+            )
+        return Response({"success": True, "data": results, "results": results})
+
+
 class StudentFeeInvoiceListCreateView(APIView):
     work_division = WorkDivision.FEES_FINANCE
+    work_submodules = {"view": "fees.collection"}
     serializer_class = StudentFeeInvoiceSerializer
     permission_classes = [HasWorkDivisionAccess]
 
@@ -880,41 +1013,69 @@ class AssessLateFineView(APIView):
 
 class FeePaymentCollectView(APIView):
     work_division = WorkDivision.FEES_FINANCE
+    work_submodule = "fees.collection"
     serializer_class = CollectPaymentSerializer
     permission_classes = [HasWorkDivisionAccess]
 
     def post(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
-        serializer = CollectPaymentSerializer(data=request.data)
+        invoices = _scope_student_linked_qs(StudentFeeInvoice.objects.all(), request, membership)
+        if "payments" not in request.data:
+            serializer = CollectPaymentSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            payment = serializer.validated_data
+            invoice = get_object_or_404(invoices, id=payment["invoice_id"])
+            payload = self._collect(invoice, membership, payment)
+            return Response(
+                {"success": True, "data": payload, **payload},
+                status=status.HTTP_200_OK if payload["idempotent_replay"] else status.HTTP_201_CREATED,
+            )
+
+        serializer = CollectPaymentSerializer(
+            data=request.data["payments"], many=True, allow_empty=False, max_length=30,
+        )
         serializer.is_valid(raise_exception=True)
-        d = serializer.validated_data
-        invoice = get_object_or_404(
-            _scope_student_linked_qs(StudentFeeInvoice.objects.all(), request, membership),
-            id=d["invoice_id"],
+        payments = serializer.validated_data
+        ids = {payment["invoice_id"] for payment in payments}
+        if len(ids) != len(payments) or any(not payment["idempotency_key"] for payment in payments):
+            raise serializers.ValidationError("Each invoice must appear once and have a payment identifier.")
+
+        with transaction.atomic():
+            locked = {invoice.id: invoice for invoice in invoices.filter(
+                pk__in=ids
+            ).order_by("pk").select_for_update(of=("self",))}
+            if locked.keys() != ids:
+                raise NotFound("One or more invoices are unavailable.")
+            student_ids = {invoice.student_id for invoice in locked.values()}
+            if len(student_ids) != 1 or None in student_ids:
+                raise serializers.ValidationError("Select invoices belonging to one student.")
+            results = [self._collect(locked[payment["invoice_id"]], membership, payment) for payment in payments]
+        return Response(
+            {"success": True, "data": results},
+            status=status.HTTP_200_OK if all(row["idempotent_replay"] for row in results) else status.HTTP_201_CREATED,
         )
 
+    def _collect(self, invoice, membership, payment):
         receipt, created = collect_fee_payment(
             invoice=invoice,
             actor_membership=membership,
-            amount_inr=Decimal(str(d["amount_inr"])),
-            receipt_number=d["receipt_number"],
-            payment_mode=d.get("payment_mode", "UPI / QR Code"),
-            period_label=d.get("period_label", "Installment Payment"),
-            idempotency_key=d.get("idempotency_key"),
+            amount_inr=payment["amount_inr"],
+            receipt_number=payment["receipt_number"],
+            payment_mode=payment["payment_mode"],
+            period_label=payment["period_label"],
+            idempotency_key=payment["idempotency_key"],
         )
-        payload = {
+        invoice.refresh_from_db()
+        return {
             "receipt": FeeReceiptSerializer(receipt).data,
             "invoice": StudentFeeInvoiceSerializer(invoice).data,
             "idempotent_replay": not created,
         }
-        return Response(
-            {"success": True, "data": payload, **payload},
-            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
-        )
 
 
 class FeeReceiptDetailView(APIView):
     work_division = WorkDivision.FEES_FINANCE
+    work_submodules = {"view": "fees.collection"}
     serializer_class = FeeReceiptSerializer
     permission_classes = [HasWorkDivisionAccess]
 
@@ -1002,6 +1163,7 @@ class FeeReceiptReverseView(APIView):
 
 class FeeLedgerListView(APIView):
     work_division = WorkDivision.FEES_FINANCE
+    work_submodule = "fees.history"
     serializer_class = FeeTransactionSerializer
     permission_classes = [HasWorkDivisionAccess]
 

@@ -39,7 +39,7 @@ import {
   Trash2,
   Wand2,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../layouts/ToastContainer';
 import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
@@ -232,12 +232,10 @@ function Planner({ scope }: { scope: string }) {
     onSuccess: async (res) => {
       if (res.applied) {
         setConfirmApplyOpen(false);
-        toast.success(
-          tr(
+        showToast({ type: 'success', title: tr(
             `Saved ${res.results.length} periods for ${activeSectionLabel}.`,
             `${activeSectionLabel} के लिए ${res.results.length} पीरियड सहेजे गए।`,
-          ),
-        );
+          ) });
         await Promise.all([
           metaQuery.refetch(),
           queryClient.invalidateQueries({ queryKey: ['timetable'] }),
@@ -280,12 +278,10 @@ function Planner({ scope }: { scope: string }) {
         teacher_name: teachers.includes(item.teacher_name) ? item.teacher_name : '',
       })),
     );
-    toast.info(
-      tr(
+    showToast({ type: 'info', title: tr(
         `Loaded ${matchedClass.default_lessons.length} curriculum subjects for ${matchedClass.label}.`,
         `${matchedClass.label} के लिए ${matchedClass.default_lessons.length} पाठ्यक्रम विषय लोड किए गए।`,
-      ),
-    );
+      ) });
   };
 
   const updateLesson = (index: number, patch: Partial<LessonRequirement>) => {

@@ -19,24 +19,258 @@ export interface AdmissionFieldConfig {
   options?: string[];
 }
 
+export const CBSE_ADMISSION_REFERENCE_URL = 'https://www.cbse.gov.in/cbsenew/admission.html';
+
+export type AdmissionCategoryId =
+  | 'fresh'
+  | 'cbse_transfer'
+  | 'non_cbse_transfer'
+  | 'mid_term_transfer'
+  | 'board_change';
+
+export type DocumentRequirementMode = 'required' | 'optional' | 'conditional';
+
+export interface AdmissionCategoryMeta {
+  id: AdmissionCategoryId;
+  label: string;
+  labelHi: string;
+  shortLabel: string;
+  shortLabelHi: string;
+}
+
+export const ADMISSION_CATEGORIES: AdmissionCategoryMeta[] = [
+  { id: 'fresh', label: 'Fresh Admission', labelHi: 'नया प्रवेश', shortLabel: 'Fresh', shortLabelHi: 'नया' },
+  { id: 'cbse_transfer', label: 'CBSE School Transfer', labelHi: 'CBSE विद्यालय स्थानांतरण', shortLabel: 'CBSE TC', shortLabelHi: 'CBSE TC' },
+  { id: 'non_cbse_transfer', label: 'Non-CBSE / Other Board Transfer', labelHi: 'अन्य बोर्ड स्थानांतरण', shortLabel: 'Non-CBSE TC', shortLabelHi: 'अन्य बोर्ड' },
+  { id: 'mid_term_transfer', label: 'Mid-Term / Parental Transfer', labelHi: 'मध्य-सत्र / अभिभावक स्थानांतरण', shortLabel: 'Mid-Term', shortLabelHi: 'मध्य-सत्र' },
+  { id: 'board_change', label: 'Change of Board', labelHi: 'बोर्ड परिवर्तन', shortLabel: 'Board Change', shortLabelHi: 'बोर्ड बदलाव' },
+];
+
+export const ALL_ADMISSION_CATEGORY_IDS: AdmissionCategoryId[] = ADMISSION_CATEGORIES.map((c) => c.id);
+
 export interface AdmissionDocumentConfig {
   key: string;
   label: string;
   labelHi: string;
   enabled: boolean;
   required: boolean;
+  requirement?: DocumentRequirementMode;
+  categories?: AdmissionCategoryId[];
+  requiresCountersign?: boolean;
+  countersignNote?: string;
+  countersignNoteHi?: string;
+  note?: string;
+  noteHi?: string;
+  cbseRule?: boolean;
   isCustom?: boolean;
 }
 
 export const DEFAULT_ADMISSION_DOCUMENTS: AdmissionDocumentConfig[] = [
-  { key: 'birth_cert', label: 'Birth Certificate', labelHi: 'जन्म प्रमाण पत्र', enabled: true, required: true },
-  { key: 'photos', label: 'Passport-Size Photographs (2)', labelHi: 'पासपोर्ट फ़ोटो (2)', enabled: true, required: true },
-  { key: 'aadhaar', label: 'Student Aadhaar / ID Proof', labelHi: 'छात्र आधार / पहचान पत्र', enabled: true, required: false },
-  { key: 'tc', label: 'Transfer Certificate (TC)', labelHi: 'स्थानांतरण प्रमाण पत्र (TC)', enabled: true, required: false },
-  { key: 'report_card', label: 'Previous Report Card', labelHi: 'पिछली अंकतालिका', enabled: true, required: false },
-  { key: 'category_cert', label: 'Category / Caste Certificate', labelHi: 'जाति / श्रेणी प्रमाण पत्र', enabled: false, required: false },
-  { key: 'address_proof', label: 'Parent Address Proof', labelHi: 'अभिभावक पता प्रमाण', enabled: true, required: false },
+  {
+    key: 'birth_cert',
+    label: 'Date of Birth Proof (Birth Certificate)',
+    labelHi: 'जन्म तिथि प्रमाण (जन्म प्रमाण पत्र)',
+    enabled: true,
+    required: true,
+    requirement: 'required',
+    categories: ALL_ADMISSION_CATEGORY_IDS,
+    note: 'Issued by Registrar of Births & Deaths (or previous school TC / admission register per state/UT norms).',
+    noteHi: 'जन्म एवं मृत्यु रजिस्ट्रार द्वारा जारी (या राज्य/UT नियमों अनुसार पूर्व विद्यालय TC / प्रवेश रजिस्टर)।',
+    cbseRule: true,
+  },
+  {
+    key: 'tc',
+    label: 'School Leaving / Transfer Certificate (TC)',
+    labelHi: 'विद्यालय त्याग / स्थानांतरण प्रमाण पत्र (TC)',
+    enabled: true,
+    required: false,
+    requirement: 'conditional',
+    categories: ['cbse_transfer', 'non_cbse_transfer', 'mid_term_transfer', 'board_change'],
+    requiresCountersign: true,
+    countersignNote: 'CBSE-affiliated TC does not require countersignature; non-CBSE / other state board TC may require countersignature by the appropriate educational authority.',
+    countersignNoteHi: 'CBSE संबद्ध TC पर प्रतिहस्ताक्षर आवश्यक नहीं; अन्य बोर्ड TC पर सक्षम शिक्षा अधिकारी के प्रतिहस्ताक्षर आवश्यक हो सकते हैं।',
+    note: 'Signed by the Head of the previous institution.',
+    noteHi: 'पूर्व विद्यालय के प्राचार्य/प्रमुख द्वारा हस्ताक्षरित।',
+    cbseRule: true,
+  },
+  {
+    key: 'report_card',
+    label: 'Qualifying Exam Report Card / Mark Sheet',
+    labelHi: 'पिछली अर्हक कक्षा अंकतालिका / रिपोर्ट कार्ड',
+    enabled: true,
+    required: false,
+    requirement: 'conditional',
+    categories: ['cbse_transfer', 'non_cbse_transfer', 'mid_term_transfer', 'board_change'],
+    note: 'Proof of passing the previous qualifying class.',
+    noteHi: 'पिछली कक्षा उत्तीर्ण करने का प्रमाण।',
+    cbseRule: true,
+  },
+  {
+    key: 'mid_term_request',
+    label: 'Parental Transfer Request & Transfer Order',
+    labelHi: 'अभिभावक अनुरोध पत्र व स्थानांतरण आदेश',
+    enabled: true,
+    required: false,
+    requirement: 'conditional',
+    categories: ['mid_term_transfer'],
+    note: "Parent's formal request letter with attested copy of Transfer Order for mid-term / special admission.",
+    noteHi: 'मध्य-सत्र / विशेष प्रवेश हेतु अभिभावक अनुरोध पत्र व स्थानांतरण आदेश की प्रमाणित प्रति।',
+    cbseRule: true,
+  },
+  {
+    key: 'board_change_docs',
+    label: 'Board Change Request & School Records',
+    labelHi: 'बोर्ड परिवर्तन अनुरोध व सहायक रिकॉर्ड',
+    enabled: true,
+    required: false,
+    requirement: 'conditional',
+    categories: ['board_change'],
+    note: "Parent's request with justification and supporting records from previous school.",
+    noteHi: 'कारण सहित अभिभावक का अनुरोध पत्र व पूर्व विद्यालय के सहायक रिकॉर्ड।',
+    cbseRule: true,
+  },
+  {
+    key: 'photos',
+    label: 'Passport-Size Photographs (2)',
+    labelHi: 'पासपोर्ट फ़ोटो (2)',
+    enabled: true,
+    required: true,
+    requirement: 'required',
+    categories: ALL_ADMISSION_CATEGORY_IDS,
+  },
+  {
+    key: 'aadhaar',
+    label: 'Student Aadhaar / ID Proof',
+    labelHi: 'छात्र आधार / पहचान पत्र',
+    enabled: true,
+    required: false,
+    requirement: 'optional',
+    categories: ALL_ADMISSION_CATEGORY_IDS,
+  },
+  {
+    key: 'address_proof',
+    label: 'Parent Address Proof',
+    labelHi: 'अभिभावक पता प्रमाण',
+    enabled: true,
+    required: false,
+    requirement: 'optional',
+    categories: ALL_ADMISSION_CATEGORY_IDS,
+  },
+  {
+    key: 'category_cert',
+    label: 'Category / Caste Certificate',
+    labelHi: 'जाति / श्रेणी प्रमाण पत्र',
+    enabled: false,
+    required: false,
+    requirement: 'optional',
+    categories: ALL_ADMISSION_CATEGORY_IDS,
+  },
 ];
+
+export function normalizeDocumentConfig(doc: AdmissionDocumentConfig): AdmissionDocumentConfig {
+  const requirement: DocumentRequirementMode =
+    doc.requirement === 'required' || doc.requirement === 'optional' || doc.requirement === 'conditional'
+      ? doc.requirement
+      : doc.required
+        ? 'required'
+        : 'optional';
+  const enabled = Boolean(doc.enabled);
+  const categories = Array.isArray(doc.categories)
+    ? doc.categories.filter((c): c is AdmissionCategoryId => ALL_ADMISSION_CATEGORY_IDS.includes(c))
+    : ALL_ADMISSION_CATEGORY_IDS;
+  return {
+    ...doc,
+    enabled,
+    requirement,
+    required: enabled && requirement === 'required',
+    categories,
+  };
+}
+
+export function resolveDocumentRequirement(
+  doc: AdmissionDocumentConfig,
+  category: AdmissionCategoryId,
+): 'required' | 'optional' | 'not_applicable' {
+  const norm = normalizeDocumentConfig(doc);
+  if (!norm.enabled) return 'not_applicable';
+  const cats = norm.categories && norm.categories.length > 0 ? norm.categories : ALL_ADMISSION_CATEGORY_IDS;
+  if (norm.requirement === 'required') return 'required';
+  if (norm.requirement === 'conditional') {
+    return cats.includes(category) ? 'required' : 'not_applicable';
+  }
+  return cats.includes(category) ? 'optional' : 'not_applicable';
+}
+
+export function isDocumentCountersignApplicable(
+  doc: AdmissionDocumentConfig,
+  category: AdmissionCategoryId,
+): boolean {
+  return Boolean(doc.enabled && doc.requiresCountersign && category === 'non_cbse_transfer');
+}
+
+export function mergeFieldsConfig(saved: AdmissionFieldConfig[] | undefined | null): AdmissionFieldConfig[] {
+  if (!Array.isArray(saved) || saved.length === 0) return DEFAULT_ADMISSION_FIELDS;
+  const savedMap = new Map(saved.map((f) => [`${f.target}:${f.key}`, f]));
+  const mergedDefaults = DEFAULT_ADMISSION_FIELDS.map((def) => {
+    const override = savedMap.get(`${def.target}:${def.key}`);
+    if (!override || def.locked) return def;
+    return {
+      ...def,
+      enabled: Boolean(override.enabled),
+      required: Boolean(override.enabled && override.required),
+    };
+  });
+  const customFields = saved.filter((f) => f.isCustom);
+  return [...mergedDefaults, ...customFields];
+}
+
+export function mergeDocumentsConfig(saved: AdmissionDocumentConfig[] | undefined | null): AdmissionDocumentConfig[] {
+  if (!Array.isArray(saved) || saved.length === 0) return DEFAULT_ADMISSION_DOCUMENTS;
+  const savedMap = new Map(saved.map((d) => [d.key, d]));
+  const merged = DEFAULT_ADMISSION_DOCUMENTS.map((def) => {
+    const override = savedMap.get(def.key);
+    if (!override) return normalizeDocumentConfig(def);
+    const hasExplicitReq =
+      override.requirement === 'required' ||
+      override.requirement === 'optional' ||
+      override.requirement === 'conditional';
+    const nextRequirement: DocumentRequirementMode = hasExplicitReq
+      ? override.requirement!
+      : override.required
+        ? 'required'
+        : def.requirement ?? 'optional';
+    return normalizeDocumentConfig({
+      ...def,
+      enabled: Boolean(override.enabled),
+      requirement: nextRequirement,
+      required: Boolean(override.enabled && nextRequirement === 'required'),
+      categories: Array.isArray(override.categories) && override.categories.length > 0
+        ? override.categories
+        : def.categories,
+      requiresCountersign:
+        typeof override.requiresCountersign === 'boolean'
+          ? override.requiresCountersign
+          : def.requiresCountersign,
+      countersignNote:
+        typeof override.countersignNote === 'string'
+          ? override.countersignNote
+          : def.countersignNote,
+      countersignNoteHi:
+        typeof override.countersignNoteHi === 'string' && override.countersignNoteHi.length > 0
+          ? override.countersignNoteHi
+          : def.countersignNoteHi,
+      note: typeof override.note === 'string' ? override.note : def.note,
+      noteHi:
+        typeof override.noteHi === 'string' && override.noteHi.length > 0
+          ? override.noteHi
+          : def.noteHi,
+    });
+  });
+  const custom = saved
+    .filter((d) => d.isCustom && !DEFAULT_ADMISSION_DOCUMENTS.some((def) => def.key === d.key))
+    .map((d) => normalizeDocumentConfig(d));
+  return [...merged, ...custom];
+}
 
 export const DEFAULT_ADMISSION_FIELDS: AdmissionFieldConfig[] = [
   // ── APPLICATION: Core (Locked) ─────────────────────────────────────────────
@@ -87,26 +321,34 @@ function docsStorageKey(schoolId: string): string {
   return `vidyafloww:admissions-docs-config:${schoolId || 'default'}`;
 }
 
+interface FormConfigApiResponse {
+  fields?: AdmissionFieldConfig[];
+  documents?: AdmissionDocumentConfig[];
+  design?: Partial<AdmissionFormDesign>;
+}
+
+const inflightConfigFetches = new Map<string, Promise<FormConfigApiResponse | null>>();
+
+function fetchFormConfigShared(schoolId: string): Promise<FormConfigApiResponse | null> {
+  const existing = inflightConfigFetches.get(schoolId);
+  if (existing) return existing;
+  const req = apiClient
+    .get<FormConfigApiResponse>('/admissions/form-config/')
+    .then((res) => res.data ?? null)
+    .catch(() => null)
+    .finally(() => {
+      inflightConfigFetches.delete(schoolId);
+    });
+  inflightConfigFetches.set(schoolId, req);
+  return req;
+}
+
 export function loadAdmissionsFormConfig(schoolId: string): AdmissionFieldConfig[] {
   if (typeof window === 'undefined') return DEFAULT_ADMISSION_FIELDS;
   try {
     const raw = window.localStorage.getItem(storageKey(schoolId));
     if (!raw) return DEFAULT_ADMISSION_FIELDS;
-    const saved = JSON.parse(raw) as AdmissionFieldConfig[];
-    if (!Array.isArray(saved) || saved.length === 0) return DEFAULT_ADMISSION_FIELDS;
-
-    const savedMap = new Map(saved.map((f) => [`${f.target}:${f.key}`, f]));
-    const mergedDefaults = DEFAULT_ADMISSION_FIELDS.map((def) => {
-      const override = savedMap.get(`${def.target}:${def.key}`);
-      if (!override || def.locked) return def;
-      return {
-        ...def,
-        enabled: Boolean(override.enabled),
-        required: Boolean(override.enabled && override.required),
-      };
-    });
-    const customFields = saved.filter((f) => f.isCustom);
-    return [...mergedDefaults, ...customFields];
+    return mergeFieldsConfig(JSON.parse(raw) as AdmissionFieldConfig[]);
   } catch {
     return DEFAULT_ADMISSION_FIELDS;
   }
@@ -127,16 +369,7 @@ export function loadAdmissionsDocumentsConfig(schoolId: string): AdmissionDocume
   try {
     const raw = window.localStorage.getItem(docsStorageKey(schoolId));
     if (!raw) return DEFAULT_ADMISSION_DOCUMENTS;
-    const saved = JSON.parse(raw) as AdmissionDocumentConfig[];
-    if (!Array.isArray(saved) || saved.length === 0) return DEFAULT_ADMISSION_DOCUMENTS;
-    const savedMap = new Map(saved.map((d) => [d.key, d]));
-    const merged = DEFAULT_ADMISSION_DOCUMENTS.map((def) => {
-      const override = savedMap.get(def.key);
-      if (!override) return def;
-      return { ...def, enabled: Boolean(override.enabled), required: Boolean(override.enabled && override.required) };
-    });
-    const custom = saved.filter((d) => d.isCustom);
-    return [...merged, ...custom];
+    return mergeDocumentsConfig(JSON.parse(raw) as AdmissionDocumentConfig[]);
   } catch {
     return DEFAULT_ADMISSION_DOCUMENTS;
   }
@@ -152,25 +385,27 @@ export function saveAdmissionsDocumentsConfig(schoolId: string, docs: AdmissionD
   window.dispatchEvent(new CustomEvent(DOC_EVENT_NAME, { detail: { schoolId } }));
 }
 
-export function useAdmissionsFormConfig(schoolId: string, enabled = true): [
+export function useAdmissionsFormConfig(
+  schoolId: string,
+  enabled = true,
+  onPersistError?: (err: unknown) => void,
+): [
   AdmissionFieldConfig[],
-  (next: AdmissionFieldConfig[]) => void,
-  () => void,
+  (next: AdmissionFieldConfig[]) => Promise<boolean>,
+  () => Promise<boolean>,
 ] {
   const [config, setConfig] = useState<AdmissionFieldConfig[]>(() => loadAdmissionsFormConfig(schoolId));
 
   useEffect(() => {
     setConfig(loadAdmissionsFormConfig(schoolId));
+    let cancelled = false;
     if (enabled && schoolId && schoolId !== 'default') {
-      apiClient
-        .get<{ fields?: AdmissionFieldConfig[] }>('/admissions/form-config/')
-        .then((res) => {
-          if (Array.isArray(res.data?.fields) && res.data.fields.length > 0) {
-            setConfig(res.data.fields);
-            saveAdmissionsFormConfig(schoolId, res.data.fields);
-          }
-        })
-        .catch(() => {});
+      fetchFormConfigShared(schoolId).then((data) => {
+        if (cancelled || !Array.isArray(data?.fields) || data.fields.length === 0) return;
+        const merged = mergeFieldsConfig(data.fields);
+        setConfig(merged);
+        saveAdmissionsFormConfig(schoolId, merged);
+      });
     }
     const onChanged = (e: Event) => {
       const detail = (e as CustomEvent<{ schoolId: string }>).detail;
@@ -179,47 +414,66 @@ export function useAdmissionsFormConfig(schoolId: string, enabled = true): [
       }
     };
     window.addEventListener(EVENT_NAME, onChanged);
-    return () => window.removeEventListener(EVENT_NAME, onChanged);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(EVENT_NAME, onChanged);
+    };
   }, [schoolId, enabled]);
 
   return [
     config,
-    (next) => {
+    async (next) => {
       setConfig(next);
       saveAdmissionsFormConfig(schoolId, next);
       if (schoolId && schoolId !== 'default') {
-        apiClient.put('/admissions/form-config/', { fields: next }).catch(() => {});
+        try {
+          await apiClient.put('/admissions/form-config/', { fields: next });
+          return true;
+        } catch (err) {
+          onPersistError?.(err);
+          return false;
+        }
       }
+      return true;
     },
-    () => {
+    async () => {
       setConfig(DEFAULT_ADMISSION_FIELDS);
       saveAdmissionsFormConfig(schoolId, DEFAULT_ADMISSION_FIELDS);
       if (schoolId && schoolId !== 'default') {
-        apiClient.put('/admissions/form-config/', { fields: DEFAULT_ADMISSION_FIELDS }).catch(() => {});
+        try {
+          await apiClient.put('/admissions/form-config/', { fields: DEFAULT_ADMISSION_FIELDS });
+          return true;
+        } catch (err) {
+          onPersistError?.(err);
+          return false;
+        }
       }
+      return true;
     },
   ];
 }
 
-export function useAdmissionsDocumentsConfig(schoolId: string, enabled = true): [
+export function useAdmissionsDocumentsConfig(
+  schoolId: string,
+  enabled = true,
+  onPersistError?: (err: unknown) => void,
+): [
   AdmissionDocumentConfig[],
-  (next: AdmissionDocumentConfig[]) => void,
-  () => void,
+  (next: AdmissionDocumentConfig[]) => Promise<boolean>,
+  () => Promise<boolean>,
 ] {
   const [docs, setDocs] = useState<AdmissionDocumentConfig[]>(() => loadAdmissionsDocumentsConfig(schoolId));
 
   useEffect(() => {
     setDocs(loadAdmissionsDocumentsConfig(schoolId));
+    let cancelled = false;
     if (enabled && schoolId && schoolId !== 'default') {
-      apiClient
-        .get<{ documents?: AdmissionDocumentConfig[] }>('/admissions/form-config/')
-        .then((res) => {
-          if (Array.isArray(res.data?.documents) && res.data.documents.length > 0) {
-            setDocs(res.data.documents);
-            saveAdmissionsDocumentsConfig(schoolId, res.data.documents);
-          }
-        })
-        .catch(() => {});
+      fetchFormConfigShared(schoolId).then((data) => {
+        if (cancelled || !Array.isArray(data?.documents) || data.documents.length === 0) return;
+        const merged = mergeDocumentsConfig(data.documents);
+        setDocs(merged);
+        saveAdmissionsDocumentsConfig(schoolId, merged);
+      });
     }
     const onChanged = (e: Event) => {
       const detail = (e as CustomEvent<{ schoolId: string }>).detail;
@@ -228,24 +482,42 @@ export function useAdmissionsDocumentsConfig(schoolId: string, enabled = true): 
       }
     };
     window.addEventListener(DOC_EVENT_NAME, onChanged);
-    return () => window.removeEventListener(DOC_EVENT_NAME, onChanged);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(DOC_EVENT_NAME, onChanged);
+    };
   }, [schoolId, enabled]);
 
   return [
     docs,
-    (next) => {
-      setDocs(next);
-      saveAdmissionsDocumentsConfig(schoolId, next);
+    async (next) => {
+      const normalized = next.map(normalizeDocumentConfig);
+      setDocs(normalized);
+      saveAdmissionsDocumentsConfig(schoolId, normalized);
       if (schoolId && schoolId !== 'default') {
-        apiClient.put('/admissions/form-config/', { documents: next }).catch(() => {});
+        try {
+          await apiClient.put('/admissions/form-config/', { documents: normalized });
+          return true;
+        } catch (err) {
+          onPersistError?.(err);
+          return false;
+        }
       }
+      return true;
     },
-    () => {
+    async () => {
       setDocs(DEFAULT_ADMISSION_DOCUMENTS);
       saveAdmissionsDocumentsConfig(schoolId, DEFAULT_ADMISSION_DOCUMENTS);
       if (schoolId && schoolId !== 'default') {
-        apiClient.put('/admissions/form-config/', { documents: DEFAULT_ADMISSION_DOCUMENTS }).catch(() => {});
+        try {
+          await apiClient.put('/admissions/form-config/', { documents: DEFAULT_ADMISSION_DOCUMENTS });
+          return true;
+        } catch (err) {
+          onPersistError?.(err);
+          return false;
+        }
       }
+      return true;
     },
   ];
 }
@@ -382,26 +654,27 @@ export function saveAdmissionsFormDesign(schoolId: string, design: AdmissionForm
   window.dispatchEvent(new CustomEvent(DESIGN_EVENT_NAME, { detail: { schoolId } }));
 }
 
-export function useAdmissionsFormDesign(schoolId: string, enabled = true): [
+export function useAdmissionsFormDesign(
+  schoolId: string,
+  enabled = true,
+  onPersistError?: (err: unknown) => void,
+): [
   AdmissionFormDesign,
-  (next: AdmissionFormDesign) => void,
-  () => void,
+  (next: AdmissionFormDesign) => Promise<boolean>,
+  () => Promise<boolean>,
 ] {
   const [design, setDesign] = useState<AdmissionFormDesign>(() => loadAdmissionsFormDesign(schoolId));
 
   useEffect(() => {
     setDesign(loadAdmissionsFormDesign(schoolId));
+    let cancelled = false;
     if (enabled && schoolId && schoolId !== 'default') {
-      apiClient
-        .get<{ design?: Partial<AdmissionFormDesign> }>('/admissions/form-config/')
-        .then((res) => {
-          if (res.data?.design && Object.keys(res.data.design).length > 0) {
-            const merged = { ...DEFAULT_ADMISSION_FORM_DESIGN, ...res.data.design };
-            setDesign(merged);
-            saveAdmissionsFormDesign(schoolId, merged);
-          }
-        })
-        .catch(() => {});
+      fetchFormConfigShared(schoolId).then((data) => {
+        if (cancelled || !data?.design || Object.keys(data.design).length === 0) return;
+        const merged = { ...DEFAULT_ADMISSION_FORM_DESIGN, ...data.design };
+        setDesign(merged);
+        saveAdmissionsFormDesign(schoolId, merged);
+      });
     }
     const onChanged = (e: Event) => {
       const detail = (e as CustomEvent<{ schoolId: string }>).detail;
@@ -410,24 +683,41 @@ export function useAdmissionsFormDesign(schoolId: string, enabled = true): [
       }
     };
     window.addEventListener(DESIGN_EVENT_NAME, onChanged);
-    return () => window.removeEventListener(DESIGN_EVENT_NAME, onChanged);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(DESIGN_EVENT_NAME, onChanged);
+    };
   }, [schoolId, enabled]);
 
   return [
     design,
-    (next) => {
+    async (next) => {
       setDesign(next);
       saveAdmissionsFormDesign(schoolId, next);
       if (schoolId && schoolId !== 'default') {
-        apiClient.put('/admissions/form-config/', { design: next }).catch(() => {});
+        try {
+          await apiClient.put('/admissions/form-config/', { design: next });
+          return true;
+        } catch (err) {
+          onPersistError?.(err);
+          return false;
+        }
       }
+      return true;
     },
-    () => {
+    async () => {
       setDesign(DEFAULT_ADMISSION_FORM_DESIGN);
       saveAdmissionsFormDesign(schoolId, DEFAULT_ADMISSION_FORM_DESIGN);
       if (schoolId && schoolId !== 'default') {
-        apiClient.put('/admissions/form-config/', { design: DEFAULT_ADMISSION_FORM_DESIGN }).catch(() => {});
+        try {
+          await apiClient.put('/admissions/form-config/', { design: DEFAULT_ADMISSION_FORM_DESIGN });
+          return true;
+        } catch (err) {
+          onPersistError?.(err);
+          return false;
+        }
       }
+      return true;
     },
   ];
 }

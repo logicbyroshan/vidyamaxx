@@ -467,6 +467,15 @@ class IsPlatformAdminOnly(BasePermission):
         return request_has_role(request, UserType.PLATFORM_ADMIN)
 
 
+def scope_operational_branch(queryset, request):
+    """A teacher's delegated task applies to branch-owned records only."""
+    roles = effective_roles(request)
+    branch_id = getattr(getattr(request, "branch", None), "id", None)
+    if roles == {"TEACHER"}:
+        return queryset.filter(branch_id=branch_id) if branch_id else queryset.none()
+    return queryset.for_branch(branch_id)
+
+
 class HasWorkDivisionAccess(BasePermission):
     """
     DRF permission checking view.work_division and mapping HTTP method -> action.
@@ -496,9 +505,9 @@ class HasWorkDivisionAccess(BasePermission):
             return False
 
         action = getattr(view, "required_action", None) or self.METHOD_ACTION_MAP.get(request.method, "view")
-        submodule = getattr(view, "work_submodule", "*")
+        submodule = getattr(view, "work_submodules", {}).get(action, getattr(view, "work_submodule", "*"))
 
-        return evaluate_staff_responsibility(
+        allowed = evaluate_staff_responsibility(
             membership,
             work_division=division,
             action=action,
@@ -506,3 +515,7 @@ class HasWorkDivisionAccess(BasePermission):
             branch_id=str(request.branch.id) if getattr(request, "branch", None) else None,
             effective_user_types=effective_roles(request),
         )
+        if allowed:
+            request.authorized_work_submodule = submodule
+            request.authorized_work_action = action
+        return allowed

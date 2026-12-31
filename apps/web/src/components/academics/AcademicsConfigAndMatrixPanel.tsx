@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { toast } from 'sonner';
 import {
   VFBadge,
   VFButton,
@@ -34,6 +33,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
 import { confirmAction } from '../../lib/actionModal';
+import { showToast } from '../../layouts/ToastContainer';
 
 interface StaffOption {
   id: string;
@@ -92,15 +92,6 @@ interface SubjectMasterRow {
   is_elective: boolean;
 }
 
-const CARD_TOP_ACCENTS = [
-  'border-t-blue-600',
-  'border-t-emerald-600',
-  'border-t-indigo-600',
-  'border-t-amber-500',
-  'border-t-rose-600',
-  'border-t-teal-600',
-];
-
 const CURRICULUM_TIERS = [
   'Core Compulsory',
   'Core Science',
@@ -148,17 +139,21 @@ export function ClassTeachersView() {
       });
     },
     onSuccess: async () => {
-      toast.success(tr('Class teacher updated.', 'क्लास टीचर अपडेट किया गया।'));
+      showToast({ type: 'success', title: tr('Class teacher updated.', 'क्लास टीचर अपडेट किया गया।') });
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['academics', 'classes'] }),
+        qc.invalidateQueries({ queryKey: ['academics-curriculum'] }),
         qc.invalidateQueries({ queryKey: ['students-classes-sections'] }),
       ]);
     },
     onError: (err: any) => {
-      toast.error(
-        err?.response?.data?.message ||
+      showToast({
+        type: 'error',
+        title: tr('Update Failed', 'अपडेट विफल'),
+        description:
+          err?.response?.data?.message ||
           tr('Failed to update class teacher.', 'क्लास टीचर अपडेट करने में विफल।'),
-      );
+      });
     },
     onSettled: () => setSavingSectionId(null),
   });
@@ -225,25 +220,25 @@ export function ClassTeachersView() {
         <VFStatCard
           title={tr('Total Sections', 'कुल सेक्शन')}
           value={String(totalSections)}
-          accentColor="blue"
+          accentColor="none"
           icon={<Layers className="h-[18px] w-[18px]" />}
         />
         <VFStatCard
           title={tr('Assigned', 'आवंटित')}
           value={String(assignedSections)}
-          accentColor="emerald"
+          accentColor="none"
           icon={<UserCheck className="h-[18px] w-[18px]" />}
         />
         <VFStatCard
           title={tr('Unassigned', 'अनावंटित')}
           value={String(unassignedSections)}
-          accentColor="amber"
+          accentColor="none"
           icon={<ShieldAlert className="h-[18px] w-[18px]" />}
         />
         <VFStatCard
           title={tr('Coverage', 'कवरेज')}
           value={`${coveragePct}%`}
-          accentColor="indigo"
+          accentColor="none"
           icon={<ShieldCheck className="h-[18px] w-[18px]" />}
         />
       </div>
@@ -276,9 +271,16 @@ export function ClassTeachersView() {
         {classesQuery.isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="h-44 rounded-[6px] border border-border bg-white animate-pulse" />
+              <div key={i} className="h-44 rounded-[4px] border border-border bg-white animate-pulse" />
             ))}
           </div>
+        ) : classesQuery.isError ? (
+          <VFEmptyState
+            icon={<ShieldAlert className="h-7 w-7 text-muted-foreground" />}
+            title={tr('Could not load classes', 'कक्षाएँ लोड नहीं हो सकीं')}
+            description={tr('Please try again in a moment.', 'कृपया कुछ देर बाद पुनः प्रयास करें।')}
+            primaryAction={{ label: tr('Retry', 'पुनः प्रयास'), onClick: () => void classesQuery.refetch() }}
+          />
         ) : filteredClasses.length === 0 ? (
           <VFEmptyState
             icon={<ShieldCheck className="h-7 w-7 text-slate-400" />}
@@ -290,43 +292,38 @@ export function ClassTeachersView() {
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            {filteredClasses.map((cls, idx) => {
-              const accent = CARD_TOP_ACCENTS[idx % CARD_TOP_ACCENTS.length];
+            {filteredClasses.map((cls) => {
               const assignedInClass = cls.filteredSections.filter((s) => Boolean(s.class_teacher_id)).length;
               return (
                 <VFCard
                   key={cls.id}
-                  className={cn('border-t-[3px] flex flex-col', accent)}
+                  className="flex flex-col rounded-[4px]"
                   bodyClassName="p-3 space-y-2.5 flex-1 flex flex-col"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="text-sm font-black text-slate-950 truncate">{cls.name}</h3>
+                      <h3 className="text-sm font-black text-foreground truncate">{cls.name}</h3>
                       <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                        <VFBadge variant="secondary" className="text-[10px]">
+                        <VFBadge variant="outline" className="text-[10px] rounded-[4px]">
                           {cls.stage || 'General'}
                         </VFBadge>
                         {typeof cls.student_count === 'number' && (
-                          <span className="text-[11px] text-slate-500 font-mono">
+                          <span className="text-[11px] text-muted-foreground font-mono">
                             {cls.student_count} {tr('students', 'छात्र')}
                           </span>
                         )}
                       </div>
                     </div>
                     <VFBadge
-                      variant={
-                        cls.filteredSections.length > 0 && assignedInClass === cls.filteredSections.length
-                          ? 'success'
-                          : 'warning'
-                      }
-                      className="text-[10px] shrink-0 font-mono"
+                      variant="outline"
+                      className="text-[10px] shrink-0 font-mono rounded-[4px]"
                     >
                       {assignedInClass}/{cls.filteredSections.length}
                     </VFBadge>
                   </div>
 
                   {cls.filteredSections.length === 0 ? (
-                    <div className="rounded-[4px] border border-dashed border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-500 text-center">
+                    <div className="rounded-[4px] border border-dashed border-border bg-slate-50/70 p-3 text-xs text-muted-foreground text-center">
                       {tr('No sections added yet', 'अभी कोई सेक्शन नहीं है')}
                     </div>
                   ) : (
@@ -336,26 +333,21 @@ export function ClassTeachersView() {
                         return (
                           <div
                             key={sec.id}
-                            className={cn(
-                              'rounded-[5px] border p-2.5 space-y-1.5 transition-colors',
-                              hasTeacher
-                                ? 'border-emerald-200/80 bg-emerald-50/30'
-                                : 'border-amber-200/90 bg-amber-50/40',
-                            )}
+                            className="rounded-[4px] border border-border bg-slate-50/70 p-2.5 space-y-1.5"
                           >
                             <div className="flex items-center justify-between gap-2 text-xs">
                               <div className="flex items-center gap-1.5 min-w-0">
-                                <span className="px-1.5 py-0.5 rounded-[3px] bg-white border border-slate-200 font-black text-[11px] text-slate-900">
+                                <span className="px-1.5 py-0.5 rounded-[4px] bg-white border border-border font-black text-[11px] text-foreground">
                                   {tr('Sec', 'सेक्शन')} {sec.name}
                                 </span>
                                 {sec.room_number && (
-                                  <span className="inline-flex items-center gap-0.5 text-[11px] text-slate-600 font-mono">
-                                    <DoorOpen className="h-3 w-3 text-slate-400" />
+                                  <span className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground font-mono">
+                                    <DoorOpen className="h-3 w-3 text-muted-foreground" />
                                     {sec.room_number}
                                   </span>
                                 )}
                               </div>
-                              <span className="text-[11px] font-mono text-slate-600 shrink-0">
+                              <span className="text-[11px] font-mono text-muted-foreground shrink-0">
                                 {sec.student_count ?? 0}/{sec.capacity || 40}
                               </span>
                             </div>
@@ -522,22 +514,29 @@ export function SubjectTeacherMatrixView() {
       });
     },
     onSuccess: async () => {
-      toast.success(
-        editingMapping
+      showToast({
+        type: 'success',
+        title: editingMapping
           ? tr('Subject-teacher mapping updated.', 'विषय-शिक्षक मैपिंग अपडेट हुई।')
           : tr('Subject mapped to class.', 'विषय कक्षा में जोड़ा गया।'),
-      );
+      });
       setDrawerOpen(false);
       setEditingMapping(null);
-      await qc.invalidateQueries({ queryKey: ['academics', 'classes'] });
-      await qc.invalidateQueries({ queryKey: ['academics', 'subjects-master'] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['academics', 'classes'] }),
+        qc.invalidateQueries({ queryKey: ['academics', 'subjects-master'] }),
+        qc.invalidateQueries({ queryKey: ['academics-curriculum'] }),
+      ]);
     },
     onError: (err: any) => {
-      toast.error(
-        err?.response?.data?.message ||
+      showToast({
+        type: 'error',
+        title: tr('Save Failed', 'सहेजने में विफल'),
+        description:
+          err?.response?.data?.message ||
           err?.message ||
           tr('Failed to save mapping.', 'मैपिंग सहेजने में विफल।'),
-      );
+      });
     },
   });
 
@@ -545,16 +544,22 @@ export function SubjectTeacherMatrixView() {
     mutationFn: async (mappingId: string) =>
       apiClient.delete(`/api/v1/academics/class-subjects/${mappingId}/`),
     onSuccess: async () => {
-      toast.success(tr('Subject removed from class.', 'विषय कक्षा से हटाया गया।'));
+      showToast({ type: 'success', title: tr('Subject removed from class.', 'विषय कक्षा से हटाया गया।') });
       setDrawerOpen(false);
       setEditingMapping(null);
-      await qc.invalidateQueries({ queryKey: ['academics', 'classes'] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['academics', 'classes'] }),
+        qc.invalidateQueries({ queryKey: ['academics-curriculum'] }),
+      ]);
     },
     onError: (err: any) => {
-      toast.error(
-        err?.response?.data?.message ||
+      showToast({
+        type: 'error',
+        title: tr('Remove Failed', 'हटाने में विफल'),
+        description:
+          err?.response?.data?.message ||
           tr('Failed to remove mapping.', 'मैपिंग हटाने में विफल।'),
-      );
+      });
     },
   });
 
@@ -650,25 +655,25 @@ export function SubjectTeacherMatrixView() {
         <VFStatCard
           title={tr('Total Mappings', 'कुल मैपिंग')}
           value={String(totalMappings)}
-          accentColor="blue"
+          accentColor="none"
           icon={<BookOpen className="h-[18px] w-[18px]" />}
         />
         <VFStatCard
           title={tr('Teachers Assigned', 'शिक्षक आवंटित')}
           value={String(assignedCount)}
-          accentColor="emerald"
+          accentColor="none"
           icon={<CheckCircle2 className="h-[18px] w-[18px]" />}
         />
         <VFStatCard
           title={tr('Unassigned', 'अनावंटित')}
           value={String(unassignedCount)}
-          accentColor="amber"
+          accentColor="none"
           icon={<ShieldAlert className="h-[18px] w-[18px]" />}
         />
         <VFStatCard
           title={tr('Active Teachers', 'सक्रिय शिक्षक')}
           value={String(activeTeachersCount)}
-          accentColor="indigo"
+          accentColor="none"
           icon={<Users className="h-[18px] w-[18px]" />}
         />
       </div>
@@ -719,9 +724,16 @@ export function SubjectTeacherMatrixView() {
         {classesQuery.isLoading ? (
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-52 rounded-[6px] border border-border bg-white animate-pulse" />
+              <div key={i} className="h-52 rounded-[4px] border border-border bg-white animate-pulse" />
             ))}
           </div>
+        ) : classesQuery.isError ? (
+          <VFEmptyState
+            icon={<ShieldAlert className="h-7 w-7 text-muted-foreground" />}
+            title={tr('Could not load subject mappings', 'विषय मैपिंग लोड नहीं हो सकी')}
+            description={tr('Please try again in a moment.', 'कृपया कुछ देर बाद पुनः प्रयास करें।')}
+            primaryAction={{ label: tr('Retry', 'पुनः प्रयास'), onClick: () => void classesQuery.refetch() }}
+          />
         ) : filteredClassBoxes.length === 0 ? (
           <VFEmptyState
             icon={<BookOpen className="h-7 w-7 text-slate-400" />}
@@ -733,8 +745,7 @@ export function SubjectTeacherMatrixView() {
           />
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-            {filteredClassBoxes.map((cls, idx) => {
-              const accent = CARD_TOP_ACCENTS[idx % CARD_TOP_ACCENTS.length];
+            {filteredClassBoxes.map((cls) => {
               const totalPeriods = cls.filteredMappings.reduce(
                 (acc, m) => acc + (Number(m.weekly_periods) || 0),
                 0,
@@ -742,23 +753,23 @@ export function SubjectTeacherMatrixView() {
               return (
                 <VFCard
                   key={cls.id}
-                  className={cn('border-t-[3px] flex flex-col', accent)}
+                  className="flex flex-col rounded-[4px]"
                   bodyClassName="p-3 space-y-2.5 flex-1 flex flex-col"
                 >
-                  <div className="flex items-center justify-between gap-2 pb-1 border-b border-border/70">
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-border/70">
                     <div className="min-w-0 flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-black text-slate-950 truncate">{cls.name}</h3>
-                      <VFBadge variant="secondary" className="text-[10px]">
+                      <h3 className="text-sm font-black text-foreground truncate">{cls.name}</h3>
+                      <VFBadge variant="outline" className="text-[10px] rounded-[4px]">
                         {cls.stage || 'General'}
                       </VFBadge>
-                      <span className="text-[11px] font-mono text-slate-500">
+                      <span className="text-[11px] font-mono text-muted-foreground">
                         {cls.filteredMappings.length} {tr('subjects', 'विषय')} · {totalPeriods} {tr('p/wk', 'पीरियड')}
                       </span>
                     </div>
                     <VFButton
                       size="sm"
                       variant="outline"
-                      className="h-7 px-2 text-xs shrink-0"
+                      className="h-7 px-2 text-xs shrink-0 rounded-[4px]"
                       leftIcon={<Plus className="h-3 w-3" />}
                       onClick={() => openCreateDrawer(cls.id)}
                     >
@@ -767,7 +778,7 @@ export function SubjectTeacherMatrixView() {
                   </div>
 
                   {cls.filteredMappings.length === 0 ? (
-                    <div className="rounded-[4px] border border-dashed border-slate-200 bg-slate-50/70 p-4 text-xs text-slate-500 text-center flex-1 flex items-center justify-center">
+                    <div className="rounded-[4px] border border-dashed border-border bg-slate-50/70 p-4 text-xs text-muted-foreground text-center flex-1 flex items-center justify-center">
                       {tr('No subjects mapped to this class yet.', 'इस कक्षा में अभी कोई विषय मैप नहीं है।')}
                     </div>
                   ) : (
@@ -780,31 +791,31 @@ export function SubjectTeacherMatrixView() {
                             type="button"
                             onClick={() => openEditDrawer(cls, m)}
                             className={cn(
-                              'group text-left rounded-[5px] border p-2.5 transition-all cursor-pointer space-y-1.5',
+                              'group text-left rounded-[4px] border p-2.5 transition-colors cursor-pointer space-y-1.5',
                               teacher
-                                ? 'border-slate-200 bg-white hover:border-blue-400 hover:bg-blue-50/30'
-                                : 'border-amber-200 bg-amber-50/40 hover:border-amber-400',
+                                ? 'border-border bg-white hover:border-slate-400 hover:bg-slate-50'
+                                : 'border-dashed border-slate-300 bg-slate-50/60 hover:border-slate-500',
                             )}
                           >
                             <div className="flex items-start justify-between gap-1.5">
                               <div className="min-w-0">
-                                <div className="text-xs font-bold text-slate-950 truncate">
+                                <div className="text-xs font-bold text-foreground truncate">
                                   {m.subject_name}
                                 </div>
-                                <div className="text-[10px] font-mono text-slate-500">
+                                <div className="text-[10px] font-mono text-muted-foreground">
                                   {m.subject_code} · {m.weekly_periods} {tr('p/wk', 'पी/स')} · {m.theory_marks}+{m.internal_marks}
                                 </div>
                               </div>
-                              <Pencil className="h-3 w-3 text-slate-300 group-hover:text-blue-600 shrink-0 mt-0.5 transition-colors" />
+                              <Pencil className="h-3 w-3 text-slate-400 group-hover:text-foreground shrink-0 mt-0.5 transition-colors" />
                             </div>
                             <div className="flex items-center gap-1.5 pt-0.5">
                               {teacher ? (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800 truncate max-w-full">
-                                  <UserCheck className="h-3 w-3 shrink-0" />
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] bg-slate-100 border border-border text-[11px] font-semibold text-foreground truncate max-w-full">
+                                  <UserCheck className="h-3 w-3 shrink-0 text-muted-foreground" />
                                   <span className="truncate">{teacher}</span>
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-amber-100/80 border border-amber-300 text-[11px] font-semibold text-amber-800">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] bg-white border border-dashed border-slate-300 text-[11px] font-medium text-muted-foreground">
                                   <ShieldAlert className="h-3 w-3 shrink-0" />
                                   {tr('Assign Teacher', 'शिक्षक चुनें')}
                                 </span>

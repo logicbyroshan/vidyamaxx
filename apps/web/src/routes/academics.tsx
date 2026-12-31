@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
 import {
   VFPageContainer,
   VFPageToolbar,
@@ -51,6 +50,7 @@ import {
 } from '../components/academics/AcademicsConfigAndMatrixPanel';
 import { StudentClassSectionView } from '../components/students/StudentSubViews';
 import { StudentHousesView } from '../components/students/StudentHousesView';
+import { showToast } from '../layouts/ToastContainer';
 
 export const Route = createFileRoute('/academics')({
   validateSearch: (search: Record<string, unknown>): { view?: string } => ({
@@ -89,7 +89,10 @@ export interface ClassSectionInfo {
   id?: string;
   name: string;
   room_number?: string;
+  capacity?: number;
   class_teacher_id?: string | null;
+  class_teacher_name?: string;
+  student_count?: number;
 }
 
 export interface ClassProfile {
@@ -225,7 +228,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         previous && { ...previous, chapters: { ...previous.chapters, [id]: chapters } },
       );
     },
-    onError: () => toast.error(isHindi ? 'पाठ्यक्रम सहेजा नहीं जा सका।' : 'Could not save syllabus progress.'),
+    onError: () => showToast({ type: 'error', title: isHindi ? 'पाठ्यक्रम सहेजा नहीं जा सका।' : 'Could not save syllabus progress.' }),
   });
   const noteSave = useMutation({
     mutationFn: async ({ id, content }: { id: string; content: ClassTeacherNotes }) =>
@@ -235,9 +238,9 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         previous && { ...previous, notes: { ...previous.notes, [id]: content } },
       );
       setIsCtNotesDrawerOpen(false);
-      toast.success(isHindi ? 'क्लास टीचर नोट्स सहेजे गए' : 'Class Teacher Notes Saved');
+      showToast({ type: 'success', title: isHindi ? 'क्लास टीचर नोट्स सहेजे गए' : 'Class Teacher Notes Saved' });
     },
-    onError: () => toast.error(isHindi ? 'नोट्स सहेजे नहीं जा सके।' : 'Could not save class teacher notes.'),
+    onError: () => showToast({ type: 'error', title: isHindi ? 'नोट्स सहेजे नहीं जा सके।' : 'Could not save class teacher notes.' }),
   });
 
   const getChaptersForSubject = (sub: ClassSubject): SyllabusChapter[] => {
@@ -443,7 +446,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
   const [classDetailsForm, setClassDetailsForm] = React.useState({
     classMentor: '',
     room: '',
-    totalStudents: 114,
+    totalStudents: 0,
     stage: '',
   });
 
@@ -468,7 +471,16 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
           stage?: string;
           class_mentor_name?: string;
           room_number?: string;
-          sections?: Array<{ id?: string; name: string; room_number?: string; class_teacher_id?: string | null }>;
+          student_count?: number;
+          sections?: Array<{
+            id?: string;
+            name: string;
+            room_number?: string;
+            capacity?: number;
+            class_teacher_id?: string | null;
+            class_teacher_name?: string;
+            student_count?: number;
+          }>;
           subject_mappings?: Array<{
             id: string;
             subject_code: string;
@@ -497,7 +509,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
               stage: c.stage || 'Secondary Wing',
               classMentor: c.class_mentor_name || '',
               room: c.room_number || '',
-              totalStudents: 0,
+              totalStudents: typeof c.student_count === 'number' ? c.student_count : 0,
               sectionDetails: c.sections ?? [],
               sections: (c.sections ?? []).map((s) => `${c.name}-${s.name}`),
               subjects: (c.subject_mappings ?? []).map((m) => ({
@@ -786,9 +798,15 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         });
       }
       void queryClient.invalidateQueries({ queryKey: curriculumKey });
+      void queryClient.invalidateQueries({ queryKey: ['academics', 'classes'] });
+      void queryClient.invalidateQueries({ queryKey: ['academics', 'subjects-master'] });
       setIsSubjectDrawerOpen(false);
-    } catch {
-      toast.error(isHindi ? 'विषय सर्वर पर सहेजा नहीं जा सका।' : 'Could not save the subject to the server.');
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: isHindi ? 'विषय सर्वर पर सहेजा नहीं जा सका।' : 'Could not save the subject to the server.',
+        description: err?.response?.data?.message || undefined,
+      });
     }
   };
 
@@ -796,7 +814,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
     const resolvedMappingId =
       mappingId || currentClassProfile.subjects.find((s) => s.code === code)?.mappingId;
     if (!resolvedMappingId) {
-      toast.error(isHindi ? 'विषय हटाया नहीं जा सका।' : 'Could not remove subject without server mapping.');
+      showToast({ type: 'error', title: isHindi ? 'विषय हटाया नहीं जा सका।' : 'Could not remove subject without server mapping.' });
       return;
     }
     try {
@@ -813,13 +831,18 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         };
       });
       void queryClient.invalidateQueries({ queryKey: curriculumKey });
+      void queryClient.invalidateQueries({ queryKey: ['academics', 'classes'] });
       addNotification({
         title: isHindi ? 'सब्जेक्ट डिलीट हुआ' : 'Subject Removed',
         description: `Course "${name}" (${code}) was removed from ${currentClassProfile.className}.`,
         type: 'info',
       });
-    } catch {
-      toast.error(isHindi ? 'विषय सर्वर से हटाया नहीं जा सका।' : 'Could not delete the subject from the server.');
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: isHindi ? 'विषय सर्वर से हटाया नहीं जा सका।' : 'Could not delete the subject from the server.',
+        description: err?.response?.data?.message || undefined,
+      });
     }
   };
 
@@ -837,7 +860,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
   const handleSaveClassDetails = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!currentClassProfile.serverId) {
-      toast.error(isHindi ? 'क्लास डेटा सर्वर से लिंक नहीं है।' : 'Class record is not synced with server.');
+      showToast({ type: 'error', title: isHindi ? 'क्लास डेटा सर्वर से लिंक नहीं है।' : 'Class record is not synced with server.' });
       return;
     }
     try {
@@ -860,19 +883,23 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             ...cls,
             classMentor: updated?.class_mentor_name ?? (payload.class_mentor_name || cls.classMentor),
             room: updated?.room_number ?? (payload.room_number || cls.room),
-            totalStudents: Number(classDetailsForm.totalStudents) || cls.totalStudents,
             stage: updated?.stage ?? (payload.stage || cls.stage),
           },
         };
       });
+      void queryClient.invalidateQueries({ queryKey: ['academics', 'classes'] });
       addNotification({
         title: isHindi ? 'क्लास डिटेल्स अपडेट हुई' : 'Class Details Updated',
         description: `Updated mentor and room allocation for ${currentClassProfile.className}.`,
         type: 'success',
       });
       setIsClassDetailsDrawerOpen(false);
-    } catch {
-      toast.error(isHindi ? 'क्लास विवरण सहेजा नहीं जा सका।' : 'Could not update class details on the server.');
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: isHindi ? 'क्लास विवरण सहेजा नहीं जा सका।' : 'Could not update class details on the server.',
+        description: err?.response?.data?.message || undefined,
+      });
     }
   };
 
@@ -911,7 +938,15 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
     if (e) e.preventDefault();
     if (!milestoneForm.title.trim()) return;
     if (!currentClassProfile.serverId && !currentClassProfile.classCode) {
-      toast.error(isHindi ? 'कृपया पहले एक कक्षा चुनें।' : 'Please select a valid class first.');
+      showToast({ type: 'error', title: isHindi ? 'कृपया पहले एक कक्षा चुनें।' : 'Please select a valid class first.' });
+      return;
+    }
+    if (milestoneForm.startDate && milestoneForm.endDate && milestoneForm.endDate < milestoneForm.startDate) {
+      showToast({
+        type: 'error',
+        title: isHindi ? 'अमान्य तिथि सीमा' : 'Invalid date range',
+        description: isHindi ? 'अंतिम तिथि प्रारंभ तिथि से पहले नहीं हो सकती।' : 'End date cannot be earlier than start date.',
+      });
       return;
     }
 
@@ -1036,8 +1071,12 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         }
       }
       setIsMilestoneDrawerOpen(false);
-    } catch {
-      toast.error(isHindi ? 'माइलस्टोन सर्वर पर सहेजा नहीं जा सका।' : 'Could not save milestone to the server.');
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: isHindi ? 'माइलस्टोन सर्वर पर सहेजा नहीं जा सका।' : 'Could not save milestone to the server.',
+        description: err?.response?.data?.message || undefined,
+      });
     }
   };
 
@@ -1050,8 +1089,12 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
         description: `Academic milestone "${title}" was removed.`,
         type: 'info',
       });
-    } catch {
-      toast.error(isHindi ? 'माइलस्टोन सर्वर से हटाया नहीं जा सका।' : 'Could not delete milestone from the server.');
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: isHindi ? 'माइलस्टोन सर्वर से हटाया नहीं जा सका।' : 'Could not delete milestone from the server.',
+        description: err?.response?.data?.message || undefined,
+      });
     }
   };
 
@@ -1064,7 +1107,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
       align: 'center' as const,
       className: 'w-32 text-center',
       cell: (r: ClassSubject) => (
-        <span className="font-mono font-bold text-foreground bg-muted/60 px-2 py-0.5 rounded-[3px] border border-border text-xs">
+        <span className="font-mono font-bold text-foreground bg-muted/60 px-2 py-0.5 rounded-[4px] border border-border text-xs">
           {r.code}
         </span>
       ),
@@ -1090,14 +1133,8 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
       className: 'w-36 text-center',
       cell: (r: ClassSubject) => (
         <VFBadge
-          variant={
-            r.type.includes('Core')
-              ? 'default'
-              : r.type.includes('Skill')
-              ? 'warning'
-              : 'outline'
-          }
-          className="text-[11px] rounded-[3px]"
+          variant="outline"
+          className="text-[11px] rounded-[4px]"
         >
           {r.type}
         </VFBadge>
@@ -1122,23 +1159,30 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
       className: 'w-36 text-center',
       cell: (r: ClassSubject) => (
         <div className="text-xs font-mono">
-          <span className="font-bold text-emerald-700">{r.theoryMarks} Th</span>
+          <span className="font-bold text-foreground">{r.theoryMarks} Th</span>
           <span className="text-muted-foreground mx-1">/</span>
-          <span className="font-bold text-sky-700">{r.internalMarks} Int</span>
+          <span className="font-semibold text-muted-foreground">{r.internalMarks} Int</span>
         </div>
       ),
     },
     {
       header: isHindi ? 'सब्जेक्ट फैकल्टी / मेंटर' : 'Faculty / Mentor',
       accessorKey: 'teacherInCharge',
-      cell: (r: ClassSubject) => (
-        <div className="flex items-center gap-2">
-          <div className="h-6 w-6 rounded-[4px] bg-slate-100 border border-border flex items-center justify-center text-foreground text-[10px] font-bold shrink-0">
-            {r.teacherInCharge.replace('Dr. ', '').replace('Mrs. ', '').replace('Mr. ', '').replace('Ms. ', '').substring(0, 2)}
+      cell: (r: ClassSubject) => {
+        const name = (r.teacherInCharge || '').trim();
+        if (!name) {
+          return <span className="text-xs text-muted-foreground">{isHindi ? 'अनावंटित' : 'Unassigned'}</span>;
+        }
+        const initials = name.replace(/^(Dr|Mrs|Mr|Ms)\.\s*/i, '').substring(0, 2).toUpperCase();
+        return (
+          <div className="flex items-center gap-2">
+            <div className="h-6 w-6 rounded-[4px] bg-slate-100 border border-border flex items-center justify-center text-foreground text-[10px] font-bold shrink-0">
+              {initials}
+            </div>
+            <span className="text-foreground text-xs font-semibold">{name}</span>
           </div>
-          <span className="text-foreground text-xs font-semibold">{r.teacherInCharge}</span>
-        </div>
-      ),
+        );
+      },
     },
     {
       header: isHindi ? 'प्रिस्क्राइब्ड बुक (ई-लाइब्रेरी)' : 'Prescribed Book (E-Library)',
@@ -1152,10 +1196,10 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             target="_blank"
             rel="noreferrer"
             title={`${bookTitle} – ${isHindi ? 'ई-लाइब्रेरी में ओपन करें' : 'Open in E-Library'}`}
-            className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-[4px] bg-white hover:bg-slate-100 border border-border/70 hover:border-teal-500/60 text-xs font-semibold text-foreground transition-all cursor-pointer group max-w-sm text-left shadow-2xs"
+            className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-[4px] bg-white hover:bg-slate-100 border border-border hover:border-slate-400 text-xs font-semibold text-foreground transition-colors cursor-pointer group max-w-sm text-left"
           >
             <span className="truncate max-w-[220px]">{bookTitle}</span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded-[3px] bg-teal-500/15 text-teal-700 border border-teal-500/30 font-bold shrink-0">
+            <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-slate-100 text-foreground border border-border font-bold shrink-0">
               {isHindi ? 'ई-लाइब्रेरी →' : 'E-Library →'}
             </span>
           </a>
@@ -1171,22 +1215,17 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
       cell: (r: ClassSubject) => {
         const chs = getChaptersForSubject(r);
         const done = chs.filter((c) => c.completed).length;
-        const pct = chs.length > 0 ? Math.round((done / chs.length) * 100) : 0;
         const canEdit = canTeacherEditSubject(r);
         return (
-          <div className="flex flex-col items-center gap-1 min-w-[132px]">
-            <div className="flex items-center justify-between w-full text-[11px] font-mono">
-              <span className="font-bold text-foreground">{done}/{chs.length}</span>
-              <span className="text-muted-foreground">{pct}%</span>
+          <div className="flex flex-col items-center gap-1 min-w-[120px]">
+            <div className="text-[11px] font-mono text-foreground font-bold">
+              {done} / {chs.length} {isHindi ? 'अध्याय' : 'ch'}
             </div>
-            <div className="w-full h-1.5 rounded-[2px] bg-slate-200 overflow-hidden">
-              <div className="h-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
-            </div>
-            <div className="flex items-center gap-1 mt-0.5">
+            <div className="flex items-center gap-1">
               {isTeacher && (
                 <VFBadge
-                  variant={canEdit ? 'success' : 'default'}
-                  className="text-[9px] min-h-[22px] px-1.5 rounded-[3px]"
+                  variant="outline"
+                  className="text-[9px] min-h-[22px] px-1.5 rounded-[4px]"
                 >
                   {canEdit ? (isHindi ? 'मेरा' : 'Mine') : (isHindi ? 'केवल देखें' : 'Read-only')}
                 </VFBadge>
@@ -1194,7 +1233,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
               <VFButton
                 size="sm"
                 variant="outline"
-                className="h-6 px-2 text-[11px] font-bold rounded-[3px]"
+                className="h-6 px-2 text-[11px] font-bold rounded-[4px]"
                 onClick={() => {
                   setSyllabusTarget(r);
                   setNewChapterTitle('');
@@ -1410,7 +1449,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                             </p>
                           </div>
                           {isCt && (
-                            <VFBadge variant="primary" className="text-[10px] min-h-[22px] px-2 rounded-[3px] shrink-0">
+                            <VFBadge variant="outline" className="text-[10px] min-h-[22px] px-2 rounded-[4px] shrink-0">
                               <ShieldCheck className="h-3 w-3 mr-1" />
                               {isHindi ? 'क्लास टीचर' : 'Class Teacher'}
                             </VFBadge>
@@ -1427,7 +1466,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                               {profile.sections.length}
                             </p>
                             <p className="text-[10px] text-muted-foreground truncate">
-                              {profile.sections.map((s) => s.replace(/^Class\s+/i, '')).join(', ')}
+                              {profile.sections.map((s) => s.replace(/^Class\s+/i, '')).join(', ') || '—'}
                             </p>
                           </div>
                           <div className="p-2 text-center min-w-0">
@@ -1437,7 +1476,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                             <p className="text-sm font-bold font-mono text-foreground mt-0.5">
                               {profile.subjects.length}
                             </p>
-                            <p className="text-[10px] text-emerald-700 font-semibold truncate">
+                            <p className="text-[10px] text-muted-foreground font-semibold truncate">
                               {isTeacher ? `${mineCount} ${isHindi ? 'आपके' : 'yours'}` : (isHindi ? 'सक्रिय' : 'active')}
                             </p>
                           </div>
@@ -1446,34 +1485,33 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                               {isHindi ? 'रूम' : 'Room'}
                             </p>
                             <p className="text-sm font-bold font-mono text-foreground mt-0.5 truncate">
-                              {profile.room}
+                              {profile.room || '—'}
                             </p>
                             <p className="text-[10px] text-muted-foreground truncate">
-                              {isCt && owned.length > 0 ? owned[0].replace(/^Class\s+/i, '') : `~${profile.totalStudents} ${isHindi ? 'छात्र' : 'stu'}`}
+                              {isCt && owned.length > 0
+                                ? owned[0].replace(/^Class\s+/i, '')
+                                : `${profile.totalStudents} ${isHindi ? 'छात्र' : 'stu'}`}
                             </p>
                           </div>
                         </div>
 
-                        {/* Syllabus Progress */}
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="text-muted-foreground font-semibold">
-                              {isHindi ? 'सिलेबस प्रगति' : 'Syllabus Coverage'}
-                            </span>
-                            <span className="font-mono font-bold text-foreground">
-                              {prog.done}/{prog.total} ({prog.pct}%)
-                            </span>
-                          </div>
-                          <div className="w-full h-1.5 rounded-[2px] bg-slate-200 overflow-hidden">
-                            <div className="h-full bg-emerald-600 transition-all" style={{ width: `${prog.pct}%` }} />
-                          </div>
+                        {/* Syllabus Coverage (factual count, no decorative progress bar) */}
+                        <div className="flex items-center justify-between text-[11px] border-t border-border/60 pt-1.5">
+                          <span className="text-muted-foreground font-semibold">
+                            {isHindi ? 'सिलेबस अध्याय' : 'Syllabus Chapters'}
+                          </span>
+                          <span className="font-mono font-bold text-foreground">
+                            {prog.done} / {prog.total}
+                          </span>
                         </div>
 
                         {/* Mentor Line */}
                         <div className="flex items-center justify-between gap-2 text-xs">
                           <span className="text-muted-foreground font-medium truncate">
                             {isHindi ? 'क्लास टीचर: ' : 'Mentor: '}
-                            <span className="text-foreground font-semibold">{profile.classMentor}</span>
+                            <span className="text-foreground font-semibold">
+                              {profile.classMentor || (isHindi ? 'अनावंटित' : 'Unassigned')}
+                            </span>
                           </span>
                         </div>
                       </div>
@@ -1566,7 +1604,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             {/* Right: Actions */}
             <div className="flex items-center gap-2 shrink-0">
               {isClassTeacherOfSelected && (
-                <VFBadge variant="primary" className="text-[11px] h-7 px-2.5 rounded-[4px] hidden md:inline-flex">
+                <VFBadge variant="outline" className="text-[11px] h-7 px-2.5 rounded-[4px] hidden md:inline-flex">
                   <ShieldCheck className="h-3 w-3 mr-1" />
                   {isHindi ? 'क्लास टीचर' : 'Class Teacher'}
                   {ownedSections.length > 0 ? `: ${ownedSections.join(', ')}` : ''}
@@ -1617,7 +1655,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
           {isTeacher && (
             <div className="bg-white border border-border rounded-[4px] px-3 py-2 flex items-center justify-between gap-2 flex-wrap text-xs shrink-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <VFBadge variant="success" className="text-[10px] min-h-[22px] px-2 rounded-[3px]">
+                <VFBadge variant="outline" className="text-[10px] min-h-[22px] px-2 rounded-[4px]">
                   {isHindi ? 'मेरा विषय' : 'Mine'}
                 </VFBadge>
                 <span className="text-muted-foreground">
@@ -1676,27 +1714,44 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             }
           >
             <div className="space-y-2.5 pt-1">
-              {currentClassProfile.sections.map((secName, idx) => {
+              {currentClassProfile.sections.length === 0 ? (
+                <div className="p-4 rounded-[4px] bg-slate-50 border border-dashed border-border text-center text-xs text-muted-foreground">
+                  {isHindi ? 'इस कक्षा के लिए अभी कोई सेक्शन जोड़ा नहीं गया है।' : 'No sections added for this class yet.'}
+                </div>
+              ) : (
+              currentClassProfile.sections.map((secName, idx) => {
+                const secDetail = currentClassProfile.sectionDetails?.[idx];
+                const sectionRoom = secDetail?.room_number || currentClassProfile.room || '—';
+                const sectionTeacher =
+                  secDetail?.class_teacher_name ||
+                  currentClassProfile.classMentor ||
+                  (isHindi ? 'अनावंटित' : 'Unassigned');
+                const sectionStudents =
+                  typeof secDetail?.student_count === 'number'
+                    ? secDetail.student_count
+                    : null;
                 const totalWeeklyPeriods = subjects.reduce((sum, s) => sum + s.weeklyPeriods, 0);
                 return (
                   <div
-                    key={idx}
-                    className="p-3 sm:p-3.5 rounded-[4px] bg-slate-100 border border-border/80 space-y-3"
+                    key={secDetail?.id || idx}
+                    className="p-3 sm:p-3.5 rounded-[4px] bg-slate-50 border border-border space-y-3"
                   >
-                    {/* Section Header (Duplicate Update Button Removed!) */}
+                    {/* Section Header */}
                     <div className="flex flex-wrap justify-between items-center gap-2 pb-2 border-b border-border/60">
                       <div className="flex items-center gap-2">
                         <span className="font-black text-foreground text-sm tracking-wide">{secName}</span>
-                        <VFBadge variant="outline" className="text-[10px] font-mono rounded-[3px]">
-                          {currentClassProfile.room}
+                        <VFBadge variant="outline" className="text-[10px] font-mono rounded-[4px]">
+                          {sectionRoom}
                         </VFBadge>
-                        <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-500/10 px-2 py-0.5 rounded-[3px] border border-emerald-500/25">
-                          ~{Math.round(currentClassProfile.totalStudents / Math.max(1, currentClassProfile.sections.length))} {isHindi ? 'स्टूडेंट्स' : 'Students'}
-                        </span>
+                        {sectionStudents !== null && (
+                          <VFBadge variant="outline" className="text-[10px] font-mono rounded-[4px]">
+                            {sectionStudents}{secDetail?.capacity ? `/${secDetail.capacity}` : ''} {isHindi ? 'छात्र' : 'Students'}
+                          </VFBadge>
+                        )}
                       </div>
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-semibold">
                         <span>{isHindi ? 'क्लास टीचर:' : 'Class Teacher:'}</span>
-                        <span className="text-foreground font-bold">{currentClassProfile.classMentor}</span>
+                        <span className="text-foreground font-bold">{sectionTeacher}</span>
                       </div>
                     </div>
 
@@ -1710,60 +1765,47 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {subjects.map((sub) => {
-                          const percentage = totalWeeklyPeriods > 0 ? Math.round((sub.weeklyPeriods / totalWeeklyPeriods) * 100) : 0;
-                          return (
-                            <div
-                              key={sub.code}
-                              className="p-2 rounded-[3px] bg-white border border-border/60 flex items-center justify-between gap-2 group hover:border-slate-400 transition-colors"
-                            >
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center justify-between gap-1 mb-1">
-                                  <span className="text-xs font-bold text-foreground truncate" title={sub.name}>
-                                    {sub.name}
-                                  </span>
-                                  <span className="font-mono text-[11px] font-extrabold text-foreground shrink-0">
-                                    {sub.weeklyPeriods} {isHindi ? 'प्र.' : 'p/w'}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <div className="flex-1 h-1.5 rounded-[2px] bg-muted/60 overflow-hidden">
-                                    <div
-                                      className="h-full bg-primary rounded-[2px] transition-all"
-                                      style={{ width: `${Math.min(percentage, 100)}%` }}
-                                    />
-                                  </div>
-                                  <span className="text-[10px] text-muted-foreground font-mono shrink-0">
-                                    {percentage}%
-                                  </span>
-                                </div>
-                                <div className="flex items-center justify-between text-[10px] text-muted-foreground mt-1">
-                                  <span className="truncate">{sub.teacherInCharge}</span>
-                                  <span className="font-mono text-[9px] text-muted-foreground/70 shrink-0">
-                                    {sub.theoryMarks}Th/{sub.internalMarks}Int
-                                  </span>
-                                </div>
+                        {subjects.map((sub) => (
+                          <div
+                            key={sub.code}
+                            className="p-2 rounded-[4px] bg-white border border-border flex items-center justify-between gap-2 group hover:border-slate-400 transition-colors"
+                          >
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-xs font-bold text-foreground truncate" title={sub.name}>
+                                  {sub.name}
+                                </span>
+                                <span className="font-mono text-[11px] font-extrabold text-foreground shrink-0">
+                                  {sub.weeklyPeriods} {isHindi ? 'प्र.' : 'p/w'}
+                                </span>
                               </div>
-                              {hasAdminOrExecRole && (
-                                <VFButton
-                                  type="button"
-                                  size="icon"
-                                  variant="outline"
-                                  onClick={() => handleOpenEditSubject(sub)}
-                                  className="h-7 w-7 rounded-[4px] shrink-0"
-                                  title={isHindi ? 'एडिट करें' : 'Edit Subject'}
-                                >
-                                  <Edit2 className="h-3 w-3" />
-                                </VFButton>
-                              )}
+                              <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                                <span className="truncate">{sub.teacherInCharge || (isHindi ? 'अनावंटित' : 'Unassigned')}</span>
+                                <span className="font-mono shrink-0">
+                                  {sub.theoryMarks}Th/{sub.internalMarks}Int
+                                </span>
+                              </div>
                             </div>
-                          );
-                        })}
+                            {hasAdminOrExecRole && (
+                              <VFButton
+                                type="button"
+                                size="icon"
+                                variant="outline"
+                                onClick={() => handleOpenEditSubject(sub)}
+                                className="h-7 w-7 rounded-[4px] shrink-0"
+                                title={isHindi ? 'एडिट करें' : 'Edit Subject'}
+                              >
+                                <Edit2 className="h-3 w-3" />
+                              </VFButton>
+                            )}
+                          </div>
+                        ))}
                       </div>
                     </div>
                   </div>
                 );
-              })}
+              })
+              )}
             </div>
           </VFCard>
 
@@ -1777,7 +1819,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                 <VFButton
                   size="sm"
                   onClick={handleOpenAddMilestone}
-                  className="h-7 px-2.5 text-xs font-bold rounded-[3px] shadow-xs"
+                  className="h-7 px-2.5 text-xs font-bold rounded-[4px] shadow-xs"
                   leftIcon={<Plus className="h-3 w-3" />}
                 >
                   {isHindi ? 'न्यू माइलस्टोन' : 'Milestone'}
@@ -1790,7 +1832,7 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                 <div className="p-2.5 rounded-[4px] bg-slate-100 border border-border/60 text-center space-y-1.5">
                   <p className="text-muted-foreground">{isHindi ? 'कोई एकेडमिक माइलस्टोन कॉन्फ़िगर नहीं है।' : 'No academic milestones configured.'}</p>
                   {hasAdminOrExecRole && (
-                    <VFButton size="sm" onClick={handleOpenAddMilestone} className="text-xs rounded-[3px]">
+                    <VFButton size="sm" onClick={handleOpenAddMilestone} className="text-xs rounded-[4px]">
                       {isHindi ? 'पहला माइलस्टोन क्रिएट करें' : 'Create First Milestone'}
                     </VFButton>
                   )}
@@ -1812,14 +1854,8 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                         </span>
                       </div>
                       <VFBadge
-                        variant={
-                          ms.status === 'In Progress'
-                            ? 'success'
-                            : ms.status === 'Completed'
-                            ? 'default'
-                            : 'outline'
-                        }
-                        className="text-[10px] font-bold shrink-0 rounded-[3px]"
+                        variant="outline"
+                        className="text-[10px] font-bold shrink-0 rounded-[4px]"
                       >
                         {isHindi && ms.status === 'In Progress'
                           ? 'सक्रिय'
@@ -1839,20 +1875,12 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                       <span>{ms.startDate} – {ms.endDate}</span>
                     </div>
 
-                    {/* Syllabus Target Bar */}
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-[10px]">
-                        <span className="text-muted-foreground font-medium">
-                          {isHindi ? 'टारगेट सिलेबस कवरेज:' : 'Target Syllabus Coverage:'}
-                        </span>
-                        <span className="font-bold text-foreground font-mono">{ms.targetSyllabusCoverage}%</span>
-                      </div>
-                      <div className="w-full h-1.5 rounded-[2px] bg-muted/60 overflow-hidden">
-                        <div
-                          className="h-full bg-emerald-500 rounded-[2px] transition-all"
-                          style={{ width: `${ms.targetSyllabusCoverage}%` }}
-                        />
-                      </div>
+                    {/* Target Syllabus Readout (factual target, no misleading completion bar) */}
+                    <div className="flex justify-between text-[11px]">
+                      <span className="text-muted-foreground font-medium">
+                        {isHindi ? 'टारगेट सिलेबस कवरेज:' : 'Target Syllabus Coverage:'}
+                      </span>
+                      <span className="font-bold text-foreground font-mono">{ms.targetSyllabusCoverage}%</span>
                     </div>
 
                     {/* Notes if present */}
@@ -1914,36 +1942,36 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
               <button
                 type="button"
                 onClick={() => navigate({ to: '/attendance' })}
-                className="p-3 rounded-[4px] border border-border bg-white hover:border-primary hover:bg-orange-50/40 text-left space-y-1 transition-colors cursor-pointer"
+                className="p-3 rounded-[4px] border border-border bg-white hover:border-slate-400 hover:bg-slate-50 text-left space-y-1 transition-colors cursor-pointer"
               >
-                <ClipboardCheck className="h-4 w-4 text-primary" />
+                <ClipboardCheck className="h-4 w-4 text-foreground" />
                 <p className="text-xs font-bold text-foreground">{isHindi ? 'उपस्थिति दर्ज करें' : 'Take Attendance'}</p>
                 <p className="text-[11px] text-muted-foreground">{isHindi ? 'दैनिक हाज़िरी और अवकाश' : 'Daily roll & on-leave'}</p>
               </button>
               <button
                 type="button"
                 onClick={() => navigate({ to: '/students' })}
-                className="p-3 rounded-[4px] border border-border bg-white hover:border-primary hover:bg-orange-50/40 text-left space-y-1 transition-colors cursor-pointer"
+                className="p-3 rounded-[4px] border border-border bg-white hover:border-slate-400 hover:bg-slate-50 text-left space-y-1 transition-colors cursor-pointer"
               >
-                <Users className="h-4 w-4 text-primary" />
+                <Users className="h-4 w-4 text-foreground" />
                 <p className="text-xs font-bold text-foreground">{isHindi ? 'कक्षा विद्यार्थी' : 'Class Students'}</p>
                 <p className="text-[11px] text-muted-foreground">{isHindi ? 'विद्यार्थी सूची देखें' : 'View class roster'}</p>
               </button>
               <button
                 type="button"
                 onClick={() => navigate({ to: '/communication' })}
-                className="p-3 rounded-[4px] border border-border bg-white hover:border-primary hover:bg-orange-50/40 text-left space-y-1 transition-colors cursor-pointer"
+                className="p-3 rounded-[4px] border border-border bg-white hover:border-slate-400 hover:bg-slate-50 text-left space-y-1 transition-colors cursor-pointer"
               >
-                <Megaphone className="h-4 w-4 text-primary" />
+                <Megaphone className="h-4 w-4 text-foreground" />
                 <p className="text-xs font-bold text-foreground">{isHindi ? 'कक्षा सूचना भेजें' : 'Send Class Notice'}</p>
                 <p className="text-[11px] text-muted-foreground">{isHindi ? 'केवल आपकी कक्षा के विद्यार्थी' : 'Message your students'}</p>
               </button>
               <button
                 type="button"
                 onClick={() => navigate({ to: '/timetable' })}
-                className="p-3 rounded-[4px] border border-border bg-white hover:border-primary hover:bg-orange-50/40 text-left space-y-1 transition-colors cursor-pointer"
+                className="p-3 rounded-[4px] border border-border bg-white hover:border-slate-400 hover:bg-slate-50 text-left space-y-1 transition-colors cursor-pointer"
               >
-                <Clock className="h-4 w-4 text-primary" />
+                <Clock className="h-4 w-4 text-foreground" />
                 <p className="text-xs font-bold text-foreground">{isHindi ? 'टाइमटेबल देखें' : 'View Timetable'}</p>
                 <p className="text-[11px] text-muted-foreground">{isHindi ? 'पीरियड शेड्यूल' : 'Check daily schedule'}</p>
               </button>
@@ -1961,7 +1989,6 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                 {subjects.map((sub) => {
                   const chs = getChaptersForSubject(sub);
                   const done = chs.filter((c) => c.completed).length;
-                  const pct = chs.length > 0 ? Math.round((done / chs.length) * 100) : 0;
                   const mine = canTeacherEditSubject(sub);
                   return (
                     <div
@@ -1971,17 +1998,14 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-xs font-bold text-foreground truncate">{sub.name}</span>
-                          <VFBadge variant={mine ? 'success' : 'default'} className="text-[9px] min-h-[22px] px-1.5 rounded-[3px]">
+                          <VFBadge variant="outline" className="text-[9px] min-h-[22px] px-1.5 rounded-[4px]">
                             {mine ? (isHindi ? 'मेरा विषय' : 'Mine') : (isHindi ? 'केवल देखें' : 'Read-only')}
                           </VFBadge>
                         </div>
-                        <p className="text-[11px] text-muted-foreground">{sub.teacherInCharge}</p>
-                        <div className="flex items-center gap-2">
-                          <div className="flex-1 h-1.5 rounded-[2px] bg-slate-200 overflow-hidden">
-                            <div className="h-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
-                          </div>
-                          <span className="font-mono text-[11px] font-bold text-foreground shrink-0">
-                            {done}/{chs.length} ({pct}%)
+                        <div className="flex items-center gap-3 text-[11px] text-muted-foreground flex-wrap">
+                          <span>{sub.teacherInCharge || (isHindi ? 'अनावंटित' : 'Unassigned')}</span>
+                          <span className="font-mono font-bold text-foreground">
+                            {done} / {chs.length} {isHindi ? 'अध्याय पूर्ण' : 'chapters covered'}
                           </span>
                         </div>
                       </div>
@@ -2287,13 +2311,14 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
             </h4>
 
             <div className="grid grid-cols-2 gap-3">
-              <VFInput
-                label={isHindi ? 'टोटल स्टूडेंट्स' : 'Students'}
-                type="number"
-                value={String(classDetailsForm.totalStudents)}
-                onChange={(e) => setClassDetailsForm({ ...classDetailsForm, totalStudents: Number(e.target.value) })}
-                className="bg-slate-100 border-border font-mono h-9 text-xs rounded-[4px]"
-              />
+              <div className="space-y-1">
+                <span className="text-[11px] font-bold text-muted-foreground block">
+                  {isHindi ? 'नामांकित छात्र (सक्रिय)' : 'Active Students'}
+                </span>
+                <div className="h-9 px-3 rounded-[4px] border border-border bg-slate-50 flex items-center font-mono font-bold text-xs text-foreground">
+                  {currentClassProfile.totalStudents}
+                </div>
+              </div>
 
               <VFInput
                 label={isHindi ? 'स्टेज' : 'Stage'}
@@ -2547,7 +2572,6 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
           }
           const chs = getChaptersForSubject(syllabusTarget);
           const done = chs.filter((c) => c.completed).length;
-          const pct = chs.length > 0 ? Math.round((done / chs.length) * 100) : 0;
           return (
             <div className="space-y-2">
               {!canEdit && (
@@ -2557,14 +2581,9 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                     : `This subject is assigned to ${syllabusTarget.teacherInCharge}. You can monitor progress in read-only mode.`}
                 </div>
               )}
-              <div className="p-3 rounded-[4px] bg-slate-50 border border-border space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span>{isHindi ? 'प्रगति' : 'Completion Progress'}</span>
-                  <span className="font-mono text-emerald-700">{done} / {chs.length} ({pct}%)</span>
-                </div>
-                <div className="w-full h-2 rounded-[2px] bg-slate-200 overflow-hidden">
-                  <div className="h-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
-                </div>
+              <div className="p-3 rounded-[4px] bg-slate-50 border border-border flex items-center justify-between text-xs font-bold">
+                <span>{isHindi ? 'पूर्ण अध्याय' : 'Chapters Covered'}</span>
+                <span className="font-mono text-foreground">{done} / {chs.length}</span>
               </div>
 
               {canEdit && (
@@ -2609,7 +2628,6 @@ function AcademicsWorkspace({ scope }: { scope: string }) {
                           );
                           persistChapters(syllabusTarget, next);
                         }}
-                        className="accent-emerald-600"
                       />
                     </div>
                     {canEdit && (

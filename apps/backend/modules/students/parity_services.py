@@ -469,10 +469,12 @@ def generate_roll_numbers(
     per_section: bool = True,
     dry_run: bool = False,
     include_inactive: bool = False,
+    assignments: list[dict] | None = None,
 ) -> dict:
     """
     Canonical roll number generator usable by both Students and Academics/Exams.
-    Supports dry-run preview and atomic persisted commit across Student & StudentEnrollment.
+    Supports alphabetical/admission_number/existing/manual modes, duplicate detection,
+    dry-run preview, and atomic persisted commit across Student & StudentEnrollment.
     """
     qs = scoped_students_qs.select_related("current_grade_class", "current_section")
     if section is not None:
@@ -490,11 +492,15 @@ def generate_roll_numbers(
         qs = qs.filter(status=Student.Status.ACTIVE)
 
     students = list(qs)
+    manual_map: dict[str, str] = {}
+    if sort_by == "manual" and assignments:
+        for row in assignments:
+            manual_map[str(row["student_id"])] = str(row.get("roll_number") or "").strip()[:20]
 
     def _sort_key(s: Student):
         if sort_by == "admission_number":
             return (s.admission_number.lower(), s.full_name.lower())
-        if sort_by == "existing":
+        if sort_by in ("existing", "manual"):
             return (_natural_roll_sort_key(s.current_roll_number), s.full_name.lower(), s.admission_number.lower())
         return (s.full_name.lower(), s.admission_number.lower())
 
@@ -509,35 +515,26 @@ def generate_roll_numbers(
     actor_id = actor_membership.user_id if actor_membership else None
     prefix_clean = (prefix or "").strip()[:12]
     items: list[dict] = []
-    updated_count = 0
+    planned_updates: list[tuple[Student, str, bool]] = []
+    seen_rolls_by_group: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
 
     for group_key in sorted(groups.keys()):
         group_students = sorted(groups[group_key], key=_sort_key)
         seq = int(start)
         for student in group_students:
-            num_part = str(seq).zfill(int(padding)) if int(padding) > 0 else str(seq)
-            new_roll = f"{prefix_clean}{num_part}"[:20]
             prev_roll = student.current_roll_number or ""
+            if sort_by == "manual":
+                new_roll = manual_map.get(str(student.id), prev_roll)
+            else:
+                num_part = str(seq).zfill(int(padding)) if int(padding) > 0 else str(seq)
+                new_roll = f"{prefix_clean}{num_part}"[:20]
+                seq += 1
+
             changed = new_roll != prev_roll
-            seq += 1
+            if new_roll:
+                seen_rolls_by_group[group_key][new_roll.lower()].append(student.full_name)
 
-            if not dry_run:
-                if changed:
-                    student.current_roll_number = new_roll
-                    student.updated_by_id = actor_id
-                    student.save(update_fields=["current_roll_number", "updated_by_id", "updated_at"])
-                    updated_count += 1
-
-                enr_qs = StudentEnrollment.objects.filter(student=student)
-                if academic_session is not None:
-                    enr = enr_qs.filter(academic_session=academic_session).first()
-                else:
-                    enr = enr_qs.filter(enrollment_status=StudentEnrollment.EnrollmentStatus.ACTIVE).order_by("-created_at").first()
-                if enr and enr.roll_number != new_roll:
-                    enr.roll_number = new_roll
-                    enr.updated_by_id = actor_id
-                    enr.save(update_fields=["roll_number", "updated_by_id", "updated_at"])
-
+            planned_updates.append((student, new_roll, changed))
             items.append(
                 {
                     "student_id": str(student.id),
@@ -548,10 +545,58 @@ def generate_roll_numbers(
                     "previous_roll_number": prev_roll,
                     "new_roll_number": new_roll,
                     "changed": changed,
+                    "has_duplicate": False,
                 }
             )
 
+    duplicates: list[dict] = []
+    dup_keys: set[tuple[str, str]] = set()
+    for group_key, roll_buckets in seen_rolls_by_group.items():
+        for norm_roll, names in roll_buckets.items():
+            if len(names) > 1:
+                dup_keys.add((group_key, norm_roll))
+                duplicates.append(
+                    {
+                        "section_group": group_key,
+                        "roll_number": norm_roll,
+                        "students": names,
+                    }
+                )
+
+    for item in items:
+        norm_new = (item["new_roll_number"] or "").lower()
+        if norm_new and (item["section_group"], norm_new) in dup_keys:
+            item["has_duplicate"] = True
+
+    if not dry_run and duplicates:
+        summary = "; ".join(
+            f"{d['roll_number']} ({', '.join(d['students'])})" for d in duplicates[:5]
+        )
+        raise ConflictError(
+            message=f"Duplicate roll numbers detected: {summary}. Please resolve duplicates before saving.",
+            code="DUPLICATE_ROLL_NUMBER",
+            errors={"duplicates": [d["roll_number"] for d in duplicates]},
+        )
+
+    updated_count = 0
     if not dry_run:
+        for student, new_roll, changed in planned_updates:
+            if changed:
+                student.current_roll_number = new_roll
+                student.updated_by_id = actor_id
+                student.save(update_fields=["current_roll_number", "updated_by_id", "updated_at"])
+                updated_count += 1
+
+            enr_qs = StudentEnrollment.objects.filter(student=student)
+            if academic_session is not None:
+                enr = enr_qs.filter(academic_session=academic_session).first()
+            else:
+                enr = enr_qs.filter(enrollment_status=StudentEnrollment.EnrollmentStatus.ACTIVE).order_by("-created_at").first()
+            if enr and enr.roll_number != new_roll:
+                enr.roll_number = new_roll
+                enr.updated_by_id = actor_id
+                enr.save(update_fields=["roll_number", "updated_by_id", "updated_at"])
+
         record_audit_event(
             school_id=school.id,
             tenant_id=school.tenant_id,
@@ -578,6 +623,8 @@ def generate_roll_numbers(
         "total_students": len(items),
         "updated_count": updated_count,
         "would_update_count": sum(1 for i in items if i["changed"]),
+        "duplicate_count": len(duplicates),
+        "duplicates": duplicates,
         "sort_by": sort_by,
         "prefix": prefix_clean,
         "start": start,
@@ -613,29 +660,46 @@ def issue_student_gate_pass(
     actor_membership,
     data: dict,
 ) -> StudentGatePass:
-    pass_number = _next_gate_pass_number(school)
+    if student.status in (Student.Status.WITHDRAWN, Student.Status.GRADUATED):
+        raise VidyaFlowError(
+            message=f"Cannot issue a gate pass for a '{student.status}' student.",
+            code="INELIGIBLE_STUDENT_STATUS",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
     actor_id = actor_membership.user_id if actor_membership else None
     issuer_name = _actor_name(actor_membership)
+    gp = None
 
-    gp = StudentGatePass.objects.create(
-        school=school,
-        branch=student.branch or branch,
-        created_by_id=actor_id,
-        pass_number=pass_number,
-        student=student,
-        pass_type=data.get("pass_type", StudentGatePass.PassType.EARLY_EXIT),
-        reason=data["reason"].strip(),
-        pickup_person_name=data["pickup_person_name"].strip(),
-        pickup_relation=(data.get("pickup_relation") or "").strip(),
-        pickup_phone=(data.get("pickup_phone") or "").strip(),
-        issued_by_id=actor_id,
-        issued_by_name=issuer_name,
-        issue_date=data.get("issue_date") or timezone.localdate(),
-        expected_exit_at=data.get("expected_exit_at"),
-        expected_return_at=data.get("expected_return_at"),
-        remarks=(data.get("remarks") or "").strip(),
-        status=StudentGatePass.Status.ISSUED,
-    )
+    for _attempt in range(3):
+        pass_number = _next_gate_pass_number(school)
+        try:
+            with transaction.atomic():
+                gp = StudentGatePass.objects.create(
+                    school=school,
+                    branch=student.branch or branch,
+                    created_by_id=actor_id,
+                    pass_number=pass_number,
+                    student=student,
+                    pass_type=data.get("pass_type", StudentGatePass.PassType.EARLY_EXIT),
+                    reason=data["reason"].strip(),
+                    pickup_person_name=data["pickup_person_name"].strip(),
+                    pickup_relation=(data.get("pickup_relation") or "").strip(),
+                    pickup_phone=(data.get("pickup_phone") or "").strip(),
+                    issued_by_id=actor_id,
+                    issued_by_name=issuer_name,
+                    issue_date=data.get("issue_date") or timezone.localdate(),
+                    expected_exit_at=data.get("expected_exit_at"),
+                    expected_return_at=data.get("expected_return_at"),
+                    remarks=(data.get("remarks") or "").strip(),
+                    status=StudentGatePass.Status.ISSUED,
+                )
+                break
+        except IntegrityError:
+            continue
+
+    if gp is None:
+        raise ConflictError(message="Could not allocate a unique gate pass number. Please retry.")
 
     StudentLifecycleEvent.objects.create(
         school=school,
@@ -1166,6 +1230,31 @@ def build_transfer_report(scoped_students_qs, params) -> dict:
     if date_to:
         events_qs = events_qs.filter(created_at__date__lte=date_to)
 
+    event_rows = list(events_qs[:500])
+    adm_nos = list({ev.student.admission_number for ev in event_rows if ev.student.admission_number})
+    school_id = scoped_students_qs.values_list("school_id", flat=True).first()
+    tc_by_adm: dict[str, dict] = {}
+    if adm_nos and school_id:
+        for cert in (
+            IssuedCertificate.objects.for_school(school_id)
+            .filter(certificate_type__iexact="TC", recipient_code__in=adm_nos)
+            .order_by("-created_at")
+        ):
+            key = cert.recipient_code.strip().lower()
+            if key not in tc_by_adm:
+                tc_by_adm[key] = {
+                    "id": str(cert.id),
+                    "serial_number": cert.serial_number,
+                    "certificate_type": cert.certificate_type,
+                    "recipient_code": cert.recipient_code,
+                    "recipient_name": cert.recipient_name,
+                    "class_or_dept": cert.class_or_dept,
+                    "issue_date": cert.issue_date.isoformat() if cert.issue_date else "",
+                    "reason": cert.reason,
+                    "verification_hash": cert.verification_hash,
+                    "status": cert.status,
+                }
+
     rows = [
         {
             "event_id": str(ev.id),
@@ -1181,8 +1270,9 @@ def build_transfer_report(scoped_students_qs, params) -> dict:
             "to_session_label": ev.to_session_label,
             "reason": ev.reason,
             "event_date": ev.created_at.date().isoformat(),
+            "tc_certificate": tc_by_adm.get((ev.student.admission_number or "").strip().lower()),
         }
-        for ev in events_qs[:500]
+        for ev in event_rows
     ]
 
     summary = {
@@ -1298,6 +1388,9 @@ def build_gate_pass_report(school_id, branch_id, scoped_students_qs, params) -> 
     pass_type = (params.get("pass_type") or "").strip().lower()
     if pass_type:
         qs = qs.filter(pass_type=pass_type)
+    date_exact = (params.get("date") or "").strip()
+    if date_exact:
+        qs = qs.filter(issue_date=date_exact)
     date_from = (params.get("date_from") or "").strip()
     if date_from:
         qs = qs.filter(issue_date__gte=date_from)

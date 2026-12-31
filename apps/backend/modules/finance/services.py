@@ -102,6 +102,28 @@ def collect_fee_payment(
             school=invoice.school, idempotency_key=idempotency_key
         ).first()
         if existing_receipt:
+            if existing_receipt.invoice_id != invoice.pk or existing_receipt.amount_inr != amount_inr:
+                raise VidyaFlowError(
+                    message="This payment identifier is already assigned to a different payment.",
+                    code="PAYMENT_IDENTIFIER_CONFLICT",
+                    status_code=status.HTTP_409_CONFLICT,
+                )
+            return existing_receipt, False
+
+    # Lock invoice row to guard against concurrent double-collection races
+    invoice = StudentFeeInvoice.objects.select_for_update(of=("self",)).select_related("school", "branch", "student").get(pk=invoice.pk)
+
+    if idempotency_key:
+        existing_receipt = FeeReceipt.objects.filter(
+            school=invoice.school, idempotency_key=idempotency_key
+        ).first()
+        if existing_receipt:
+            if existing_receipt.invoice_id != invoice.pk or existing_receipt.amount_inr != amount_inr:
+                raise VidyaFlowError(
+                    message="This payment identifier is already assigned to a different payment.",
+                    code="PAYMENT_IDENTIFIER_CONFLICT",
+                    status_code=status.HTTP_409_CONFLICT,
+                )
             return existing_receipt, False
 
     if amount_inr <= Decimal("0.00"):

@@ -35,8 +35,10 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
+import { showToast } from '../layouts/ToastContainer';
 import { useTranslation } from '../hooks/useTranslation';
+import { hasTeacherTask, useTeacherTasks } from '../hooks/useTeacherTasks';
 import { useGlobalStore } from '../stores/globalStore';
 
 const YEAR_URL = '/api/v1/operations/calendar/year/';
@@ -201,8 +203,32 @@ export default function CalendarPage() {
   const queryClient = useQueryClient();
 
   const activeMembership = useGlobalStore((s) => s.activeMembership);
+  const memberships = useGlobalStore((s) => s.memberships);
   const activeBranchId = useGlobalStore((s) => s.activeBranchId);
   const scope = [activeMembership?.id, activeMembership?.school_id, activeBranchId].join(':');
+
+  const effectiveRoles = useMemo(
+    () => getEffectiveRoles(activeMembership, memberships),
+    [activeMembership, memberships],
+  );
+  const isTeacherOnly =
+    effectiveRoles.includes(ROLES.TEACHER) &&
+    !effectiveRoles.some(
+      (r) =>
+        r === ROLES.PRINCIPAL ||
+        r === ROLES.SCHOOL_EXECUTIVE ||
+        r === ROLES.SCHOOL_ADMIN ||
+        r === ROLES.PLATFORM_ADMIN ||
+        r === ROLES.PLATFORM_EXECUTIVE ||
+        r === ROLES.DEMO,
+    );
+  const {
+    tasks: teacherTasks,
+    isLoading: teacherTasksLoading,
+    isKnown: teacherTasksKnown,
+  } = useTeacherTasks();
+  const canTaskCalendarCreate = hasTeacherTask(teacherTasks, 'academics.calendar', 'create');
+  const canTaskCalendarEdit = hasTeacherTask(teacherTasks, 'academics.calendar', 'edit');
 
   const [focusedMonth, setFocusedMonth] = useState<{ year: number; monthIdx: number } | null>(null);
   const [search, setSearch] = useState('');
@@ -237,7 +263,17 @@ export default function CalendarPage() {
 
   const payload = calendarQuery.data;
   const activeSession = payload?.session ?? fallbackSession;
-  const canManage = Boolean(payload?.can_manage);
+  const roleCanManage = Boolean(payload?.can_manage);
+  const isTeacherTaskReady = !isTeacherOnly || (teacherTasksKnown && !teacherTasksLoading);
+  const canCreate = isTeacherOnly
+    ? isTeacherTaskReady && canTaskCalendarCreate
+    : roleCanManage;
+  const canEdit = isTeacherOnly
+    ? isTeacherTaskReady && canTaskCalendarEdit
+    : roleCanManage;
+  const canDelete = isTeacherOnly ? false : roleCanManage;
+  const showActionsColumn = canEdit || canDelete;
+  const isViewOnlyTeacher = isTeacherOnly && isTeacherTaskReady && !canTaskCalendarCreate && !canTaskCalendarEdit;
 
   const sessionMonths = useMemo(
     () => getSessionMonths(activeSession.start_date, activeSession.end_date),
@@ -246,6 +282,13 @@ export default function CalendarPage() {
 
   const saveEventMutation = useMutation({
     mutationFn: async () => {
+      if (editingEvent ? !canEdit : !canCreate) {
+        throw new Error(
+          editingEvent
+            ? tr('You do not have permission to edit calendar entries.', 'आपको कैलेंडर प्रविष्टि संपादित करने की अनुमति नहीं है।')
+            : tr('You do not have permission to add calendar entries.', 'आपको कैलेंडर प्रविष्टि जोड़ने की अनुमति नहीं है।'),
+        );
+      }
       const body = {
         title: formTitle.trim(),
         category: formCategory,
@@ -262,11 +305,9 @@ export default function CalendarPage() {
       return apiClient.post(EVENTS_URL, body);
     },
     onSuccess: async () => {
-      toast.success(
-        editingEvent
+      showToast({ type: 'success', title: editingEvent
           ? tr('Calendar entry updated.', 'कैलेंडर प्रविष्टि अपडेट हुई।')
-          : tr('Calendar entry added.', 'कैलेंडर प्रविष्टि जोड़ी गई।'),
-      );
+          : tr('Calendar entry added.', 'कैलेंडर प्रविष्टि जोड़ी गई।') });
       setDrawerOpen(false);
       setEditingEvent(null);
       setFormError(null);
@@ -278,20 +319,26 @@ export default function CalendarPage() {
   });
 
   const deleteEventMutation = useMutation({
-    mutationFn: async (id: string) => apiClient.delete(`${EVENTS_URL}${id}/`),
+    mutationFn: async (id: string) => {
+      if (!canDelete) {
+        throw new Error(tr('You do not have permission to delete calendar entries.', 'आपको कैलेंडर प्रविष्टि हटाने की अनुमति नहीं है।'));
+      }
+      return apiClient.delete(`${EVENTS_URL}${id}/`);
+    },
     onSuccess: async () => {
-      toast.success(tr('Calendar entry removed.', 'कैलेंडर प्रविष्टि हटाई गई।'));
+      showToast({ type: 'success', title: tr('Calendar entry removed.', 'कैलेंडर प्रविष्टि हटाई गई।') });
       setDeleteTarget(null);
       setSelectedDay(null);
       await queryClient.invalidateQueries({ queryKey: ['yearly-calendar'] });
     },
     onError: (err) => {
-      toast.error(formatApiError(err, tr('Could not delete calendar entry.', 'कैलेंडर प्रविष्टि हटाई नहीं जा सकी।')));
+      showToast({ type: 'error', title: formatApiError(err, tr('Could not delete calendar entry.', 'कैलेंडर प्रविष्टि हटाई नहीं जा सकी।')) });
       setDeleteTarget(null);
     },
   });
 
   const openCreateDrawer = (initialDate?: string) => {
+    if (!canCreate) return;
     const todayIso = new Date().toISOString().slice(0, 10);
     const defaultDate = initialDate || clampDateToSession(todayIso, activeSession);
     setHoveredDay(null);
@@ -309,6 +356,7 @@ export default function CalendarPage() {
   };
 
   const openEditDrawer = (ev: CalendarEventItem) => {
+    if (!canEdit) return;
     setHoveredDay(null);
     setEditingEvent(ev);
     setFormTitle(ev.title);
@@ -415,7 +463,7 @@ export default function CalendarPage() {
 
   const handleDayClick = (dateKey: string, items: DayEntry[]) => {
     setHoveredDay(null);
-    if (canManage && items.length === 0) {
+    if (canCreate && items.length === 0) {
       openCreateDrawer(dateKey);
       return;
     }
@@ -527,7 +575,12 @@ export default function CalendarPage() {
                     >
                       <ChevronRight className="h-4 w-4" />
                     </VFButton>
-                    {canManage && (
+                    {isViewOnlyTeacher && (
+                      <VFBadge variant="default" className="ml-1">
+                        {tr('View Only', 'केवल देखें')}
+                      </VFBadge>
+                    )}
+                    {canCreate && (
                       <VFButton
                         type="button"
                         variant="primary"
@@ -651,18 +704,23 @@ export default function CalendarPage() {
               />
 
               <div className="flex items-center gap-2 shrink-0">
+                {isViewOnlyTeacher && (
+                  <VFBadge variant="default">
+                    {tr('View Only', 'केवल देखें')}
+                  </VFBadge>
+                )}
                 <VFButton
                   type="button"
                   variant="outline"
                   size="sm"
                   className="h-8 rounded-[4px]"
-                  isLoading={calendarQuery.isFetching}
+                  isLoading={calendarQuery.isFetching || (isTeacherOnly && teacherTasksLoading)}
                   leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
                   onClick={() => void calendarQuery.refetch()}
                 >
                   {tr('Refresh', 'रीफ़्रेश')}
                 </VFButton>
-                {canManage && (
+                {canCreate && (
                   <VFButton
                     type="button"
                     variant="primary"
@@ -692,7 +750,7 @@ export default function CalendarPage() {
                   }}
                 />
               </VFCard>
-            ) : calendarQuery.isLoading ? (
+            ) : calendarQuery.isLoading || (isTeacherOnly && teacherTasksLoading) ? (
               <VFLoadingTable rows={6} cols={3} />
             ) : search.trim() ? (
               filteredEntries.length === 0 ? (
@@ -714,7 +772,7 @@ export default function CalendarPage() {
                       <VFTableHeaderCell sticky={false}>
                         {tr('Holiday / Event / Exam', 'अवकाश / कार्यक्रम / परीक्षा')}
                       </VFTableHeaderCell>
-                      {canManage && (
+                      {showActionsColumn && (
                         <VFTableHeaderCell sticky={false} align="right" className="w-24">
                           {tr('Actions', 'कार्य')}
                         </VFTableHeaderCell>
@@ -738,30 +796,34 @@ export default function CalendarPage() {
                             </div>
                           </div>
                         </VFTableCell>
-                        {canManage && (
+                        {showActionsColumn && (
                           <VFTableCell align="right">
                             {entry.rawEvent ? (
                               <div className="inline-flex items-center gap-1">
-                                <VFButton
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 rounded-[4px]"
-                                  aria-label={tr('Edit entry', 'संपादित करें')}
-                                  onClick={() => openEditDrawer(entry.rawEvent!)}
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </VFButton>
-                                <VFButton
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 rounded-[4px] text-muted-foreground hover:text-destructive"
-                                  aria-label={tr('Delete entry', 'हटाएँ')}
-                                  onClick={() => setDeleteTarget(entry.rawEvent!)}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </VFButton>
+                                {canEdit && (
+                                  <VFButton
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7 rounded-[4px]"
+                                    aria-label={tr('Edit entry', 'संपादित करें')}
+                                    onClick={() => openEditDrawer(entry.rawEvent!)}
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </VFButton>
+                                )}
+                                {canDelete && (
+                                  <VFButton
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7 rounded-[4px] text-muted-foreground hover:text-destructive"
+                                    aria-label={tr('Delete entry', 'हटाएँ')}
+                                    onClick={() => setDeleteTarget(entry.rawEvent!)}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </VFButton>
+                                )}
                               </div>
                             ) : (
                               <span className="text-[11px] text-muted-foreground">—</span>
@@ -926,7 +988,7 @@ export default function CalendarPage() {
           </div>
           {hoveredDay.entries.length === 0 ? (
             <p className="text-[11px] text-muted-foreground">
-              {canManage
+              {canCreate
                 ? tr('Regular school day · Click date to add entry', 'सामान्य कार्य दिवस · जोड़ने के लिए क्लिक करें')
                 : tr('Regular school day', 'सामान्य कार्य दिवस')}
             </p>
@@ -965,7 +1027,7 @@ export default function CalendarPage() {
         className="max-w-lg"
         footerActions={
           <div className="flex items-center justify-between gap-2 w-full">
-            {canManage && selectedDay ? (
+            {canCreate && selectedDay ? (
               <VFButton
                 type="button"
                 size="sm"
@@ -998,7 +1060,7 @@ export default function CalendarPage() {
                 'इस दिन कोई अवकाश, कार्यक्रम या परीक्षा दर्ज नहीं है।',
               )}
               primaryAction={
-                canManage && selectedDay
+                canCreate && selectedDay
                   ? {
                       label: tr('Add Holiday / Event', 'अवकाश / कार्यक्रम जोड़ें'),
                       onClick: () => {
@@ -1027,31 +1089,35 @@ export default function CalendarPage() {
                     <p className="text-sm font-bold text-foreground">{entry.title}</p>
                     {entry.detail && <p className="text-xs text-muted-foreground">{entry.detail}</p>}
                   </div>
-                  {canManage && entry.rawEvent && (
+                  {(canEdit || canDelete) && entry.rawEvent && (
                     <div className="flex items-center gap-1 shrink-0">
-                      <VFButton
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        className="h-7 w-7 rounded-[4px]"
-                        aria-label={tr('Edit entry', 'संपादित करें')}
-                        onClick={() => {
-                          setSelectedDay(null);
-                          openEditDrawer(entry.rawEvent!);
-                        }}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </VFButton>
-                      <VFButton
-                        type="button"
-                        variant="danger"
-                        size="icon"
-                        className="h-7 w-7 rounded-[4px]"
-                        aria-label={tr('Delete entry', 'हटाएँ')}
-                        onClick={() => setDeleteTarget(entry.rawEvent!)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </VFButton>
+                      {canEdit && (
+                        <VFButton
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="h-7 w-7 rounded-[4px]"
+                          aria-label={tr('Edit entry', 'संपादित करें')}
+                          onClick={() => {
+                            setSelectedDay(null);
+                            openEditDrawer(entry.rawEvent!);
+                          }}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </VFButton>
+                      )}
+                      {canDelete && (
+                        <VFButton
+                          type="button"
+                          variant="danger"
+                          size="icon"
+                          className="h-7 w-7 rounded-[4px]"
+                          aria-label={tr('Delete entry', 'हटाएँ')}
+                          onClick={() => setDeleteTarget(entry.rawEvent!)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </VFButton>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1063,7 +1129,7 @@ export default function CalendarPage() {
 
       {/* Add / Edit Holiday, Event or Exam Drawer */}
       <VFDrawer
-        isOpen={drawerOpen}
+        isOpen={drawerOpen && (editingEvent ? canEdit : canCreate)}
         onClose={() => {
           if (!saveEventMutation.isPending) setDrawerOpen(false);
         }}
@@ -1095,6 +1161,7 @@ export default function CalendarPage() {
               variant="primary"
               size="sm"
               className="h-8 rounded-[4px] font-bold"
+              disabled={editingEvent ? !canEdit : !canCreate}
               isLoading={saveEventMutation.isPending}
             >
               {editingEvent ? tr('Save Changes', 'बदलाव सहेजें') : tr('Save Entry', 'प्रविष्टि सहेजें')}
@@ -1107,6 +1174,14 @@ export default function CalendarPage() {
           onSubmit={(e) => {
             e.preventDefault();
             setFormError(null);
+            if (editingEvent ? !canEdit : !canCreate) {
+              setFormError(
+                editingEvent
+                  ? tr('You do not have permission to edit calendar entries.', 'आपको कैलेंडर प्रविष्टि संपादित करने की अनुमति नहीं है।')
+                  : tr('You do not have permission to add calendar entries.', 'आपको कैलेंडर प्रविष्टि जोड़ने की अनुमति नहीं है।'),
+              );
+              return;
+            }
             if (!formTitle.trim()) {
               setFormError(tr('Title is required.', 'शीर्षक आवश्यक है।'));
               return;
@@ -1203,12 +1278,12 @@ export default function CalendarPage() {
       </VFDrawer>
 
       <VFConfirmDialog
-        isOpen={Boolean(deleteTarget)}
+        isOpen={canDelete && Boolean(deleteTarget)}
         onClose={() => {
           if (!deleteEventMutation.isPending) setDeleteTarget(null);
         }}
         onConfirm={() => {
-          if (deleteTarget) deleteEventMutation.mutate(deleteTarget.id);
+          if (canDelete && deleteTarget) deleteEventMutation.mutate(deleteTarget.id);
         }}
         title={tr('Delete Calendar Entry?', 'कैलेंडर प्रविष्टि हटाएँ?')}
         description={

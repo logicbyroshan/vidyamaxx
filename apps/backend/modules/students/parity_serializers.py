@@ -86,12 +86,17 @@ class BulkStudentUpdateSerializer(serializers.Serializer):
         return attrs
 
 
+class RollNumberManualAssignmentSerializer(serializers.Serializer):
+    student_id = serializers.UUIDField()
+    roll_number = serializers.CharField(max_length=20, allow_blank=True)
+
+
 class RollNumberGenerateSerializer(serializers.Serializer):
     academic_session_id = serializers.UUIDField(required=False, allow_null=True)
     grade_class_id = serializers.UUIDField(required=False, allow_null=True)
     section_id = serializers.UUIDField(required=False, allow_null=True)
     sort_by = serializers.ChoiceField(
-        choices=["name", "admission_number", "existing"],
+        choices=["name", "admission_number", "existing", "manual"],
         default="name",
     )
     prefix = serializers.CharField(max_length=12, required=False, allow_blank=True, default="")
@@ -100,11 +105,16 @@ class RollNumberGenerateSerializer(serializers.Serializer):
     per_section = serializers.BooleanField(required=False, default=True)
     dry_run = serializers.BooleanField(required=False, default=False)
     include_inactive = serializers.BooleanField(required=False, default=False)
+    assignments = RollNumberManualAssignmentSerializer(many=True, required=False, max_length=500)
 
     def validate(self, attrs):
         if not attrs.get("grade_class_id") and not attrs.get("section_id"):
             raise serializers.ValidationError(
                 "Either `grade_class_id` or `section_id` is required to generate roll numbers."
+            )
+        if attrs.get("sort_by") == "manual" and not attrs.get("dry_run") and not attrs.get("assignments"):
+            raise serializers.ValidationError(
+                "`assignments` is required when committing manual roll numbers."
             )
         return attrs
 

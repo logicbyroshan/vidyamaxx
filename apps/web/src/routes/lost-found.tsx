@@ -25,7 +25,7 @@ import {
   VFTextarea,
 } from '@vidyafloww/ui';
 import { CheckCircle2, Plus, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../layouts/ToastContainer';
 import { useTranslation } from '../hooks/useTranslation';
 
 export const Route = createFileRoute('/lost-found')({
@@ -84,17 +84,17 @@ function LostFoundPage() {
 
   const handleSave = async () => {
     if (!form.item_name.trim() || !form.reported_by.trim()) {
-      toast.error(tr('Item name and reporter are required.', 'वस्तु और रिपोर्टर नाम आवश्यक हैं।'));
+      showToast({ type: 'error', title: tr('Item name and reporter are required.', 'वस्तु और रिपोर्टर नाम आवश्यक हैं।') });
       return;
     }
     try {
       await apiClient.post('/campus-life/lost-found/', form);
-      toast.success(tr('Item logged.', 'वस्तु दर्ज की गई।'));
+      showToast({ type: 'success', title: tr('Item logged.', 'वस्तु दर्ज की गई।') });
       setIsOpen(false);
       setForm({ item_name: '', report_type: 'found', category: 'Bottle / Lunchbox', location: '', reported_by: '', contact_phone: '', description: '' });
       await queryClient.invalidateQueries({ queryKey: ['campus-life-lost-found'] });
     } catch {
-      toast.error(tr('Could not save item.', 'वस्तु सहेजी नहीं जा सकी।'));
+      showToast({ type: 'error', title: tr('Could not save item.', 'वस्तु सहेजी नहीं जा सकी।') });
     }
   };
 
@@ -104,10 +104,10 @@ function LostFoundPage() {
         status: 'returned',
         handover_date: new Date().toISOString().slice(0, 10),
       });
-      toast.success(tr('Marked as returned.', 'वापस की गई चिह्नित।'));
+      showToast({ type: 'success', title: tr('Marked as returned.', 'वापस की गई चिह्नित।') });
       await queryClient.invalidateQueries({ queryKey: ['campus-life-lost-found'] });
     } catch {
-      toast.error(tr('Could not update status.', 'स्थिति अपडेट नहीं हो सकी।'));
+      showToast({ type: 'error', title: tr('Could not update status.', 'स्थिति अपडेट नहीं हो सकी।') });
     }
   };
 
@@ -115,11 +115,11 @@ function LostFoundPage() {
     if (!deleteId) return;
     try {
       await apiClient.delete(`/campus-life/lost-found/${deleteId}/`);
-      toast.success(tr('Item removed.', 'रिकॉर्ड हटाया गया।'));
+      showToast({ type: 'success', title: tr('Item removed.', 'रिकॉर्ड हटाया गया।') });
       setDeleteId(null);
       await queryClient.invalidateQueries({ queryKey: ['campus-life-lost-found'] });
     } catch {
-      toast.error(tr('Could not delete item.', 'रिकॉर्ड हटाया नहीं जा सका।'));
+      showToast({ type: 'error', title: tr('Could not delete item.', 'रिकॉर्ड हटाया नहीं जा सका।') });
     }
   };
 

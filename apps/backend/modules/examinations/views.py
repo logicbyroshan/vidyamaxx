@@ -123,7 +123,7 @@ class ExaminationCycleListCreateView(APIView):
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
-        qs = ExaminationCycle.objects.for_school(request.school.id).for_branch(branch_id)
+        qs = ExaminationCycle.objects.for_school(request.school.id).for_branch(branch_id).order_by("-start_date")[:100]
         payload = ExaminationCycleSerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
@@ -225,7 +225,11 @@ class StudentExamMarkListCreateView(APIView):
     def get(self, request):
         membership = resolve_user_tenant_context(request, require_school=True)
         branch_id = getattr(getattr(request, "branch", None), "id", None)
-        qs = StudentExamMark.objects.for_school(request.school.id).for_branch(branch_id)
+        qs = (
+            StudentExamMark.objects.for_school(request.school.id)
+            .for_branch(branch_id)
+            .select_related("examination", "student")
+        )
         if is_teacher_only(request):
             scope = get_teacher_subject_scope(request.school, branch_id, membership, request.user)
             include_ct = request.query_params.get("scope") == "analytics"
@@ -236,6 +240,7 @@ class StudentExamMarkListCreateView(APIView):
         adm_no = request.query_params.get("admission_number")
         if adm_no:
             qs = qs.filter(admission_number=adm_no)
+        qs = qs.order_by("-examination__start_date", "class_section_label", "student_name", "subject_name")[:500]
         payload = StudentExamMarkSerializer(qs, many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 

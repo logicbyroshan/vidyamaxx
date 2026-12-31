@@ -260,7 +260,7 @@ def _list_create_master(view, request, model, serializer_cls, code_err):
         qs = model.objects.for_school(request.school.id)
         if request.query_params.get("active_only") in ("true", "1"):
             qs = qs.filter(is_active=True)
-        data = serializer_cls(qs, many=True).data
+        data = serializer_cls(qs[:200], many=True).data
         return Response({"success": True, "data": data, "results": data})
 
     membership = resolve_user_tenant_context(request, require_school=True)
@@ -374,7 +374,7 @@ class ResultFormulaListCreateView(APIView):
 
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
-        qs = ResultFormula.objects.for_school(request.school.id).select_related("result_type")
+        qs = ResultFormula.objects.for_school(request.school.id).select_related("result_type")[:200]
         data = ResultFormulaSerializer(qs, many=True).data
         return Response({"success": True, "data": data, "results": data})
 
@@ -445,7 +445,7 @@ class ExamPaperSchemeListCreateView(APIView):
         cycle = get_object_or_404(
             ExaminationCycle.objects.for_school(request.school.id).for_branch(branch_id), id=pk
         )
-        qs = ExamPaperScheme.objects.for_school(request.school.id).filter(examination=cycle)
+        qs = ExamPaperScheme.objects.for_school(request.school.id).filter(examination=cycle)[:200]
         return Response({"success": True, "results": ExamPaperSchemeSerializer(qs, many=True).data})
 
     def post(self, request, pk):
@@ -520,7 +520,7 @@ class ResultWiseAttendanceView(APIView):
         cls_label = request.query_params.get("class_section")
         if cls_label:
             qs = qs.filter(student__class_section_label__iexact=cls_label)
-        data = ResultWiseAttendanceSerializer(qs, many=True).data
+        data = ResultWiseAttendanceSerializer(qs[:500], many=True).data
         return Response({"success": True, "data": data, "results": data})
 
     @transaction.atomic
@@ -535,6 +535,8 @@ class ResultWiseAttendanceView(APIView):
         entries = request.data.get("entries")
         if not isinstance(entries, list):
             entries = [request.data]
+        if len(entries) > 500:
+            raise ValidationError("A maximum of 500 attendance entries can be submitted per batch.")
         saved = []
         for item in entries:
             stu = get_object_or_404(
@@ -593,7 +595,7 @@ class ExamHealthEntryView(APIView):
         cls_label = request.query_params.get("class_section")
         if cls_label:
             qs = qs.filter(student__class_section_label__iexact=cls_label)
-        data = ExamHealthEntrySerializer(qs, many=True).data
+        data = ExamHealthEntrySerializer(qs[:500], many=True).data
         return Response({"success": True, "data": data, "results": data})
 
     @transaction.atomic
@@ -608,6 +610,8 @@ class ExamHealthEntryView(APIView):
         entries = request.data.get("entries")
         if not isinstance(entries, list):
             entries = [request.data]
+        if len(entries) > 500:
+            raise ValidationError("A maximum of 500 health entries can be submitted per batch.")
         saved = []
         for item in entries:
             stu = get_object_or_404(
@@ -670,7 +674,7 @@ class StudentResultRemarkView(APIView):
         cls_label = request.query_params.get("class_section")
         if cls_label:
             qs = qs.filter(student__class_section_label__iexact=cls_label)
-        data = StudentResultRemarkSerializer(qs, many=True).data
+        data = StudentResultRemarkSerializer(qs[:500], many=True).data
         return Response({"success": True, "data": data, "results": data})
 
     @transaction.atomic
@@ -685,6 +689,8 @@ class StudentResultRemarkView(APIView):
         entries = request.data.get("entries")
         if not isinstance(entries, list):
             entries = [request.data]
+        if len(entries) > 500:
+            raise ValidationError("A maximum of 500 remark entries can be submitted per batch.")
         saved = []
         for item in entries:
             stu = get_object_or_404(
@@ -727,7 +733,7 @@ class ExamDocumentTemplateListCreateView(APIView):
         t_type = request.query_params.get("template_type")
         if t_type:
             qs = qs.filter(template_type=t_type)
-        data = ExamDocumentTemplateSerializer(qs, many=True).data
+        data = ExamDocumentTemplateSerializer(qs[:100], many=True).data
         return Response({"success": True, "data": data, "results": data})
 
     @transaction.atomic
@@ -792,7 +798,7 @@ class ConsolidatedResultRunListCreateView(APIView):
         qs = (
             ConsolidatedResultRun.objects.for_school(request.school.id)
             .for_branch(branch_id)
-            .select_related("result_type", "formula")
+            .select_related("result_type", "formula")[:100]
         )
         data = ConsolidatedResultRunSerializer(qs, many=True).data
         return Response({"success": True, "data": data, "results": data})

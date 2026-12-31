@@ -1,10 +1,15 @@
-import { schoolModuleSettingsPath, useSchoolDisabledModules } from '../lib/schoolModules';
+import {
+  ALWAYS_ENABLED_MODULE_IDS,
+  schoolModuleSettingsPath,
+  useSchoolModuleSettings,
+} from '../lib/schoolModules';
 import * as React from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { Sidebar } from './Sidebar';
 import { portalRedirect, preservePortalView } from './portalRouting';
 import { isMergedModulePath, mergedModuleForView, MERGED_MODULE_VIEWS } from '../lib/mergedModuleViews';
-import { isWorkspaceTargetAllowed } from '../lib/workspaceAccess';
+import { isWorkspaceTargetAllowed, resolvePermissionTarget } from '../lib/workspaceAccess';
+import { useTeacherTasks } from '../hooks/useTeacherTasks';
 import { Header } from './Header';
 import { CommandPalette } from './CommandPalette';
 import { GlobalActionModalHost } from './GlobalActionModalHost';
@@ -48,6 +53,7 @@ import {
 import { endSupportSession } from '../lib/supportSession';
 import {
   API_ENDPOINTS,
+  ROLES,
   formatEffectiveRoleLabels,
   getUserTierLabel,
 } from '@vidyafloww/constants';
@@ -523,7 +529,23 @@ export function AppShell() {
     memberships,
     currentUser?.user_type,
   );
-  const disabledModules = useSchoolDisabledModules(activeMembership?.school_id || currentUser?.active_school_id || 'platform');
+  const moduleScopeId = activeMembership?.school_id || currentUser?.active_school_id || 'platform';
+  const isDemo = effectiveRoles.includes(ROLES.DEMO);
+  const isTeacherOnly =
+    !isDemo &&
+    effectiveRoles.includes(ROLES.TEACHER) &&
+    !effectiveRoles.includes(ROLES.PRINCIPAL) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_EXECUTIVE) &&
+    !effectiveRoles.includes(ROLES.SCHOOL_ADMIN) &&
+    !effectiveRoles.includes(ROLES.PLATFORM_ADMIN) &&
+    !effectiveRoles.includes(ROLES.PLATFORM_EXECUTIVE);
+  const needsModuleSettings = !isDemo && moduleScopeId !== 'platform';
+  const moduleSettingsQuery = useSchoolModuleSettings(moduleScopeId);
+  const teacherTasksState = useTeacherTasks();
+  const isModuleAccessLoading = needsModuleSettings && moduleSettingsQuery.isLoading;
+  const moduleAccessKnown = !needsModuleSettings || moduleSettingsQuery.isSuccess;
+  const disabledModules = isDemo ? [] : (moduleSettingsQuery.data?.disabled ?? []);
+  const resolvedTeacherTasks = teacherTasksState.isError ? {} : teacherTasksState.tasks;
   React.useEffect(() => {
     const isEndUserRole =
       effectiveRoles.length > 0 &&
@@ -587,6 +609,22 @@ export function AppShell() {
     );
   }
 
+  const currentTarget = resolvePermissionTarget(location.pathname, viewParam);
+  const isAlwaysEnabledRoute =
+    isDemo ||
+    ALWAYS_ENABLED_MODULE_IDS.has(currentTarget.moduleId) ||
+    currentTarget.moduleId === 'profile' ||
+    currentTarget.moduleId === 'shortcuts';
+  const isTaskEligibleRoute =
+    currentTarget.cleanRoute === '/finance' ||
+    currentTarget.cleanRoute === '/admissions' ||
+    currentTarget.cleanRoute === '/enquiries' ||
+    currentTarget.cleanRoute === '/calendar' ||
+    currentTarget.cleanRoute === '/timetable';
+  const isAwaitingModuleAccess = !isAlwaysEnabledRoute && isModuleAccessLoading;
+  const isAwaitingTeacherTasks = isTeacherOnly && isTaskEligibleRoute && teacherTasksState.isLoading;
+  const isModuleAccessFailed = !isAlwaysEnabledRoute && needsModuleSettings && !isModuleAccessLoading && !moduleAccessKnown;
+
   const hasRouteAccess = isWorkspaceTargetAllowed(
     location.pathname,
     {
@@ -595,6 +633,8 @@ export function AppShell() {
       disabledModules,
       teacherModules,
       executiveAccess,
+      teacherTasks: resolvedTeacherTasks,
+      moduleAccessKnown,
     },
     { view: viewParam }
   );
@@ -641,9 +681,37 @@ export function AppShell() {
               onSearchClick={() => setIsCommandPaletteOpen(true)}
             />
             <main ref={mainRef} className="flex-1 min-h-0 overflow-hidden min-w-0 bg-background relative flex flex-col">
-              {!hasRouteAccess ? (
+              {isAwaitingModuleAccess || isAwaitingTeacherTasks ? (
                 <div className="flex-1 flex items-center justify-center p-6">
-                  <div className="max-w-md w-full rounded-[4px] border border-border bg-white p-6 text-center space-y-3 shadow-xs">
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {isAwaitingTeacherTasks
+                      ? language === 'hi'
+                        ? 'कार्य अनुमति की पुष्टि हो रही है…'
+                        : 'Checking task access…'
+                      : language === 'hi'
+                        ? 'मॉड्यूल अनुमति की पुष्टि हो रही है…'
+                        : 'Checking module access…'}
+                  </p>
+                </div>
+              ) : isModuleAccessFailed ? (
+                <div className="flex-1 flex items-center justify-center p-6">
+                  <div className="max-w-md w-full rounded-[4px] border border-slate-200 bg-white p-6 text-center space-y-3 shadow-xs">
+                    <p role="alert" className="text-sm font-semibold text-foreground">
+                      {language === 'hi' ? 'मॉड्यूल अनुमति की पुष्टि नहीं हो सकी।' : 'Could not verify module access.'}
+                    </p>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      {language === 'hi'
+                        ? 'सुरक्षा कारणों से यह पृष्ठ सत्यापन होने तक बंद है।'
+                        : 'For security, this workspace remains locked until module access is verified.'}
+                    </p>
+                    <VFButton size="sm" onClick={() => void moduleSettingsQuery.refetch()}>
+                      {language === 'hi' ? 'फिर से कोशिश करें' : 'Try again'}
+                    </VFButton>
+                  </div>
+                </div>
+              ) : !hasRouteAccess ? (
+                <div className="flex-1 flex items-center justify-center p-6">
+                  <div className="max-w-md w-full rounded-[4px] border border-slate-200 bg-white p-6 text-center space-y-3 shadow-xs">
                     <div className="h-11 w-11 mx-auto rounded-[4px] bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center">
                       <ShieldAlert className="h-5 w-5" />
                     </div>

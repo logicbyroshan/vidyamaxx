@@ -32,11 +32,16 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronRight,
   Copy,
+  Download,
+  ExternalLink,
   Eye,
+  FileText,
   LayoutGrid,
   LayoutTemplate,
   List,
+  Lock,
   Mail,
   MessageCircle,
   Phone,
@@ -46,22 +51,24 @@ import {
   Share2,
   SlidersHorizontal,
   Trash2,
+  Upload,
   UserPlus,
 } from 'lucide-react';
-import { toast } from 'sonner';
-import {
-  showCompletionModal,
-  showErrorModal,
-  showRejectionModal,
-} from '../lib/actionModal';
+import { showToast } from '../layouts/ToastContainer';
 import { useGlobalStore } from '../stores/globalStore';
 import { ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { useSchoolModuleSettings } from '../lib/schoolModules';
+import { hasTeacherTask, useTeacherTasks } from '../hooks/useTeacherTasks';
 import { useTranslation } from '../hooks/useTranslation';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
 import {
+  ADMISSION_CATEGORIES,
+  CBSE_ADMISSION_REFERENCE_URL,
+  type AdmissionCategoryId,
   type AdmissionFieldConfig,
+  isDocumentCountersignApplicable,
+  resolveDocumentRequirement,
   useAdmissionsDocumentsConfig,
   useAdmissionsFormConfig,
   useAdmissionsFormDesign,
@@ -115,6 +122,8 @@ type Candidate = {
   applied_grade_label: string;
   applied_class: string | null;
   application_number?: string;
+  admission_number?: string;
+  enrolled_student?: string | null;
   enquiry_number?: string;
   guardian_name?: string;
   primary_guardian_name?: string;
@@ -141,6 +150,39 @@ type Candidate = {
   next_follow_up_date?: string;
   created_at?: string;
 };
+
+type ApplicantDocumentRow = {
+  id: string;
+  application_id: string;
+  document_type: string;
+  verification_status: string;
+  remarks?: string;
+  created_at?: string;
+  stored_file?: {
+    id: string;
+    original_name: string;
+    title: string;
+    content_type?: string;
+    size_bytes?: number;
+    download?: { url?: string } | null;
+  } | null;
+};
+
+type BoundedListResult<T> = { items: T[]; count: number };
+
+function extractBoundedList<T>(response: { data?: unknown }): BoundedListResult<T> {
+  const items = extractApiList<T>(response as never);
+  const raw = response?.data as { count?: unknown } | undefined;
+  const count = typeof raw?.count === 'number' && Number.isFinite(raw.count) ? raw.count : items.length;
+  return { items, count };
+}
+
+function formatShortDate(raw?: string): string {
+  if (!raw) return '—';
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw.slice(0, 10);
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
 
 type Grade = { id: string; name: string; sections: { id: string; name: string }[] };
 type PipelineColumn = 'pending' | 'approved' | 'enrolled';
@@ -237,27 +279,94 @@ function AdmissionsWorkspace({
   const schoolName = activeMembership?.school_name || profileSchoolName || 'AdarshFlow School';
   const effectiveRoles = getEffectiveRoles(activeMembership, memberships);
   const isDemo = effectiveRoles.includes(ROLES.DEMO);
+  const isTeacherTaskOnly =
+    effectiveRoles.includes(ROLES.TEACHER) &&
+    !effectiveRoles.some(
+      (r) =>
+        r === ROLES.PRINCIPAL ||
+        r === ROLES.SCHOOL_EXECUTIVE ||
+        r === ROLES.SCHOOL_ADMIN ||
+        r === ROLES.DEMO ||
+        r === ROLES.PLATFORM_ADMIN ||
+        r === ROLES.PLATFORM_EXECUTIVE,
+    );
+  const teacherTasksState = useTeacherTasks();
+  const canTaskEnquiriesView =
+    !isTeacherTaskOnly || hasTeacherTask(teacherTasksState.tasks, 'admissions.enquiries', 'view');
+  const canTaskEnquiriesCreate =
+    !isTeacherTaskOnly || hasTeacherTask(teacherTasksState.tasks, 'admissions.enquiries', 'create');
+  const canTaskEnquiriesEdit =
+    !isTeacherTaskOnly || hasTeacherTask(teacherTasksState.tasks, 'admissions.enquiries', 'edit');
+  const teacherTasksPending = isTeacherTaskOnly && teacherTasksState.isLoading;
+  const teacherTasksDenied =
+    isTeacherTaskOnly && !teacherTasksState.isLoading && !canTaskEnquiriesView;
+  const allowFullAdmissions = !isTeacherTaskOnly;
+
   const moduleSettingsQuery = useSchoolModuleSettings(schoolId);
   const disabledModules = isDemo ? [] : (moduleSettingsQuery.data?.disabled ?? []);
   const moduleSettingsReady =
     isDemo || authStatus !== 'authenticated' || schoolId === 'platform' || !moduleSettingsQuery.isPending;
-  const admissionsEnabled = moduleSettingsReady && !disabledModules.includes('admissions');
-  const enquiriesEnabled = moduleSettingsReady && !disabledModules.includes('enquiries');
-  const academicsEnabled = moduleSettingsReady && !disabledModules.includes('academics');
+  const admissionsEnabled =
+    moduleSettingsReady && allowFullAdmissions && !disabledModules.includes('admissions');
+  const enquiriesEnabled =
+    moduleSettingsReady &&
+    !disabledModules.includes('enquiries') &&
+    (!isTeacherTaskOnly || (!teacherTasksState.isLoading && canTaskEnquiriesView));
+  const academicsEnabled =
+    moduleSettingsReady && allowFullAdmissions && !disabledModules.includes('academics');
 
-  const [formConfig, setFormConfig, resetFormConfig] = useAdmissionsFormConfig(schoolId, admissionsEnabled);
-  const [docConfig, setDocConfig, resetDocConfig] = useAdmissionsDocumentsConfig(schoolId, admissionsEnabled);
-  const [formDesign, setFormDesign, resetFormDesign] = useAdmissionsFormDesign(schoolId, admissionsEnabled);
+  const handleConfigPersistError = (err: unknown) => {
+    showToast({
+      type: 'error',
+      title: t('Could not save configuration', 'सेटिंग्स सेव नहीं हो सकीं'),
+      description: formatApiError(
+        err,
+        t,
+        t('Saved locally only. Check connection and try again.', 'केवल लोकल में सहेजा गया। कृपया पुनः प्रयास करें।'),
+      ),
+    });
+  };
 
-  const tab: 'applications' | 'enquiries' = mode === 'enquiries' ? 'enquiries' : 'applications';
+  const [formConfig, setFormConfig, resetFormConfig] = useAdmissionsFormConfig(
+    schoolId,
+    admissionsEnabled,
+    handleConfigPersistError,
+  );
+  const [docConfig, setDocConfig, resetDocConfig] = useAdmissionsDocumentsConfig(
+    schoolId,
+    admissionsEnabled,
+    handleConfigPersistError,
+  );
+  const [formDesign, setFormDesign, resetFormDesign] = useAdmissionsFormDesign(
+    schoolId,
+    admissionsEnabled,
+    handleConfigPersistError,
+  );
+
+  const activeMode: AdmissionsViewMode = isTeacherTaskOnly ? 'enquiries' : mode;
+  const tab: 'applications' | 'enquiries' = activeMode === 'enquiries' ? 'enquiries' : 'applications';
   const [viewMode, setViewMode] = useState<'pipeline' | 'designer' | 'apply'>(
-    mode === 'designer' ? 'designer' : mode === 'apply' ? 'apply' : 'pipeline'
+    isTeacherTaskOnly
+      ? 'pipeline'
+      : activeMode === 'designer'
+        ? 'designer'
+        : activeMode === 'apply'
+          ? 'apply'
+          : 'pipeline',
   );
   const [applyStep, setApplyStep] = useState<number>(0);
   useEffect(() => {
-    setViewMode(mode === 'designer' ? 'designer' : mode === 'apply' ? 'apply' : 'pipeline');
-    if (mode === 'apply') setApplyStep(0);
-  }, [mode]);
+    setViewMode(
+      isTeacherTaskOnly
+        ? 'pipeline'
+        : activeMode === 'designer'
+          ? 'designer'
+          : activeMode === 'apply'
+            ? 'apply'
+            : 'pipeline',
+    );
+    if (!isTeacherTaskOnly && activeMode === 'apply') setApplyStep(0);
+  }, [activeMode, isTeacherTaskOnly]);
   const [appStageFilter, setAppStageFilter] = useState<'all' | PipelineColumn>('all');
   const [draggedEnquiryId, setDraggedEnquiryId] = useState<string | null>(null);
   const [dragOverEnquiryStage, setDragOverEnquiryStage] = useState<EnquiryStage | null>(null);
@@ -272,6 +381,8 @@ function AdmissionsWorkspace({
   const [returnToMode, setReturnToMode] = useState<'create' | null>(null);
   const [createMode, setCreateMode] = useState<'application' | 'enquiry'>('application');
   const [convertingEnquiryId, setConvertingEnquiryId] = useState<string | null>(null);
+  const [convertingEnquiryNumber, setConvertingEnquiryNumber] = useState<string | null>(null);
+  const [admissionCategory, setAdmissionCategory] = useState<AdmissionCategoryId>('fresh');
   const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
   const [selectedEnquiry, setSelectedEnquiry] = useState<Candidate | null>(null);
   const [enquiryNotesDraft, setEnquiryNotesDraft] = useState('');
@@ -292,6 +403,11 @@ function AdmissionsWorkspace({
   const [houseName, setHouseName] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
 
+  // Applicant document upload state (inside detail drawer)
+  const [uploadDocType, setUploadDocType] = useState<string>('birth_cert');
+  const [uploadDocRemarks, setUploadDocRemarks] = useState<string>('');
+  const uploadDocInputRef = useRef<HTMLInputElement | null>(null);
+
   // Confirmation modal (Approve / Enroll)
   const [confirmAction, setConfirmAction] = useState<{
     url: string;
@@ -307,7 +423,9 @@ function AdmissionsWorkspace({
     retry: false,
     gcTime: 0,
     queryFn: async ({ signal }) =>
-      extractApiList<Candidate>(await apiClient.get('/admissions/applications/', { signal })),
+      extractBoundedList<Candidate>(
+        await apiClient.get('/admissions/applications/', { params: { page_size: 100 }, signal }),
+      ),
   });
 
   const enquiriesQuery = useQuery({
@@ -316,7 +434,9 @@ function AdmissionsWorkspace({
     retry: false,
     gcTime: 0,
     queryFn: async ({ signal }) =>
-      extractApiList<Candidate>(await apiClient.get('/admissions/enquiries/', { signal })),
+      extractBoundedList<Candidate>(
+        await apiClient.get('/admissions/enquiries/', { params: { page_size: 100 }, signal }),
+      ),
   });
 
   const gradesQuery = useQuery({
@@ -324,20 +444,89 @@ function AdmissionsWorkspace({
     enabled: academicsEnabled && (admissionsEnabled || enquiriesEnabled),
     retry: false,
     queryFn: async ({ signal }) =>
-      extractApiList<Grade>(await apiClient.get('/academics/classes/', { signal })),
+      extractApiList<Grade>(
+        await apiClient.get('/academics/classes/', { params: { page_size: 100 }, signal }),
+      ),
+  });
+
+  const appDocsQuery = useQuery({
+    queryKey: ['/admissions/applications/documents/', selectedCandidate?.id ?? null, ...scope],
+    enabled: admissionsEnabled && drawerMode === 'detail' && Boolean(selectedCandidate?.id),
+    retry: false,
+    gcTime: 0,
+    queryFn: async ({ signal }) =>
+      extractBoundedList<ApplicantDocumentRow>(
+        await apiClient.get(`/admissions/applications/${selectedCandidate!.id}/documents/`, {
+          signal,
+        }),
+      ),
+  });
+
+  const uploadDocMutation = useMutation({
+    mutationFn: async ({
+      applicationId,
+      file,
+      documentType,
+      remarks,
+    }: {
+      applicationId: string;
+      file: File;
+      documentType: string;
+      remarks: string;
+    }) => {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('document_type', documentType);
+      fd.append('category', 'document');
+      if (remarks.trim()) fd.append('remarks', remarks.trim());
+      return apiClient.post(`/admissions/applications/${applicationId}/documents/`, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+    },
+    onSuccess: async () => {
+      setUploadDocRemarks('');
+      if (uploadDocInputRef.current) uploadDocInputRef.current.value = '';
+      setActionError(null);
+      showToast({
+        type: 'success',
+        title: t('Document uploaded', 'दस्तावेज़ अपलोड हो गया'),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ['/admissions/applications/documents/', selectedCandidate?.id ?? null, ...scope],
+      });
+    },
+    onError: (err) => {
+      if (uploadDocInputRef.current) uploadDocInputRef.current.value = '';
+      const msg = formatApiError(
+        err,
+        t,
+        t('Document upload failed. Check file type and size.', 'दस्तावेज़ अपलोड नहीं हो सका।'),
+      );
+      setActionError(msg);
+      showToast({
+        type: 'error',
+        title: t('Upload failed', 'अपलोड असफल रहा'),
+        description: msg,
+      });
+    },
   });
 
   const refreshAll = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['/admissions/applications/', ...scope] }),
-      queryClient.invalidateQueries({ queryKey: ['/admissions/enquiries/', ...scope] }),
-    ]);
+    const tasks: Array<Promise<unknown>> = [];
+    if (allowFullAdmissions) {
+      tasks.push(queryClient.invalidateQueries({ queryKey: ['/admissions/applications/', ...scope] }));
+    }
+    if (enquiriesEnabled) {
+      tasks.push(queryClient.invalidateQueries({ queryKey: ['/admissions/enquiries/', ...scope] }));
+    }
+    await Promise.all(tasks);
   };
 
   const closeDrawer = () => {
     setDrawerMode(null);
     setReturnToMode(null);
     setConvertingEnquiryId(null);
+    setConvertingEnquiryNumber(null);
     setFormError(null);
     setActionError(null);
   };
@@ -361,6 +550,8 @@ function AdmissionsWorkspace({
       setInitialFormValues({});
       setPhotoPreview('');
       setCheckedDocs([]);
+      setConvertingEnquiryId(null);
+      setConvertingEnquiryNumber(null);
     },
   });
 
@@ -410,40 +601,49 @@ function AdmissionsWorkspace({
       setFormError(null);
       const isApp = createMode === 'application';
       const candidateName = String(formValues.candidate_name || formValues.first_name || '').trim() || '—';
-      const gradeLabel = String(formValues.applied_grade_label || formValues.grade || '').trim();
+      const gradeLabel =
+        gradesQuery.data?.find((g) => g.id === formValues.applied_class)?.name ||
+        String(formValues.applied_grade_label || '').trim();
+      const wasConversion = isApp && Boolean(convertingEnquiryId);
+      const convRef = convertingEnquiryNumber;
       closeDrawer();
       if (isApp && viewMode === 'apply') {
         setViewMode('pipeline');
         navigate({ to: '/admissions', search: { view: 'applications' } as never });
       }
       if (result?.photoWarning) {
-        toast.warning(
-          t(
-            'Application saved, but photo upload could not complete. Upload it from application details.',
-            'आवेदन सहेजा गया, लेकिन फ़ोटो अपलोड नहीं हो सकी।',
+        showToast({
+          type: 'warning',
+          title: t('Application saved (photo skipped)', 'आवेदन सेव हुआ (फ़ोटो अपलोड शेष)'),
+          description: t(
+            'Upload the student photograph from application details.',
+            'आवेदन विवरण से छात्र फ़ोटो अपलोड करें।',
           ),
-        );
+        });
       }
-      showCompletionModal({
-        title: isApp
-          ? t('Admission Application Submitted', 'प्रवेश आवेदन जमा हो गया')
-          : t('Enquiry Logged Successfully', 'पूछताछ दर्ज हो गई'),
-        description: isApp
-          ? t('The new admission application has been recorded and is ready for review.', 'नया प्रवेश आवेदन सफलतापूर्वक दर्ज कर लिया गया है।')
-          : t('The new enquiry lead has been added to Step 1 of the enquiry funnel.', 'नई पूछताछ सफलतापूर्वक फ़नल के चरण 1 में जोड़ दी गई है।'),
-        details: [
-          { label: t('Candidate', 'आवेदक'), value: candidateName },
-          ...(gradeLabel ? [{ label: t('Class', 'कक्षा'), value: gradeLabel }] : []),
-          { label: t('Stage', 'चरण'), value: isApp ? t('Pending Review', 'समीक्षा लंबित') : t('1. New Enquiry', '1. नई पूछताछ') },
-        ],
+      showToast({
+        type: 'success',
+        title: wasConversion
+          ? t('Enquiry converted to application', 'पूछताछ प्रवेश आवेदन में बदली')
+          : isApp
+            ? t('Admission application submitted', 'प्रवेश आवेदन जमा हो गया')
+            : t('Enquiry logged', 'पूछताछ दर्ज हो गई'),
+        description: [
+          candidateName,
+          gradeLabel || null,
+          wasConversion && convRef ? convRef : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
       });
       await refreshAll();
     },
     onError: (err) => {
       const msg = formatApiError(err, t, t('Could not save record.', 'रिकॉर्ड सेव नहीं हो सका।'));
       setFormError(msg);
-      showErrorModal({
-        title: t('Submission Failed', 'सेव नहीं हो सका'),
+      showToast({
+        type: 'error',
+        title: t('Could not save record', 'सेव नहीं हो सका'),
         description: msg,
       });
     },
@@ -473,32 +673,20 @@ function AdmissionsWorkspace({
         setEnquiryNextDateDraft(updated.next_follow_up_date || '');
       }
       if (vars.payload.status === 'CLOSED') {
-        showRejectionModal({
-          title: t('Enquiry Lead Closed', 'पूछताछ लीड बंद कर दी गई'),
-          description: t('This enquiry has been marked as closed and removed from the active funnel steps.', 'इस पूछताछ को बंद चिह्नित कर सक्रिय फ़नल से हटा दिया गया है।'),
-          details: updated
-            ? [
-                { label: t('Candidate', 'आवेदक'), value: updated.candidate_name },
-                ...(updated.enquiry_number ? [{ label: t('Enquiry No.', 'क्रमांक'), value: updated.enquiry_number, mono: true }] : []),
-                { label: t('Status', 'स्थिति'), value: t('Closed', 'बंद') },
-              ]
+        showToast({
+          type: 'warning',
+          title: t('Enquiry lead closed', 'पूछताछ लीड बंद की गई'),
+          description: updated
+            ? [updated.candidate_name, updated.enquiry_number].filter(Boolean).join(' · ')
             : undefined,
         });
       } else {
-        showCompletionModal({
-          title: t('Enquiry Updated', 'पूछताछ फ़नल अपडेट हो गया'),
-          description: t('The enquiry funnel stage and follow-up details have been saved.', 'पूछताछ फ़नल चरण व फ़ॉलो-अप विवरण सहेजे गए हैं।'),
-          details: updated
-            ? [
-                { label: t('Candidate', 'आवेदक'), value: updated.candidate_name },
-                {
-                  label: t('Current Step', 'वर्तमान चरण'),
-                  value: (() => {
-                    const meta = ENQUIRY_STATUS_META[normalizeEnquiryStatus(updated.status)];
-                    return hi ? meta.labelHi : meta.labelEn;
-                  })(),
-                },
-              ]
+        const meta = updated ? ENQUIRY_STATUS_META[normalizeEnquiryStatus(updated.status)] : null;
+        showToast({
+          type: 'success',
+          title: t('Enquiry updated', 'पूछताछ अपडेट हो गई'),
+          description: updated
+            ? `${updated.candidate_name}${meta ? ` · ${hi ? meta.labelHi : meta.labelEn}` : ''}`
             : undefined,
         });
       }
@@ -508,8 +696,9 @@ function AdmissionsWorkspace({
       setConfirmAction(null);
       const msg = formatApiError(err, t, t('Could not update enquiry.', 'पूछताछ अपडेट नहीं हो सकी।'));
       setActionError(msg);
-      showErrorModal({
-        title: t('Update Rejected', 'अपडेट असफल रहा'),
+      showToast({
+        type: 'error',
+        title: t('Enquiry update failed', 'अपडेट असफल रहा'),
         description: msg,
       });
     },
@@ -525,16 +714,12 @@ function AdmissionsWorkspace({
       setConfirmAction(null);
       setActionError(null);
       closeDrawer();
-      showCompletionModal({
+      showToast({
+        type: 'success',
         title: isEnroll
-          ? t('Student Enrolled Successfully', 'छात्र सफलतापूर्वक नामांकित हुआ')
-          : t('Application Approved', 'आवेदन स्वीकृत हो गया'),
-        description: isEnroll
-          ? t('The student record has been created and added to the enrolled roster.', 'छात्र रिकॉर्ड बनाकर नामांकित सूची में जोड़ दिया गया है।')
-          : t('The application has been approved and is ready for final enrollment.', 'आवेदन स्वीकृत कर लिया गया है और अब नामांकन के लिए तैयार है।'),
-        details: targetName
-          ? [{ label: t('Details', 'विवरण'), value: targetName }]
-          : undefined,
+          ? t('Student enrolled', 'छात्र नामांकित हो गया')
+          : t('Application approved', 'आवेदन स्वीकृत हो गया'),
+        description: targetName || undefined,
       });
       await refreshAll();
     },
@@ -542,8 +727,9 @@ function AdmissionsWorkspace({
       setConfirmAction(null);
       const msg = formatApiError(err, t, t('Stage action failed.', 'यह कार्रवाई पूर्ण नहीं हो सकी।'));
       setActionError(msg);
-      showErrorModal({
-        title: t('Action Failed', 'कार्रवाई पूर्ण नहीं हो सकी'),
+      showToast({
+        type: 'error',
+        title: t('Action failed', 'कार्रवाई पूर्ण नहीं हो सकी'),
         description: msg,
       });
     },
@@ -552,9 +738,13 @@ function AdmissionsWorkspace({
   const setVal = (key: string, val: string) =>
     setFormValues((prev) => ({ ...prev, [key]: val }));
 
-  const openCreateDrawer = (mode: 'application' | 'enquiry', seed?: Candidate) => {
-    setCreateMode(mode);
-    setConvertingEnquiryId(mode === 'application' && seed?.id ? seed.id : null);
+  const openCreateDrawer = (createTarget: 'application' | 'enquiry', seed?: Candidate) => {
+    if (createTarget === 'application' && !allowFullAdmissions) return;
+    if (createTarget === 'enquiry' && !canTaskEnquiriesCreate) return;
+    setCreateMode(createTarget);
+    setConvertingEnquiryId(createTarget === 'application' && seed?.id ? seed.id : null);
+    setConvertingEnquiryNumber(createTarget === 'application' && seed?.enquiry_number ? seed.enquiry_number : null);
+    setAdmissionCategory('fresh');
     setFormError(null);
     setReturnToMode(null);
     const defaultSession = sessions.find((s) => s.is_current)?.id ?? sessions[0]?.id ?? '';
@@ -585,7 +775,7 @@ function AdmissionsWorkspace({
     setPhotoPreview('');
     setCheckedDocs([]);
     setApplyStep(0);
-    if (mode === 'application') {
+    if (createTarget === 'application') {
       setDrawerMode(null);
       setViewMode('apply');
       return;
@@ -604,6 +794,11 @@ function AdmissionsWorkspace({
     setReturnToMode(null);
     setAdmissionNumber('');
     setHouseName('');
+    setUploadDocRemarks('');
+    if (docConfig.length > 0) {
+      const firstEnabled = docConfig.find((d) => d.enabled) ?? docConfig[0];
+      if (firstEnabled) setUploadDocType(firstEnabled.key);
+    }
     const matchedGrade = gradesQuery.data?.find(
       (g) => g.id === row.applied_class || g.name === row.applied_grade_label,
     );
@@ -625,7 +820,10 @@ function AdmissionsWorkspace({
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) {
-      toast.error(t('Photo must be under 2 MB.', 'फ़ोटो 2 MB से कम होनी चाहिए।'));
+      showToast({
+        type: 'error',
+        title: t('Photo must be under 2 MB.', 'फ़ोटो 2 MB से कम होनी चाहिए।'),
+      });
       return;
     }
     const reader = new FileReader();
@@ -641,35 +839,77 @@ function AdmissionsWorkspace({
   );
   const enabledDocuments = useMemo(() => docConfig.filter((d) => d.enabled), [docConfig]);
 
+  const categoryDocuments = useMemo(
+    () =>
+      enabledDocuments
+        .map((doc) => ({
+          doc,
+          status: resolveDocumentRequirement(doc, admissionCategory),
+          showCountersign: isDocumentCountersignApplicable(doc, admissionCategory),
+        }))
+        .filter((entry) => entry.status !== 'not_applicable'),
+    [enabledDocuments, admissionCategory],
+  );
+
+  const validateSingleField = (f: AdmissionFieldConfig): string | null => {
+    if (f.type === 'photo') {
+      if (f.required && !photoPreview) {
+        return t('Student photograph is required.', 'छात्र फ़ोटो आवश्यक है।');
+      }
+      return null;
+    }
+    const val = (formValues[f.key] ?? '').trim();
+    const isAutoSequenceField = f.key === 'application_number' || f.key === 'enquiry_number';
+    if (f.required && !isAutoSequenceField && !val) {
+      return `${hi ? f.labelHi : f.label} ${t('is required.', 'आवश्यक है।')}`;
+    }
+    if (f.type === 'tel' && val && !/^[+\d\s()-]{7,25}$/.test(val)) {
+      return t('Enter a valid phone number.', 'मान्य फ़ोन नंबर दर्ज करें।');
+    }
+    if (f.type === 'email' && val && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+      return t('Enter a valid email address.', 'मान्य ईमेल पता दर्ज करें।');
+    }
+    return null;
+  };
+
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (createMode === 'application' && !allowFullAdmissions) return;
+    if (createMode === 'enquiry' && !canTaskEnquiriesCreate) return;
     setFormError(null);
 
     for (const f of activeFormFields) {
-      if (f.type === 'photo') {
-        if (f.required && !photoPreview) {
-          return setFormError(t('Student photograph is required.', 'छात्र फ़ोटो आवश्यक है।'));
+      const err = validateSingleField(f);
+      if (err) {
+        if (createMode === 'application' && viewMode === 'apply') {
+          const stepIndex =
+            f.section === 'candidate'
+              ? 0
+              : f.section === 'guardian'
+                ? 1
+                : f.section === 'academic' || f.section === 'address'
+                  ? 2
+                  : 3;
+          setApplyStep(stepIndex);
         }
-        continue;
-      }
-      const val = (formValues[f.key] ?? '').trim();
-      const isAutoSequenceField = f.key === 'application_number' || f.key === 'enquiry_number';
-      if (f.required && !isAutoSequenceField && !val) {
-        return setFormError(`${hi ? f.labelHi : f.label} ${t('is required.', 'आवश्यक है।')}`);
-      }
-      if (f.type === 'tel' && val && !/^[+\d\s()-]{7,25}$/.test(val)) {
-        return setFormError(t('Enter a valid phone number.', 'मान्य फ़ोन नंबर दर्ज करें।'));
+        return setFormError(err);
       }
     }
 
     if (createMode === 'application') {
-      const missingDocs = enabledDocuments.filter((d) => d.required && !checkedDocs.includes(d.key));
+      const missingDocs = categoryDocuments
+        .filter((entry) => entry.status === 'required' && !checkedDocs.includes(entry.doc.key))
+        .map((entry) => entry.doc);
       if (missingDocs.length > 0) {
-        return setFormError(
-          `${t('Required document(s) missing:', 'अनिवार्य दस्तावेज़ शेष हैं:')} ${missingDocs
-            .map((d) => (hi ? d.labelHi : d.label))
-            .join(', ')}`,
-        );
+        const msg = `${t('Required document(s) missing:', 'अनिवार्य दस्तावेज़ शेष हैं:')} ${missingDocs
+          .map((d) => (hi ? d.labelHi : d.label))
+          .join(', ')}`;
+        showToast({
+          type: 'error',
+          title: t('Missing required documents', 'अनिवार्य दस्तावेज़ शेष हैं'),
+          description: msg,
+        });
+        return setFormError(msg);
       }
     }
 
@@ -689,11 +929,17 @@ function AdmissionsWorkspace({
       if (gradeObj) payload.applied_grade_label = gradeObj.name;
       if (!payload.gender) payload.gender = 'female';
       if (!payload.primary_guardian_relation) payload.primary_guardian_relation = 'father';
+      const catMeta = ADMISSION_CATEGORIES.find((c) => c.id === admissionCategory);
+      if (catMeta) {
+        extraLines.push(`Admission Category: ${catMeta.label}`);
+      }
       if (checkedDocs.length > 0) {
-        const labels = enabledDocuments
-          .filter((d) => checkedDocs.includes(d.key))
-          .map((d) => d.label);
-        extraLines.push(`Documents Verified: ${labels.join(', ')}`);
+        const labels = categoryDocuments
+          .filter((entry) => checkedDocs.includes(entry.doc.key))
+          .map((entry) => entry.doc.label);
+        if (labels.length > 0) {
+          extraLines.push(`Documents Verified: ${labels.join(', ')}`);
+        }
       }
       if (extraLines.length > 0) {
         const existing = String(payload.decision_remarks || '').trim();
@@ -719,10 +965,11 @@ function AdmissionsWorkspace({
   // Reset auto-open guard when mode changes so Overview quick actions always open the drawer cleanly
   useEffect(() => {
     autoOpenedFromUrlRef.current = false;
-  }, [mode]);
+  }, [activeMode]);
 
   // Support shared direct form URLs: /admissions?action=apply or ?action=new-enquiry
   useEffect(() => {
+    if (isTeacherTaskOnly) return;
     if (autoOpenedFromUrlRef.current || typeof window === 'undefined') return;
     if (!gradesQuery.isSuccess) return;
     const params = new URLSearchParams(window.location.search);
@@ -734,7 +981,7 @@ function AdmissionsWorkspace({
       autoOpenedFromUrlRef.current = true;
       openCreateDrawer('enquiry');
     }
-  }, [gradesQuery.isSuccess, mode]);
+  }, [gradesQuery.isSuccess, activeMode, isTeacherTaskOnly]);
 
   // Official Blank Printable A4 Admission Form driven by Form Designer templates & 1/2 page mode
   const handlePrintAdmissionForm = () => {
@@ -756,11 +1003,15 @@ function AdmissionsWorkspace({
 
   const shareMessage = useMemo(() => {
     const reqDocs = enabledDocuments
-      .filter((d) => d.required)
+      .filter((d) => d.required || d.requirement === 'required')
+      .map((d) => `- ${hi ? d.labelHi : d.label}`)
+      .join('\n');
+    const condDocs = enabledDocuments
+      .filter((d) => !d.required && d.requirement === 'conditional')
       .map((d) => `- ${hi ? d.labelHi : d.label}`)
       .join('\n');
     const optDocs = enabledDocuments
-      .filter((d) => !d.required)
+      .filter((d) => !d.required && d.requirement !== 'conditional' && d.requirement !== 'required')
       .map((d) => `- ${hi ? d.labelHi : d.label}`)
       .join('\n');
     return [
@@ -770,10 +1021,14 @@ function AdmissionsWorkspace({
       reqDocs
         ? `${t('Required Documents:', 'अनिवार्य दस्तावेज़:')}\n${reqDocs}`
         : null,
+      condDocs
+        ? `${t('Conditional Documents (Transfer / Mid-Term / Board Change):', 'शर्तीय दस्तावेज़ (स्थानांतरण / मध्य-सत्र / बोर्ड परिवर्तन):')}\n${condDocs}`
+        : null,
       optDocs
         ? `${t('Optional Documents:', 'वैकल्पिक दस्तावेज़:')}\n${optDocs}`
         : null,
       '',
+      `${t('CBSE Reference:', 'CBSE संदर्भ:')} ${CBSE_ADMISSION_REFERENCE_URL}`,
       `${t('Admission Form Link:', 'प्रवेश फ़ॉर्म लिंक:')} ${shareUrl}`,
     ]
       .filter((x) => x !== null)
@@ -784,19 +1039,26 @@ function AdmissionsWorkspace({
     try {
       await navigator.clipboard.writeText(text);
       setCopiedKey(key);
-      toast.success(
-        key === 'link'
-          ? t('Form link copied', 'फ़ॉर्म लिंक कॉपी हो गया')
-          : t('Share message copied', 'संदेश कॉपी हो गया'),
-      );
+      showToast({
+        type: 'success',
+        title:
+          key === 'link'
+            ? t('Form link copied', 'फ़ॉर्म लिंक कॉपी हो गया')
+            : t('Share message copied', 'संदेश कॉपी हो गया'),
+      });
       window.setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1800);
     } catch {
-      toast.error(t('Could not copy to clipboard', 'कॉपी नहीं हो सका'));
+      showToast({
+        type: 'error',
+        title: t('Could not copy to clipboard', 'कॉपी नहीं हो सका'),
+      });
     }
   };
 
-  const apps = appsQuery.data ?? [];
-  const enquiries = enquiriesQuery.data ?? [];
+  const apps = appsQuery.data?.items ?? [];
+  const appsTotalCount = appsQuery.data?.count ?? apps.length;
+  const enquiries = enquiriesQuery.data?.items ?? [];
+  const enquiriesTotalCount = enquiriesQuery.data?.count ?? enquiries.length;
 
   const q = search.trim().toLowerCase();
   const filteredApps = useMemo(() => {
@@ -893,7 +1155,7 @@ function AdmissionsWorkspace({
 
     if (f.type === 'photo') {
       return (
-        <div key={f.key} className="sm:col-span-2 lg:col-span-3 flex items-center gap-3 p-2 rounded-[4px] border border-border bg-slate-50/60">
+        <div key={f.key} className="col-span-full flex items-center gap-3 p-2.5 rounded-[4px] border border-border bg-slate-50/60">
           <div className="h-16 w-14 rounded-[4px] border border-dashed border-slate-300 bg-white overflow-hidden flex items-center justify-center shrink-0">
             {photoPreview ? (
               <img src={photoPreview} alt="Candidate" className="h-full w-full object-cover" />
@@ -950,6 +1212,24 @@ function AdmissionsWorkspace({
           options={[
             { value: '', label: t('Select session', 'सत्र चुनें') },
             ...sessions.map((s) => ({ value: s.id, label: s.name })),
+          ]}
+        />
+      );
+    }
+
+    if (f.key === 'applied_grade_label' && (gradesQuery.data?.length ?? 0) > 0) {
+      const gradeNames = (gradesQuery.data ?? []).map((g) => g.name);
+      const hasCurrent = !value || gradeNames.includes(value);
+      return (
+        <VFSelect
+          key={f.key}
+          label={label}
+          value={value}
+          onChange={(e) => setVal(f.key, String(e.target.value))}
+          options={[
+            { value: '', label: t('Select class', 'कक्षा चुनें') },
+            ...gradeNames.map((name) => ({ value: name, label: name })),
+            ...(!hasCurrent ? [{ value, label: value }] : []),
           ]}
         />
       );
@@ -1070,7 +1350,22 @@ function AdmissionsWorkspace({
 
   return (
     <VFPageContainer className="overflow-hidden">
-      {mode === 'overview' && viewMode !== 'designer' ? (
+      {teacherTasksPending ? (
+        <div className="rounded-[4px] border border-slate-200 bg-white p-3">
+          <VFLoadingTable rows={5} cols={6} />
+        </div>
+      ) : teacherTasksDenied ? (
+        <div className="rounded-[4px] border border-slate-200 bg-white p-6">
+          <VFEmptyState
+            icon={<Lock className="h-5 w-5" />}
+            title={t('Access Restricted', 'पहुँच प्रतिबंधित')}
+            description={t(
+              'You do not have the Admission Enquiries task assigned for this branch. Ask your Principal or Executive to grant access.',
+              'इस शाखा के लिए आपको प्रवेश पूछताछ कार्य नहीं दिया गया है। कृपया अपने प्राचार्य या एग्ज़ीक्यूटिव से संपर्क करें।',
+            )}
+          />
+        </div>
+      ) : activeMode === 'overview' && viewMode !== 'designer' ? (
         <AdmissionsOverviewView
           applications={apps}
           enquiries={enquiries}
@@ -1093,33 +1388,33 @@ function AdmissionsWorkspace({
             navigate({ to: '/admissions', search: { view: 'reports' } as never })
           }
         />
-      ) : mode === 'reports' && viewMode !== 'designer' ? (
+      ) : activeMode === 'reports' && viewMode !== 'designer' ? (
         <AdmissionsReportsView applications={apps} enquiries={enquiries} />
-      ) : mode === 'configure' && viewMode !== 'designer' ? (
+      ) : activeMode === 'configure' && viewMode !== 'designer' ? (
         <>
           <VFPageToolbar>
-            <div className="min-w-0">
-              <h2 className="text-sm font-bold text-foreground truncate">
-                {t('Configure Admission Form Fields', 'प्रवेश फ़ॉर्म फ़ील्ड्स सेट करें')}
-              </h2>
-              <p className="text-[11px] text-muted-foreground truncate">
-                {t(
-                  'Every enabled field, custom field, and required document here is automatically reused inside Form Designer and the Admission Form.',
-                  'यहाँ सक्रिय हर फ़ील्ड, कस्टम फ़ील्ड और दस्तावेज़ स्वतः फ़ॉर्म डिज़ाइनर और प्रवेश फ़ॉर्म में उपलब्ध रहेंगे।',
-                )}
-              </p>
-            </div>
+            <h2 className="text-sm font-bold text-foreground truncate">
+              {t('Form Fields & CBSE Documents', 'फ़ॉर्म फ़ील्ड व CBSE दस्तावेज़')}
+            </h2>
             <div className="flex items-center gap-2 shrink-0">
               <VFButton
                 size="sm"
                 variant="outline"
                 className="h-8 rounded-[4px]"
-                onClick={() => {
-                  resetFormConfig();
-                  resetDocConfig();
+                onClick={async () => {
+                  const [okFields, okDocs] = await Promise.all([
+                    resetFormConfig(),
+                    resetDocConfig(),
+                  ]);
+                  if (okFields && okDocs) {
+                    showToast({
+                      type: 'info',
+                      title: t('Defaults restored', 'डिफ़ॉल्ट सेटिंग्स पुनर्स्थापित'),
+                    });
+                  }
                 }}
               >
-                {t('Reset Defaults', 'डिफ़ॉल्ट रीसेट')}
+                {t('Reset Defaults', 'रीसेट')}
               </VFButton>
               <VFButton
                 size="sm"
@@ -1129,7 +1424,7 @@ function AdmissionsWorkspace({
                   navigate({ to: '/admissions', search: { view: 'designer' } as never })
                 }
               >
-                {t('Open Form Designer', 'फ़ॉर्म डिज़ाइनर खोलें')}
+                {t('Form Designer', 'फ़ॉर्म डिज़ाइनर')}
               </VFButton>
             </div>
           </VFPageToolbar>
@@ -1156,9 +1451,14 @@ function AdmissionsWorkspace({
           onSaveFields={setFormConfig}
           documents={docConfig}
           onSaveDocuments={setDocConfig}
-          onResetFieldsAndDocs={() => {
-            resetFormConfig();
-            resetDocConfig();
+          onResetFieldsAndDocs={async () => {
+            const [okFields, okDocs] = await Promise.all([resetFormConfig(), resetDocConfig()]);
+            if (okFields && okDocs) {
+              showToast({
+                type: 'info',
+                title: t('Defaults restored', 'डिफ़ॉल्ट सेटिंग्स पुनर्स्थापित'),
+              });
+            }
           }}
           onConfigureFields={() =>
             navigate({ to: '/admissions', search: { view: 'configure' } as never })
@@ -1173,25 +1473,21 @@ function AdmissionsWorkspace({
           {
             key: 'candidate',
             title: t('Candidate', 'आवेदक'),
-            subtitle: t('Basic student details & photo', 'विद्यार्थी का विवरण व फ़ोटो'),
             sections: ['candidate'] as Array<AdmissionFieldConfig['section']>,
           },
           {
             key: 'guardian',
             title: t('Guardian', 'अभिभावक'),
-            subtitle: t('Parent / guardian contact details', 'अभिभावक संपर्क विवरण'),
             sections: ['guardian'] as Array<AdmissionFieldConfig['section']>,
           },
           {
             key: 'academic',
             title: t('Academic & Address', 'शैक्षणिक व पता'),
-            subtitle: t('Session, class & residential details', 'सत्र, कक्षा एवं पता'),
             sections: ['academic', 'address'] as Array<AdmissionFieldConfig['section']>,
           },
           {
             key: 'documents',
             title: t('Documents & Review', 'दस्तावेज़ व समीक्षा'),
-            subtitle: t('Checklist, extra fields & submit', 'दस्तावेज़ जांच व जमा करें'),
             sections: ['custom'] as Array<AdmissionFieldConfig['section']>,
           },
         ];
@@ -1208,27 +1504,23 @@ function AdmissionsWorkspace({
           );
         const currentStepFields = getStepFields(safeStep);
 
-        const validateCurrentStep = (): boolean => {
-          setFormError(null);
-          for (const f of currentStepFields) {
-            if (f.type === 'photo') {
-              if (f.required && !photoPreview) {
-                setFormError(t('Student photograph is required.', 'छात्र फ़ोटो आवश्यक है।'));
-                return false;
-              }
-              continue;
-            }
-            const val = (formValues[f.key] ?? '').trim();
-            if (f.required && !val) {
-              setFormError(`${hi ? f.labelHi : f.label} ${t('is required.', 'आवश्यक है।')}`);
-              return false;
-            }
-            if (f.type === 'tel' && val && !/^[+\d\s()-]{7,25}$/.test(val)) {
-              setFormError(t('Enter a valid phone number.', 'मान्य फ़ोन नंबर दर्ज करें।'));
+        const validateStep = (stepIdx: number): boolean => {
+          for (const f of getStepFields(stepIdx)) {
+            const err = validateSingleField(f);
+            if (err) {
+              setFormError(err);
               return false;
             }
           }
+          setFormError(null);
           return true;
+        };
+
+        const validateUpToStep = (targetIdx: number): number | null => {
+          for (let i = 0; i < targetIdx; i++) {
+            if (!validateStep(i)) return i;
+          }
+          return null;
         };
 
         const isLastStep = safeStep === applySteps.length - 1;
@@ -1238,16 +1530,20 @@ function AdmissionsWorkspace({
           '—';
         const selectedSessionLabel =
           sessions.find((s) => s.id === formValues.academic_session)?.name || activeSession;
+        const requiredDocsForCat = categoryDocuments.filter((entry) => entry.status === 'required');
+        const checkedInCategoryCount = categoryDocuments.filter((entry) =>
+          checkedDocs.includes(entry.doc.key),
+        ).length;
 
         return (
           <>
-            {/* Clean Minimal Header Bar (Configure stays in its own sidebar module) */}
+            {/* Minimal Single-Row Header */}
             <VFPageToolbar>
               <div className="flex items-center gap-2 min-w-0">
                 <VFButton
                   size="sm"
                   variant="outline"
-                  className="h-8 rounded-[4px]"
+                  className="h-8 rounded-[4px] shrink-0"
                   leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
                   onClick={() =>
                     unsavedGuard.confirmAction(() => {
@@ -1256,20 +1552,20 @@ function AdmissionsWorkspace({
                     })
                   }
                 >
-                  {t('Applications', 'आवेदन सूची')}
+                  {t('Back', 'वापस')}
                 </VFButton>
-                <div className="min-w-0">
-                  <h2 className="text-sm font-bold text-foreground truncate">
-                    {t('New Admission Application', 'नया प्रवेश आवेदन')}
-                  </h2>
-                  <p className="text-[11px] text-muted-foreground truncate">
-                    {t(`Step ${safeStep + 1} of ${applySteps.length} · ${currentStepDef.subtitle}`, `चरण ${safeStep + 1} / ${applySteps.length} · ${currentStepDef.subtitle}`)}
-                  </p>
-                </div>
+                <h2 className="text-sm font-bold text-foreground truncate">
+                  {t('New Admission Application', 'नया प्रवेश आवेदन')}
+                </h2>
+                {convertingEnquiryNumber && (
+                  <VFBadge variant="primary" className="rounded-[3px] text-[10px] font-mono shrink-0">
+                    {t('From', 'स्रोत')} {convertingEnquiryNumber}
+                  </VFBadge>
+                )}
               </div>
-              <VFBadge variant="outline" className="h-8 px-2.5 inline-flex items-center rounded-[4px] font-mono text-[11px] shrink-0">
-                {t('App No: Auto', 'आवेदन क्र.: स्वतः')}
-              </VFBadge>
+              <span className="text-[11px] font-mono text-muted-foreground shrink-0">
+                {safeStep + 1} / {applySteps.length}
+              </span>
             </VFPageToolbar>
 
             <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
@@ -1278,51 +1574,72 @@ function AdmissionsWorkspace({
                 onSubmit={(e) => {
                   if (!isLastStep) {
                     e.preventDefault();
-                    if (validateCurrentStep()) setApplyStep(safeStep + 1);
+                    if (validateStep(safeStep)) setApplyStep(safeStep + 1);
                     return;
                   }
                   handleCreateSubmit(e);
                 }}
-                className="max-w-4xl mx-auto space-y-2 pb-2"
+                className="w-full space-y-2.5 pb-3"
               >
-                {/* Step Progress Bar */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {/* Concise Single-Row Stepper */}
+                <div className="w-full flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-[4px] border border-border bg-white px-3 py-2">
                   {applySteps.map((stepDef, idx) => {
                     const active = idx === safeStep;
                     const completed = idx < safeStep;
                     return (
-                      <button
-                        key={stepDef.key}
-                        type="button"
-                        onClick={() => {
-                          if (idx <= safeStep || validateCurrentStep()) {
+                      <div key={stepDef.key} className="flex items-center gap-1.5 shrink-0 flex-1 min-w-[120px]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (idx <= safeStep) {
+                              setFormError(null);
+                              setApplyStep(idx);
+                              return;
+                            }
+                            const firstInvalid = validateUpToStep(idx);
+                            if (firstInvalid !== null) {
+                              setApplyStep(firstInvalid);
+                              return;
+                            }
                             setFormError(null);
                             setApplyStep(idx);
-                          }
-                        }}
-                        className={cn(
-                          'flex items-center gap-2 px-2.5 py-2 rounded-[4px] border text-left transition-colors cursor-pointer',
-                          active
-                            ? 'border-primary bg-orange-50/80 text-foreground'
-                            : completed
-                              ? 'border-emerald-300 bg-emerald-50/60 text-emerald-900'
-                              : 'border-border bg-white text-muted-foreground hover:border-slate-400',
-                        )}
-                      >
-                        <span
+                          }}
                           className={cn(
-                            'h-5 w-5 rounded-[3px] text-[11px] font-bold font-mono inline-flex items-center justify-center shrink-0',
+                            'flex items-center gap-2 px-2 py-1 rounded-[4px] border transition-colors cursor-pointer min-w-0',
                             active
-                              ? 'bg-primary text-white'
+                              ? 'bg-slate-100 border-slate-300 text-foreground'
                               : completed
-                                ? 'bg-emerald-700 text-white'
-                                : 'bg-slate-100 text-slate-600 border border-slate-300',
+                                ? 'border-transparent text-emerald-800 hover:bg-slate-50'
+                                : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-slate-50',
                           )}
                         >
-                          {completed ? <Check className="h-3 w-3" /> : idx + 1}
-                        </span>
-                        <span className="text-xs font-bold truncate">{stepDef.title}</span>
-                      </button>
+                          <span
+                            className={cn(
+                              'h-5 w-5 rounded-[3px] text-[11px] font-bold font-mono inline-flex items-center justify-center shrink-0',
+                              active
+                                ? 'bg-primary text-white'
+                                : completed
+                                  ? 'bg-emerald-700 text-white'
+                                  : 'bg-slate-100 text-slate-600 border border-slate-300',
+                            )}
+                          >
+                            {completed ? <Check className="h-3 w-3" /> : idx + 1}
+                          </span>
+                          <span className={cn('text-xs truncate', active ? 'font-bold' : 'font-semibold')}>
+                            {stepDef.title}
+                          </span>
+                        </button>
+                        {idx < applySteps.length - 1 && (
+                          <div className="flex-1 flex items-center justify-end min-w-[12px]">
+                            <ChevronRight
+                              className={cn(
+                                'h-3.5 w-3.5 shrink-0',
+                                completed ? 'text-emerald-600' : 'text-slate-300',
+                              )}
+                            />
+                          </div>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -1331,44 +1648,100 @@ function AdmissionsWorkspace({
                 {formError && (
                   <div
                     role="alert"
-                    className="px-2.5 py-1.5 rounded-[4px] border border-rose-300 bg-rose-50 text-xs font-medium text-rose-800"
+                    className="px-3 py-2 rounded-[4px] border border-rose-300 bg-rose-50 text-xs font-medium text-rose-800"
                   >
                     {formError}
                   </div>
                 )}
 
-                {/* Step Content */}
-                <div className="rounded-[4px] border border-border bg-white overflow-hidden">
-                  <div className="px-3 py-2 bg-slate-100 border-b border-border flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-foreground">
+                {/* Full-Width Step Card */}
+                <div className="w-full rounded-[4px] border border-border bg-white overflow-hidden">
+                  <div className="px-3.5 py-2 bg-slate-50 border-b border-border flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-foreground">
                       {safeStep + 1}. {currentStepDef.title}
                     </span>
-                    <span className="text-[11px] text-muted-foreground">
-                      {currentStepDef.subtitle}
-                    </span>
+                    {isLastStep && (
+                      <a
+                        href={CBSE_ADMISSION_REFERENCE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
+                      >
+                        {t('CBSE Rules', 'CBSE नियम')}
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
                   </div>
 
-                  <div className="p-2.5 space-y-2">
+                  <div className="p-3.5 space-y-3.5">
                     {currentStepFields.length > 0 && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                         {currentStepFields.map(renderFieldInput)}
                       </div>
                     )}
 
-                    {/* Final Step: Documents Checklist + Compact Review Summary */}
+                    {/* Final Step: Admission Category + Configurable CBSE Documents Checklist + Review */}
                     {isLastStep && (
                       <>
-                        {enabledDocuments.length > 0 && (
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between gap-2">
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-black uppercase tracking-wider text-foreground">
+                              {t('Admission Category', 'प्रवेश श्रेणी')}
+                            </span>
+                            <span className="text-[11px] text-muted-foreground">
+                              {t(
+                                'Document requirements update automatically per category.',
+                                'दस्तावेज़ आवश्यकता श्रेणी के अनुसार स्वतः बदलती है।',
+                              )}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {ADMISSION_CATEGORIES.map((cat) => {
+                              const active = admissionCategory === cat.id;
+                              return (
+                                <button
+                                  key={cat.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setAdmissionCategory(cat.id);
+                                    setFormError(null);
+                                  }}
+                                  className={cn(
+                                    'h-8 px-3 rounded-[4px] border text-xs font-bold cursor-pointer transition-colors',
+                                    active
+                                      ? 'border-slate-900 bg-slate-900 text-white'
+                                      : 'border-slate-200 bg-white text-muted-foreground hover:text-foreground hover:border-slate-400',
+                                  )}
+                                >
+                                  {hi ? cat.labelHi : cat.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {categoryDocuments.length > 0 && (
+                          <div className="space-y-2 pt-2 border-t border-border">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="text-xs font-bold text-foreground">
-                                {t('Documents Checklist', 'दस्तावेज़ सूची')} ({checkedDocs.length}/{enabledDocuments.length})
+                                {t('Documents Checklist', 'दस्तावेज़ सूची')} ({checkedInCategoryCount}/{categoryDocuments.length})
+                                {requiredDocsForCat.length > 0 && (
+                                  <span className="ml-2 text-[11px] font-medium text-muted-foreground">
+                                    · {requiredDocsForCat.length} {t('required', 'अनिवार्य')}
+                                  </span>
+                                )}
                               </span>
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-2.5">
                                 <button
                                   type="button"
                                   className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
-                                  onClick={() => setCheckedDocs(enabledDocuments.map((d) => d.key))}
+                                  onClick={() =>
+                                    setCheckedDocs((prev) =>
+                                      Array.from(
+                                        new Set([...prev, ...categoryDocuments.map((e) => e.doc.key)]),
+                                      ),
+                                    )
+                                  }
                                 >
                                   {t('Select All', 'सभी चुनें')}
                                 </button>
@@ -1381,26 +1754,51 @@ function AdmissionsWorkspace({
                                 </button>
                               </div>
                             </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                              {enabledDocuments.map((d) => {
+                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
+                              {categoryDocuments.map(({ doc: d, status, showCountersign }) => {
                                 const checked = checkedDocs.includes(d.key);
+                                const isReq = status === 'required';
+                                const noteText = hi ? d.noteHi || d.note : d.note;
+                                const csText = hi ? d.countersignNoteHi || d.countersignNote : d.countersignNote;
                                 return (
                                   <div
                                     key={d.key}
                                     className={cn(
-                                      'px-2.5 py-2 rounded-[4px] border flex items-center gap-2',
-                                      checked ? 'border-emerald-300 bg-emerald-50/50' : 'border-border bg-slate-50/40',
+                                      'px-3 py-2.5 rounded-[4px] border flex flex-col gap-1.5',
+                                      checked
+                                        ? 'border-emerald-300 bg-emerald-50/30'
+                                        : 'border-slate-200 bg-white',
                                     )}
                                   >
-                                    <VFCheckbox
-                                      label={`${hi ? d.labelHi : d.label}${d.required ? ' *' : ''}`}
-                                      checked={checked}
-                                      onChange={() =>
-                                        setCheckedDocs((prev) =>
-                                          prev.includes(d.key) ? prev.filter((x) => x !== d.key) : [...prev, d.key],
-                                        )
-                                      }
-                                    />
+                                    <div className="flex items-start justify-between gap-2">
+                                      <VFCheckbox
+                                        label={`${hi ? d.labelHi : d.label}${isReq ? ' *' : ''}`}
+                                        checked={checked}
+                                        onChange={() =>
+                                          setCheckedDocs((prev) =>
+                                            prev.includes(d.key)
+                                              ? prev.filter((x) => x !== d.key)
+                                              : [...prev, d.key],
+                                          )
+                                        }
+                                      />
+                                      <VFBadge
+                                        variant={isReq ? 'warning' : 'outline'}
+                                        className="rounded-[3px] text-[9px] shrink-0"
+                                      >
+                                        {isReq ? t('Required', 'अनिवार्य') : t('Optional', 'वैकल्पिक')}
+                                      </VFBadge>
+                                    </div>
+                                    {noteText && (
+                                      <p className="text-[11px] text-muted-foreground leading-snug pl-6">
+                                        {noteText}
+                                      </p>
+                                    )}
+                                    {showCountersign && csText && (
+                                      <p className="text-[11px] font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-[3px] px-2 py-1 ml-6 leading-snug">
+                                        {csText}
+                                      </p>
+                                    )}
                                   </div>
                                 );
                               })}
@@ -1408,14 +1806,18 @@ function AdmissionsWorkspace({
                           </div>
                         )}
 
-                        <div className="rounded-[4px] border border-border bg-slate-50/70 p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <div className="rounded-[4px] border border-slate-200 bg-slate-50/70 p-3 grid grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
                           <div className="min-w-0">
                             <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Candidate', 'आवेदक')}</p>
                             <p className="font-bold text-foreground truncate">{formValues.candidate_name || '—'}</p>
                           </div>
                           <div className="min-w-0">
-                            <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Class / Session', 'कक्षा / सत्र')}</p>
-                            <p className="font-bold text-foreground truncate">{selectedClassLabel} · {selectedSessionLabel}</p>
+                            <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Class', 'कक्षा')}</p>
+                            <p className="font-bold text-foreground truncate">{selectedClassLabel}</p>
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Session', 'सत्र')}</p>
+                            <p className="font-bold text-foreground truncate">{selectedSessionLabel}</p>
                           </div>
                           <div className="min-w-0">
                             <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Guardian', 'अभिभावक')}</p>
@@ -1425,13 +1827,22 @@ function AdmissionsWorkspace({
                             <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Phone', 'फ़ोन')}</p>
                             <p className="font-bold font-mono text-foreground truncate">{formValues.guardian_phone || '—'}</p>
                           </div>
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Category', 'श्रेणी')}</p>
+                            <p className="font-bold text-foreground truncate">
+                              {(() => {
+                                const c = ADMISSION_CATEGORIES.find((x) => x.id === admissionCategory);
+                                return c ? (hi ? c.shortLabelHi : c.shortLabel) : '—';
+                              })()}
+                            </p>
+                          </div>
                         </div>
                       </>
                     )}
                   </div>
 
                   {/* Step Navigation Footer */}
-                  <div className="px-3 py-2 bg-slate-50 border-t border-border flex items-center justify-between gap-2">
+                  <div className="px-3.5 py-2.5 bg-slate-50 border-t border-border flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       {safeStep > 0 && (
                         <VFButton
@@ -1458,6 +1869,9 @@ function AdmissionsWorkspace({
                             setFormValues(initialFormValues);
                             setPhotoPreview('');
                             setCheckedDocs([]);
+                            setAdmissionCategory('fresh');
+                            setConvertingEnquiryId(null);
+                            setConvertingEnquiryNumber(null);
                             setFormError(null);
                             setApplyStep(0);
                           }}
@@ -1482,7 +1896,7 @@ function AdmissionsWorkspace({
                         type="button"
                         className="h-8 rounded-[4px] font-bold"
                         onClick={() => {
-                          if (validateCurrentStep()) setApplyStep(safeStep + 1);
+                          if (validateStep(safeStep)) setApplyStep(safeStep + 1);
                         }}
                       >
                         {t('Next Step', 'अगला चरण')}
@@ -1536,17 +1950,13 @@ function AdmissionsWorkspace({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {tab === 'applications' && (
+              {isTeacherTaskOnly && !canTaskEnquiriesCreate && !canTaskEnquiriesEdit && (
+                <VFBadge variant="outline" className="h-8 px-2.5 rounded-[4px] text-[11px] font-bold">
+                  {t('View Only', 'केवल देखें')}
+                </VFBadge>
+              )}
+              {tab === 'applications' && allowFullAdmissions && (
                 <>
-                  <VFButton
-                    variant="outline"
-                    size="sm"
-                    className="h-8 rounded-[4px]"
-                    leftIcon={<LayoutTemplate className="h-3.5 w-3.5" />}
-                    onClick={() => setViewMode('designer')}
-                  >
-                    {t('Design Form', 'फ़ॉर्म डिज़ाइन')}
-                  </VFButton>
                   <VFButton
                     variant="outline"
                     size="sm"
@@ -1554,7 +1964,7 @@ function AdmissionsWorkspace({
                     leftIcon={<Share2 className="h-3.5 w-3.5" />}
                     onClick={() => setDrawerMode('share')}
                   >
-                    {t('Share Form', 'फ़ॉर्म शेयर')}
+                    {t('Share', 'शेयर')}
                   </VFButton>
                   <VFButton
                     variant="outline"
@@ -1563,10 +1973,26 @@ function AdmissionsWorkspace({
                     leftIcon={<Printer className="h-3.5 w-3.5" />}
                     onClick={handlePrintAdmissionForm}
                   >
-                    {t('Print Form', 'प्रिंट फ़ॉर्म')}
+                    {t('Print', 'प्रिंट')}
                   </VFButton>
                 </>
               )}
+              {tab === 'enquiries' && enquiryViewMode === 'funnel' && (() => {
+                const closedCount = enquiries.filter((r) => normalizeEnquiryStatus(r.status) === 'CLOSED').length;
+                return closedCount > 0 ? (
+                  <VFButton
+                    size="sm"
+                    variant="outline"
+                    className="h-8 rounded-[4px] text-muted-foreground"
+                    onClick={() => {
+                      setEnquiryStatusFilter('CLOSED');
+                      setEnquiryViewMode('list');
+                    }}
+                  >
+                    {closedCount} {t('Closed', 'बंद')}
+                  </VFButton>
+                ) : null;
+              })()}
               {tab === 'enquiries' && enquiryViewMode === 'list' && (
                 <VFSelect
                   size="sm"
@@ -1583,29 +2009,44 @@ function AdmissionsWorkspace({
                   ]}
                 />
               )}
-              <VFButton
-                size="sm"
-                className="h-8 rounded-[4px] font-bold"
-                leftIcon={<Plus className="h-3.5 w-3.5" />}
-                onClick={() => openCreateDrawer(tab === 'applications' ? 'application' : 'enquiry')}
-              >
-                {tab === 'applications'
-                  ? t('New Admission', 'नया प्रवेश फ़ॉर्म')
-                  : t('New Enquiry', 'नई पूछताछ')}
-              </VFButton>
+              {(tab === 'applications' ? allowFullAdmissions : canTaskEnquiriesCreate) && (
+                <VFButton
+                  size="sm"
+                  className="h-8 rounded-[4px] font-bold"
+                  leftIcon={<Plus className="h-3.5 w-3.5" />}
+                  onClick={() => openCreateDrawer(tab === 'applications' ? 'application' : 'enquiry')}
+                >
+                  {tab === 'applications'
+                    ? t('New Admission', 'नया प्रवेश फ़ॉर्म')
+                    : t('New Enquiry', 'नई पूछताछ')}
+                </VFButton>
+              )}
             </div>
           </VFPageToolbar>
 
           {/* Main Content */}
           <div className="flex-1 min-h-0 overflow-hidden flex flex-col gap-3">
             {isLoading ? (
-              <div className="rounded-[4px] border border-border bg-white p-2.5">
-                <VFLoadingTable rows={5} cols={4} />
+              <div className="rounded-[4px] border border-slate-200 bg-white p-2.5">
+                <VFLoadingTable rows={5} cols={tab === 'applications' ? 8 : 9} />
               </div>
             ) : tab === 'applications' ? (
-              <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+              <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2">
+                {appsTotalCount > apps.length && (
+                  <div className="px-3 py-1.5 rounded-[4px] border border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-700 flex items-center justify-between gap-2">
+                    <span>
+                      {t(
+                        `Showing latest ${apps.length} of ${appsTotalCount} applications. Use search to locate older records.`,
+                        `${appsTotalCount} में से नवीनतम ${apps.length} आवेदन दिख रहे हैं। पुराने रिकॉर्ड खोजने हेतु सर्च करें।`,
+                      )}
+                    </span>
+                    <span className="font-mono font-bold text-slate-900 shrink-0">
+                      {apps.length}/{appsTotalCount}
+                    </span>
+                  </div>
+                )}
                 {filteredApps.length === 0 ? (
-                  <div className="rounded-[4px] border border-border bg-white p-3">
+                  <div className="rounded-[4px] border border-slate-200 bg-white p-3">
                     <VFEmptyState
                       icon={<UserPlus className="h-5 w-5" />}
                       title={t('No admission applications found', 'कोई प्रवेश आवेदन नहीं मिला')}
@@ -1629,6 +2070,7 @@ function AdmissionsWorkspace({
                         <VFTableHeaderCell sticky={false}>{t('Guardian', 'अभिभावक')}</VFTableHeaderCell>
                         <VFTableHeaderCell sticky={false}>{t('Phone', 'फ़ोन')}</VFTableHeaderCell>
                         <VFTableHeaderCell sticky={false}>{t('Stage', 'चरण')}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false}>{t('Date', 'तिथि')}</VFTableHeaderCell>
                         <VFTableHeaderCell sticky={false} align="right">{t('Actions', 'कार्य')}</VFTableHeaderCell>
                       </VFTableRow>
                     </VFTableHead>
@@ -1674,6 +2116,9 @@ function AdmissionsWorkspace({
                                 {hi ? badge.labelHi : badge.labelEn}
                               </VFBadge>
                             </VFTableCell>
+                            <VFTableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
+                              {formatShortDate(row.created_at)}
+                            </VFTableCell>
                             <VFTableCell align="right" className="whitespace-nowrap">
                               <div className="inline-flex items-center gap-1.5">
                                 {toPipelineColumn(row.stage) === 'pending' && (
@@ -1714,6 +2159,19 @@ function AdmissionsWorkspace({
               </div>
             ) : (
               <>
+                {enquiriesTotalCount > enquiries.length && (
+                  <div className="px-3 py-1.5 rounded-[4px] border border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-700 flex items-center justify-between gap-2 shrink-0">
+                    <span>
+                      {t(
+                        `Showing latest ${enquiries.length} of ${enquiriesTotalCount} enquiries. Use search to locate older leads.`,
+                        `${enquiriesTotalCount} में से नवीनतम ${enquiries.length} पूछताछ दिख रही हैं।`,
+                      )}
+                    </span>
+                    <span className="font-mono font-bold text-slate-900 shrink-0">
+                      {enquiries.length}/{enquiriesTotalCount}
+                    </span>
+                  </div>
+                )}
                 {enquiryViewMode === 'funnel' ? (
                   <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 overflow-hidden">
                     {ENQUIRY_FUNNEL_STEPS.map((stepMeta, stepIdx) => {
@@ -1727,7 +2185,8 @@ function AdmissionsWorkspace({
                         <div
                           key={stepMeta.key}
                           onDragOver={(e) => {
-                            if (!draggedEnquiryId) return;
+                            if (!canTaskEnquiriesEdit || !draggedEnquiryId) return;
+                            if (!allowFullAdmissions && stepMeta.key === 'CONVERTED') return;
                             e.preventDefault();
                             setDragOverEnquiryStage(stepMeta.key);
                           }}
@@ -1737,12 +2196,14 @@ function AdmissionsWorkspace({
                           onDrop={(e) => {
                             e.preventDefault();
                             setDragOverEnquiryStage(null);
+                            if (!canTaskEnquiriesEdit) return;
                             const droppedId = e.dataTransfer.getData('text/vf-enq-id') || draggedEnquiryId;
                             setDraggedEnquiryId(null);
                             if (!droppedId) return;
                             const moving = enquiries.find((r) => r.id === droppedId);
                             if (!moving || normalizeEnquiryStatus(moving.status) === stepMeta.key) return;
                             if (stepMeta.key === 'CONVERTED') {
+                              if (!allowFullAdmissions) return;
                               openCreateDrawer('application', moving);
                               return;
                             }
@@ -1770,7 +2231,7 @@ function AdmissionsWorkspace({
                               colItems.map((row) => (
                                 <div
                                   key={row.id}
-                                  draggable={stepMeta.key !== 'CONVERTED'}
+                                  draggable={canTaskEnquiriesEdit && stepMeta.key !== 'CONVERTED'}
                                   onDragStart={(e) => {
                                     e.dataTransfer.setData('text/vf-enq-id', row.id);
                                     e.dataTransfer.effectAllowed = 'move';
@@ -1786,12 +2247,15 @@ function AdmissionsWorkspace({
                                   }`}
                                 >
                                   <div className="flex items-start justify-between gap-2">
-                                    <div className="min-w-0">
+                                    <div className="min-w-0 space-y-0.5">
                                       <p className="text-xs font-black text-foreground truncate">
                                         {row.candidate_name}
                                       </p>
-                                      <p className="text-[11px] font-mono text-muted-foreground mt-0.5">
-                                        {row.enquiry_number || '—'} · {row.source || 'Walk-In'}
+                                      <p className="text-[11px] font-mono text-muted-foreground">
+                                        {row.enquiry_number || '—'}
+                                      </p>
+                                      <p className="text-[10px] text-slate-500">
+                                        {row.source || 'Walk-In'}
                                       </p>
                                     </div>
                                     <VFBadge variant="outline" className="rounded-[3px] text-[10px] shrink-0">
@@ -1822,39 +2286,42 @@ function AdmissionsWorkspace({
                                     )}
                                   </div>
 
-                                  {stepMeta.key !== 'CONVERTED' && (
-                                    <div className="flex items-center gap-1.5 pt-1">
-                                      {nextStep && (
-                                        <VFButton
-                                          size="sm"
-                                          variant="outline"
-                                          className="h-7 flex-1 rounded-[4px] text-[11px]"
-                                          disabled={enquiryStepMutation.isPending}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            enquiryStepMutation.mutate({
-                                              id: row.id,
-                                              payload: { status: nextStep.key },
-                                            });
-                                          }}
-                                        >
-                                          {t('Next Step', 'अगला चरण')}
-                                        </VFButton>
-                                      )}
-                                      <VFButton
-                                        size="sm"
-                                        variant="primary"
-                                        className="h-7 flex-1 rounded-[4px] text-[11px] font-bold"
-                                        rightIcon={<ArrowRight className="h-3 w-3" />}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          openCreateDrawer('application', row);
-                                        }}
-                                      >
-                                        {t('Convert', 'आवेदन बनाएँ')}
-                                      </VFButton>
-                                    </div>
-                                  )}
+                                  {stepMeta.key !== 'CONVERTED' &&
+                                    ((canTaskEnquiriesEdit && nextStep) || allowFullAdmissions) && (
+                                      <div className="flex items-center gap-1.5 pt-1">
+                                        {canTaskEnquiriesEdit && nextStep && (
+                                          <VFButton
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-7 flex-1 rounded-[4px] text-[11px]"
+                                            disabled={enquiryStepMutation.isPending}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              enquiryStepMutation.mutate({
+                                                id: row.id,
+                                                payload: { status: nextStep.key },
+                                              });
+                                            }}
+                                          >
+                                            {t('Next Step', 'अगला चरण')}
+                                          </VFButton>
+                                        )}
+                                        {allowFullAdmissions && (
+                                          <VFButton
+                                            size="sm"
+                                            variant="primary"
+                                            className="h-7 flex-1 rounded-[4px] text-[11px] font-bold"
+                                            rightIcon={<ArrowRight className="h-3 w-3" />}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              openCreateDrawer('application', row);
+                                            }}
+                                          >
+                                            {t('Convert', 'आवेदन बनाएँ')}
+                                          </VFButton>
+                                        )}
+                                      </div>
+                                    )}
                                 </div>
                               ))
                             )}
@@ -1885,6 +2352,8 @@ function AdmissionsWorkspace({
                             <VFTableHeaderCell sticky={false}>{t('Class', 'कक्षा')}</VFTableHeaderCell>
                             <VFTableHeaderCell sticky={false}>{t('Guardian', 'अभिभावक')}</VFTableHeaderCell>
                             <VFTableHeaderCell sticky={false}>{t('Phone', 'फ़ोन')}</VFTableHeaderCell>
+                            <VFTableHeaderCell sticky={false}>{t('Source', 'स्रोत')}</VFTableHeaderCell>
+                            <VFTableHeaderCell sticky={false}>{t('Follow-Up', 'फ़ॉलो-अप')}</VFTableHeaderCell>
                             <VFTableHeaderCell sticky={false}>{t('Funnel Step', 'फ़नल चरण')}</VFTableHeaderCell>
                             <VFTableHeaderCell sticky={false} align="right">{t('Action', 'कार्य')}</VFTableHeaderCell>
                           </VFTableRow>
@@ -1927,6 +2396,12 @@ function AdmissionsWorkspace({
                                     '—'
                                   )}
                                 </VFTableCell>
+                                <VFTableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                                  {row.source || 'Walk-In'}
+                                </VFTableCell>
+                                <VFTableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
+                                  {row.next_follow_up_date || '—'}
+                                </VFTableCell>
                                 <VFTableCell className="whitespace-nowrap">
                                   <VFBadge variant={meta.variant} className="rounded-[3px] text-[10px]">
                                     {hi ? meta.labelHi : meta.labelEn}
@@ -1945,7 +2420,7 @@ function AdmissionsWorkspace({
                                     >
                                       {t('Steps', 'चरण')}
                                     </VFButton>
-                                    {st !== 'CONVERTED' && st !== 'CLOSED' && (
+                                    {allowFullAdmissions && st !== 'CONVERTED' && st !== 'CLOSED' && (
                                       <VFButton
                                         size="sm"
                                         variant="primary"
@@ -1981,10 +2456,10 @@ function AdmissionsWorkspace({
         onClose={requestCloseDrawer}
         title={drawerTitle}
         description={drawerDescription}
-        className="max-w-2xl"
-        bodyClassName="p-3 bg-slate-50/40"
+        className={drawerMode === 'share' ? 'max-w-2xl' : 'max-w-3xl'}
+        bodyClassName="p-3.5 bg-slate-50/40"
         headerActions={
-          drawerMode === 'create' ? (
+          drawerMode === 'create' && allowFullAdmissions ? (
             <VFButton
               variant="outline"
               size="sm"
@@ -1993,16 +2468,6 @@ function AdmissionsWorkspace({
               onClick={() => openConfigDrawer(true)}
             >
               {t('Fields & Docs', 'फ़ील्ड सेट करें')}
-            </VFButton>
-          ) : drawerMode === 'config' && returnToMode === 'create' ? (
-            <VFButton
-              variant="outline"
-              size="sm"
-              className="h-7 rounded-[4px] text-[11px]"
-              leftIcon={<ArrowLeft className="h-3 w-3" />}
-              onClick={() => setDrawerMode('create')}
-            >
-              {t('Back to Form', 'फ़ॉर्म पर लौटें')}
             </VFButton>
           ) : undefined
         }
@@ -2027,11 +2492,16 @@ function AdmissionsWorkspace({
               <VFButton
                 variant="outline"
                 size="sm"
-                className="rounded-[4px]"
+                className="h-8 rounded-[4px]"
                 leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
-                onClick={() => {
-                  resetFormConfig();
-                  resetDocConfig();
+                onClick={async () => {
+                  const [okFields, okDocs] = await Promise.all([resetFormConfig(), resetDocConfig()]);
+                  if (okFields && okDocs) {
+                    showToast({
+                      type: 'info',
+                      title: t('Defaults restored', 'डिफ़ॉल्ट सेटिंग्स पुनर्स्थापित'),
+                    });
+                  }
                 }}
               >
                 {t('Reset Defaults', 'डिफ़ॉल्ट रीसेट करें')}
@@ -2068,7 +2538,10 @@ function AdmissionsWorkspace({
                 type="submit"
                 form="admissions-create-form"
                 className="rounded-[4px] font-bold"
-                disabled={createMutation.isPending}
+                disabled={
+                  createMutation.isPending ||
+                  (createMode === 'application' ? !allowFullAdmissions : !canTaskEnquiriesCreate)
+                }
               >
                 {createMutation.isPending
                   ? t('Saving...', 'सेव हो रहा है...')
@@ -2080,7 +2553,8 @@ function AdmissionsWorkspace({
           ) : drawerMode === 'enquiry-detail' && selectedEnquiry ? (
             <div className="flex items-center justify-between gap-2 w-full">
               <div className="flex items-center gap-2">
-                {normalizeEnquiryStatus(selectedEnquiry.status) !== 'CLOSED' &&
+                {canTaskEnquiriesEdit &&
+                  normalizeEnquiryStatus(selectedEnquiry.status) !== 'CLOSED' &&
                   normalizeEnquiryStatus(selectedEnquiry.status) !== 'CONVERTED' && (
                     <VFButton
                       variant="outline"
@@ -2092,30 +2566,38 @@ function AdmissionsWorkspace({
                       {t('Close Lead', 'पूछताछ बंद करें')}
                     </VFButton>
                   )}
+                {!canTaskEnquiriesEdit && (
+                  <VFBadge variant="outline" className="h-8 px-2.5 rounded-[4px] text-[11px] font-bold">
+                    {t('View Only', 'केवल देखें')}
+                  </VFBadge>
+                )}
               </div>
               <div className="flex items-center gap-2">
-                <VFButton variant="outline" size="sm" className="rounded-[4px]" onClick={closeDrawer}>
-                  {t('Close', 'बंद करें')}
-                </VFButton>
-                <VFButton
-                  size="sm"
-                  variant="outline"
-                  className="rounded-[4px] font-bold"
-                  isLoading={enquiryStepMutation.isPending}
-                  onClick={() =>
-                    enquiryStepMutation.mutate({
-                      id: selectedEnquiry.id,
-                      payload: {
-                        status: enquiryStatusDraft,
-                        follow_up_notes: enquiryNotesDraft,
-                        next_follow_up_date: enquiryNextDateDraft || null,
-                      },
-                    })
-                  }
-                >
-                  {t('Save Step', 'चरण सहेजें')}
-                </VFButton>
-                {normalizeEnquiryStatus(selectedEnquiry.status) !== 'CONVERTED' && (
+                {canTaskEnquiriesEdit ? (
+                  <VFButton
+                    size="sm"
+                    variant="outline"
+                    className="rounded-[4px] font-bold"
+                    isLoading={enquiryStepMutation.isPending}
+                    onClick={() =>
+                      enquiryStepMutation.mutate({
+                        id: selectedEnquiry.id,
+                        payload: {
+                          status: enquiryStatusDraft,
+                          follow_up_notes: enquiryNotesDraft,
+                          next_follow_up_date: enquiryNextDateDraft || null,
+                        },
+                      })
+                    }
+                  >
+                    {t('Save Step', 'चरण सहेजें')}
+                  </VFButton>
+                ) : (
+                  <VFButton variant="outline" size="sm" className="rounded-[4px]" onClick={closeDrawer}>
+                    {t('Close', 'बंद करें')}
+                  </VFButton>
+                )}
+                {allowFullAdmissions && normalizeEnquiryStatus(selectedEnquiry.status) !== 'CONVERTED' && (
                   <VFButton
                     size="sm"
                     className="rounded-[4px] font-bold"
@@ -2129,9 +2611,6 @@ function AdmissionsWorkspace({
             </div>
           ) : drawerMode === 'detail' && selectedCandidate ? (
             <div className="flex items-center justify-end gap-2 w-full">
-              <VFButton variant="outline" size="sm" className="rounded-[4px]" onClick={closeDrawer}>
-                {t('Close', 'बंद करें')}
-              </VFButton>
               {toPipelineColumn(selectedCandidate.stage) === 'pending' && (
                 <VFButton
                   size="sm"
@@ -2152,6 +2631,12 @@ function AdmissionsWorkspace({
                   {t('Enroll Student', 'नामांकन करें')}
                 </VFButton>
               )}
+              {toPipelineColumn(selectedCandidate.stage) !== 'pending' &&
+                selectedCandidate.stage !== 'approved' && (
+                  <VFButton variant="outline" size="sm" className="rounded-[4px]" onClick={closeDrawer}>
+                    {t('Done', 'पूर्ण')}
+                  </VFButton>
+                )}
             </div>
           ) : undefined
         }
@@ -2296,17 +2781,22 @@ function AdmissionsWorkspace({
               );
             })}
 
-            {createMode === 'application' && enabledDocuments.length > 0 && (
-              <div className="rounded-[4px] border border-border bg-white overflow-hidden">
-                <div className="px-4 py-2 bg-slate-50 border-b border-border flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+            {createMode === 'application' && categoryDocuments.length > 0 && (
+              <div className="rounded-[4px] border border-slate-200 bg-white overflow-hidden">
+                <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
                   <span>
-                    {t('Documents Checklist', 'दस्तावेज़ सूची')} ({checkedDocs.length}/{enabledDocuments.length})
+                    {t('Documents Checklist', 'दस्तावेज़ सूची')} (
+                    {categoryDocuments.filter((e) => checkedDocs.includes(e.doc.key)).length}/{categoryDocuments.length})
                   </span>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       className="text-[10px] font-bold text-primary hover:underline cursor-pointer normal-case"
-                      onClick={() => setCheckedDocs(enabledDocuments.map((d) => d.key))}
+                      onClick={() =>
+                        setCheckedDocs((prev) =>
+                          Array.from(new Set([...prev, ...categoryDocuments.map((e) => e.doc.key)])),
+                        )
+                      }
                     >
                       {t('Select All', 'सभी चुनें')}
                     </button>
@@ -2319,26 +2809,51 @@ function AdmissionsWorkspace({
                     </button>
                   </div>
                 </div>
+                <div className="px-3 pt-2.5 flex flex-wrap gap-1.5">
+                  {ADMISSION_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setAdmissionCategory(cat.id)}
+                      className={cn(
+                        'h-7 px-2.5 rounded-[4px] border text-[11px] font-bold cursor-pointer transition-colors',
+                        admissionCategory === cat.id
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-slate-200 bg-white text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {hi ? cat.shortLabelHi : cat.shortLabel}
+                    </button>
+                  ))}
+                </div>
                 <div className="p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {enabledDocuments.map((d) => {
+                  {categoryDocuments.map(({ doc: d, status, showCountersign }) => {
                     const checked = checkedDocs.includes(d.key);
+                    const isReq = status === 'required';
                     return (
                       <div
                         key={d.key}
                         className={cn(
-                          'px-3 py-2 rounded-[4px] border flex items-center justify-between gap-2',
-                          checked ? 'border-emerald-300 bg-emerald-50/50' : 'border-border bg-slate-50/40',
+                          'px-3 py-2 rounded-[4px] border flex flex-col gap-1',
+                          checked ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200 bg-white',
                         )}
                       >
-                        <VFCheckbox
-                          label={`${hi ? d.labelHi : d.label}${d.required ? ' *' : ''}`}
-                          checked={checked}
-                          onChange={() =>
-                            setCheckedDocs((prev) =>
-                              prev.includes(d.key) ? prev.filter((x) => x !== d.key) : [...prev, d.key],
-                            )
-                          }
-                        />
+                        <div className="flex items-start justify-between gap-2">
+                          <VFCheckbox
+                            label={`${hi ? d.labelHi : d.label}${isReq ? ' *' : ''}`}
+                            checked={checked}
+                            onChange={() =>
+                              setCheckedDocs((prev) =>
+                                prev.includes(d.key) ? prev.filter((x) => x !== d.key) : [...prev, d.key],
+                              )
+                            }
+                          />
+                          {showCountersign && (
+                            <VFBadge variant="warning" className="rounded-[3px] text-[9px] shrink-0">
+                              {t('Countersign', 'प्रतिहस्ताक्षर')}
+                            </VFBadge>
+                          )}
+                        </div>
                       </div>
                     );
                   })}
@@ -2359,49 +2874,75 @@ function AdmissionsWorkspace({
               </div>
             )}
 
-            {/* Journey Stepper */}
-            <div className="rounded-[4px] border border-border bg-white p-3.5 space-y-2.5">
-              <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                {t('Applicant Journey', 'आवेदन यात्रा')}
-              </p>
-              <div className="flex items-center gap-2">
-                {columns.map((st, idx) => {
+            {/* Concise Journey Stepper */}
+            <div className="rounded-[4px] border border-border bg-white px-3.5 py-2.5 flex items-center gap-2">
+              {selectedCandidate.stage === 'rejected' ? (
+                <VFBadge variant="danger" className="rounded-[3px] text-[11px]">
+                  {t('Application Rejected', 'आवेदन अस्वीकृत')}
+                </VFBadge>
+              ) : (
+                columns.map((st, idx) => {
                   const colNow = toPipelineColumn(selectedCandidate.stage);
                   const currentIdx = colNow === 'rejected' ? -1 : columns.indexOf(colNow);
                   const reached = idx <= currentIdx;
+                  const isCurrent = idx === currentIdx;
                   const meta = STAGE_BADGE_MAP[st];
                   return (
-                    <div key={st} className="flex-1 flex items-center gap-1.5">
-                      <div
-                        className={cn(
-                          'h-7 flex-1 rounded-[3px] border text-[11px] font-bold flex items-center justify-center gap-1',
-                          reached
-                            ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                            : 'bg-slate-50 border-border text-muted-foreground',
-                        )}
-                      >
-                        {reached && <CheckCircle2 className="h-3 w-3 shrink-0" />}
-                        <span>{hi ? meta.labelHi : meta.labelEn}</span>
+                    <div key={st} className="flex-1 flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          className={cn(
+                            'h-5 w-5 rounded-[3px] text-[10px] font-bold font-mono inline-flex items-center justify-center shrink-0',
+                            isCurrent
+                              ? 'bg-primary text-white'
+                              : reached
+                                ? 'bg-emerald-700 text-white'
+                                : 'bg-slate-100 text-slate-500 border border-slate-300',
+                          )}
+                        >
+                          {reached && !isCurrent ? <Check className="h-3 w-3" /> : idx + 1}
+                        </span>
+                        <span
+                          className={cn(
+                            'text-xs truncate',
+                            isCurrent
+                              ? 'font-bold text-foreground'
+                              : reached
+                                ? 'font-semibold text-emerald-800'
+                                : 'font-medium text-muted-foreground',
+                          )}
+                        >
+                          {hi ? meta.labelHi : meta.labelEn}
+                        </span>
                       </div>
+                      {idx < columns.length - 1 && (
+                        <ChevronRight
+                          className={cn(
+                            'h-3.5 w-3.5 ml-auto shrink-0',
+                            idx < currentIdx ? 'text-emerald-600' : 'text-slate-300',
+                          )}
+                        />
+                      )}
                     </div>
                   );
-                })}
-              </div>
+                })
+              )}
             </div>
 
             {/* Full Captured Profile */}
-            <div className="rounded-[4px] border border-border bg-white overflow-hidden">
-              <div className="px-4 py-2 bg-slate-50 border-b border-border text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+            <div className="rounded-[4px] border border-slate-200 bg-white overflow-hidden">
+              <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
                 {t('Candidate & Guardian Dossier', 'आवेदक व अभिभावक विवरण')}
               </div>
-              <div className="p-2.5 grid grid-cols-2 gap-2 text-xs">
+              <div className="p-3 grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
                 <div>
                   <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Guardian', 'अभिभावक')}</p>
-                  <p className="font-bold text-foreground mt-0.5">
-                    {selectedCandidate.primary_guardian_name || '—'}
-                    {selectedCandidate.primary_guardian_relation
-                      ? ` (${selectedCandidate.primary_guardian_relation})`
-                      : ''}
+                  <p className="font-bold text-foreground mt-0.5">{selectedCandidate.primary_guardian_name || '—'}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Relation', 'संबंध')}</p>
+                  <p className="font-semibold text-foreground capitalize mt-0.5">
+                    {selectedCandidate.primary_guardian_relation || '—'}
                   </p>
                 </div>
                 <div>
@@ -2418,6 +2959,12 @@ function AdmissionsWorkspace({
                     <p className="text-foreground mt-0.5">—</p>
                   )}
                 </div>
+                {selectedCandidate.admission_number && (
+                  <div>
+                    <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Admission No.', 'प्रवेश क्र.')}</p>
+                    <p className="font-mono font-bold text-emerald-800 mt-0.5">{selectedCandidate.admission_number}</p>
+                  </div>
+                )}
                 {selectedCandidate.guardian_email && (
                   <div>
                     <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Email', 'ईमेल')}</p>
@@ -2445,24 +2992,33 @@ function AdmissionsWorkspace({
                 {selectedCandidate.previous_school_name && (
                   <div className="col-span-2">
                     <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Previous School', 'पिछला विद्यालय')}</p>
-                    <p className="font-semibold text-foreground mt-0.5">
-                      {selectedCandidate.previous_school_name}
-                      {selectedCandidate.previous_score_pct ? ` · ${selectedCandidate.previous_score_pct}%` : ''}
-                    </p>
+                    <p className="font-semibold text-foreground mt-0.5">{selectedCandidate.previous_school_name}</p>
                   </div>
                 )}
-                {(selectedCandidate.address || selectedCandidate.city) && (
+                {selectedCandidate.previous_score_pct !== null &&
+                  selectedCandidate.previous_score_pct !== undefined &&
+                  selectedCandidate.previous_score_pct !== '' && (
+                    <div>
+                      <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Score (%)', 'अंक (%)')}</p>
+                      <p className="font-mono font-semibold text-foreground mt-0.5">{selectedCandidate.previous_score_pct}%</p>
+                    </div>
+                  )}
+                {selectedCandidate.address && (
                   <div className="col-span-2">
                     <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('Address', 'पता')}</p>
-                    <p className="font-semibold text-foreground mt-0.5">
-                      {[selectedCandidate.address, selectedCandidate.city].filter(Boolean).join(', ')}
-                    </p>
+                    <p className="font-semibold text-foreground mt-0.5">{selectedCandidate.address}</p>
+                  </div>
+                )}
+                {selectedCandidate.city && (
+                  <div>
+                    <p className="text-[10px] font-bold uppercase text-muted-foreground">{t('City', 'शहर')}</p>
+                    <p className="font-semibold text-foreground mt-0.5">{selectedCandidate.city}</p>
                   </div>
                 )}
                 {selectedCandidate.decision_remarks && (
-                  <div className="col-span-2 pt-2 border-t border-border">
+                  <div className="col-span-full pt-2 border-t border-slate-200">
                     <p className="text-[10px] font-bold uppercase text-muted-foreground">
-                      {t('Submitted Documents & Notes', 'जमा दस्तावेज़ एवं नोट्स')}
+                      {t('Checklist & Remarks', 'दस्तावेज़ चेकलिस्ट व टिप्पणी')}
                     </p>
                     <p className="text-foreground whitespace-pre-wrap mt-0.5">
                       {selectedCandidate.decision_remarks}
@@ -2472,16 +3028,161 @@ function AdmissionsWorkspace({
               </div>
             </div>
 
+            {/* Uploaded Documents Panel (GET/POST /admissions/applications/:id/documents/) */}
+            <div className="rounded-[4px] border border-slate-200 bg-white overflow-hidden">
+              <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground inline-flex items-center gap-1.5">
+                  <FileText className="h-3 w-3" />
+                  {t('Uploaded Documents', 'अपलोड किए गए दस्तावेज़')} ({appDocsQuery.data?.items.length ?? 0})
+                </span>
+                {appDocsQuery.data && appDocsQuery.data.count > appDocsQuery.data.items.length && (
+                  <span className="text-[10px] font-mono text-muted-foreground">
+                    {appDocsQuery.data.items.length}/{appDocsQuery.data.count}
+                  </span>
+                )}
+              </div>
+              <div className="p-3 space-y-2.5">
+                {appDocsQuery.isPending ? (
+                  <p className="text-xs text-muted-foreground">{t('Loading documents...', 'दस्तावेज़ लोड हो रहे हैं...')}</p>
+                ) : appDocsQuery.isError ? (
+                  <p className="text-xs text-destructive">
+                    {t('Could not load uploaded documents.', 'दस्तावेज़ लोड नहीं हो सके।')}
+                  </p>
+                ) : (appDocsQuery.data?.items.length ?? 0) === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t('No files uploaded for this application yet.', 'इस आवेदन के लिए अभी कोई फ़ाइल अपलोड नहीं है।')}
+                  </p>
+                ) : (
+                  <VFTable containerClassName="border border-slate-200 rounded-[4px]">
+                    <VFTableHead>
+                      <VFTableRow>
+                        <VFTableHeaderCell sticky={false}>{t('Document Type', 'प्रकार')}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false}>{t('File', 'फ़ाइल')}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false}>{t('Status', 'स्थिति')}</VFTableHeaderCell>
+                        <VFTableHeaderCell sticky={false} align="right">{t('Action', 'कार्य')}</VFTableHeaderCell>
+                      </VFTableRow>
+                    </VFTableHead>
+                    <VFTableBody>
+                      {appDocsQuery.data!.items.map((doc) => {
+                        const downloadUrl = doc.stored_file?.download?.url;
+                        return (
+                          <VFTableRow key={doc.id}>
+                            <VFTableCell className="text-xs font-semibold text-foreground">
+                              {doc.document_type}
+                            </VFTableCell>
+                            <VFTableCell className="text-xs text-muted-foreground max-w-[200px] truncate">
+                              {doc.stored_file?.original_name || '—'}
+                            </VFTableCell>
+                            <VFTableCell className="whitespace-nowrap">
+                              <VFBadge
+                                variant={
+                                  doc.verification_status === 'VERIFIED'
+                                    ? 'success'
+                                    : doc.verification_status === 'REJECTED'
+                                      ? 'danger'
+                                      : 'outline'
+                                }
+                                className="rounded-[3px] text-[10px]"
+                              >
+                                {doc.verification_status}
+                              </VFBadge>
+                            </VFTableCell>
+                            <VFTableCell align="right" className="whitespace-nowrap">
+                              {downloadUrl ? (
+                                <a
+                                  href={downloadUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
+                                >
+                                  <Download className="h-3 w-3" />
+                                  {t('Open', 'खोलें')}
+                                </a>
+                              ) : (
+                                <span className="text-[11px] text-muted-foreground">—</span>
+                              )}
+                            </VFTableCell>
+                          </VFTableRow>
+                        );
+                      })}
+                    </VFTableBody>
+                  </VFTable>
+                )}
+
+                <div className="pt-2 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                  <div className="sm:col-span-5">
+                    <VFSelect
+                      size="sm"
+                      label={t('Document Type', 'दस्तावेज़ प्रकार')}
+                      value={uploadDocType}
+                      onChange={(e) => setUploadDocType(String(e.target.value))}
+                      options={[
+                        ...docConfig.map((d) => ({
+                          value: d.key,
+                          label: hi ? d.labelHi : d.label,
+                        })),
+                        { value: 'other', label: t('Other Document', 'अन्य दस्तावेज़') },
+                      ]}
+                    />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <VFInput
+                      label={t('Remarks (Optional)', 'टिप्पणी (वैकल्पिक)')}
+                      value={uploadDocRemarks}
+                      onChange={(e) => setUploadDocRemarks(e.target.value)}
+                      placeholder={t('Countersigned / self-attested', 'प्रतिहस्ताक्षरित / स्व-सत्यापित')}
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <input
+                      ref={uploadDocInputRef}
+                      type="file"
+                      className="hidden"
+                      accept=".pdf,.jpg,.jpeg,.png,.webp"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file || !selectedCandidate) return;
+                        const matched = docConfig.find((d) => d.key === uploadDocType);
+                        const label = matched ? matched.label : uploadDocType;
+                        uploadDocMutation.mutate({
+                          applicationId: selectedCandidate.id,
+                          file,
+                          documentType: label,
+                          remarks: uploadDocRemarks,
+                        });
+                      }}
+                    />
+                    <VFButton
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 w-full rounded-[4px]"
+                      isLoading={uploadDocMutation.isPending}
+                      leftIcon={<Upload className="h-3.5 w-3.5" />}
+                      onClick={() => uploadDocInputRef.current?.click()}
+                    >
+                      {t('Upload File', 'फ़ाइल अपलोड')}
+                    </VFButton>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {selectedCandidate.stage === 'approved' && (
-              <div className="p-2.5 rounded-[4px] border border-border bg-white space-y-2">
-                <p className="text-xs font-black uppercase tracking-wider text-foreground">
-                  {t('Complete Enrollment Details', 'नामांकन विवरण पूर्ण करें')}
-                </p>
+              <div className="p-3 rounded-[4px] border border-border bg-white space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-black uppercase tracking-wider text-foreground">
+                    {t('Complete Enrollment Details', 'नामांकन विवरण पूर्ण करें')}
+                  </p>
+                  <VFBadge variant="outline" className="rounded-[3px] text-[10px]">
+                    {t('Admission Register Ready', 'प्रवेश रजिस्टर हेतु तैयार')}
+                  </VFBadge>
+                </div>
                 <VFInput
                   label={t('Admission Number (Optional)', 'प्रवेश क्रमांक (वैकल्पिक)')}
                   description={t(
-                    'Leave blank to auto-generate a unique admission number, or enter manually.',
-                    'स्वतः अद्वितीय प्रवेश क्रमांक बनाने के लिए खाली छोड़ें, या स्वयं दर्ज करें।',
+                    'Leave blank to allot the next successive admission number (ADM-YYYY-NNNN) automatically.',
+                    'अगला क्रमिक प्रवेश क्रमांक (ADM-YYYY-NNNN) स्वतः आवंटित करने हेतु खाली छोड़ें।',
                   )}
                   value={admissionNumber}
                   onChange={(e) => setAdmissionNumber(e.target.value)}
@@ -2532,38 +3233,65 @@ function AdmissionsWorkspace({
               </div>
             )}
 
-            {/* 4-Step Enquiry Funnel Stepper */}
-            <div className="rounded-[4px] border border-border bg-white p-3.5 space-y-2.5">
-              <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                {t('Enquiry Funnel Steps', 'पूछताछ फ़नल चरण')}
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {ENQUIRY_FUNNEL_STEPS.map((st, idx) => {
-                  const currentIdx = ENQUIRY_FUNNEL_STEPS.findIndex(
-                    (s) => s.key === enquiryStatusDraft,
-                  );
-                  const active = enquiryStatusDraft === st.key;
-                  const reached = currentIdx >= 0 && idx <= currentIdx;
-                  return (
+            {/* Concise 4-Step Enquiry Funnel Stepper */}
+            <div className="rounded-[4px] border border-border bg-white px-3 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {ENQUIRY_FUNNEL_STEPS.map((st, idx) => {
+                const currentIdx = ENQUIRY_FUNNEL_STEPS.findIndex(
+                  (s) => s.key === enquiryStatusDraft,
+                );
+                const active = enquiryStatusDraft === st.key;
+                const reached = currentIdx >= 0 && idx < currentIdx;
+                const shortEn = ['New', 'Follow-Up', 'Visit', 'Converted'][idx];
+                const shortHi = ['नई', 'फ़ॉलो-अप', 'विज़िट', 'बदला'][idx];
+                return (
+                  <div key={st.key} className="flex-1 flex items-center gap-1.5 min-w-fit">
                     <button
-                      key={st.key}
                       type="button"
+                      disabled={
+                        !canTaskEnquiriesEdit ||
+                        normalizeEnquiryStatus(selectedEnquiry.status) === 'CONVERTED'
+                      }
                       onClick={() => setEnquiryStatusDraft(st.key)}
                       className={cn(
-                        'h-8 px-2 rounded-[3px] border text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors',
+                        'flex items-center gap-1.5 px-2 py-1 rounded-[4px] border transition-colors',
+                        !canTaskEnquiriesEdit ||
+                        normalizeEnquiryStatus(selectedEnquiry.status) === 'CONVERTED'
+                          ? 'opacity-70 cursor-not-allowed'
+                          : 'cursor-pointer',
                         active
-                          ? 'bg-orange-50 border-primary text-primary'
+                          ? 'bg-slate-100 border-slate-300 text-foreground'
                           : reached
-                          ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                          : 'bg-slate-50 border-border text-muted-foreground hover:text-foreground',
+                            ? 'border-transparent text-emerald-800 hover:bg-slate-50'
+                            : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-slate-50',
                       )}
                     >
-                      {reached && <CheckCircle2 className="h-3 w-3 shrink-0" />}
-                      <span className="truncate">{hi ? st.labelHi : st.labelEn}</span>
+                      <span
+                        className={cn(
+                          'h-5 w-5 rounded-[3px] text-[10px] font-bold font-mono inline-flex items-center justify-center shrink-0',
+                          active
+                            ? 'bg-primary text-white'
+                            : reached
+                              ? 'bg-emerald-700 text-white'
+                              : 'bg-slate-100 text-slate-500 border border-slate-300',
+                        )}
+                      >
+                        {reached ? <Check className="h-3 w-3" /> : st.step}
+                      </span>
+                      <span className={cn('text-xs whitespace-nowrap', active ? 'font-bold' : 'font-semibold')}>
+                        {hi ? shortHi : shortEn}
+                      </span>
                     </button>
-                  );
-                })}
-              </div>
+                    {idx < ENQUIRY_FUNNEL_STEPS.length - 1 && (
+                      <ChevronRight
+                        className={cn(
+                          'h-3.5 w-3.5 ml-auto shrink-0',
+                          reached ? 'text-emerald-600' : 'text-slate-300',
+                        )}
+                      />
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             {/* Lead Contact Card */}
@@ -2603,14 +3331,25 @@ function AdmissionsWorkspace({
 
             {/* Follow-Up Step Form */}
             <div className="rounded-[4px] border border-border bg-white p-2.5 space-y-2">
-              <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                {t('Update Funnel Step & Follow-Up', 'फ़नल चरण व फ़ॉलो-अप अपडेट करें')}
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                  {t('Update Funnel Step & Follow-Up', 'फ़नल चरण व फ़ॉलो-अप अपडेट करें')}
+                </p>
+                {!canTaskEnquiriesEdit && (
+                  <VFBadge variant="outline" className="rounded-[3px] text-[10px]">
+                    {t('View Only', 'केवल देखें')}
+                  </VFBadge>
+                )}
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <VFSelect
                   size="sm"
                   label={t('Current Step', 'वर्तमान चरण')}
                   value={enquiryStatusDraft}
+                  disabled={
+                    !canTaskEnquiriesEdit ||
+                    normalizeEnquiryStatus(selectedEnquiry.status) === 'CONVERTED'
+                  }
                   onChange={(e) => setEnquiryStatusDraft(String(e.target.value) as EnquiryStage)}
                   options={[
                     ...ENQUIRY_FUNNEL_STEPS.map((s) => ({
@@ -2624,6 +3363,7 @@ function AdmissionsWorkspace({
                   type="date"
                   label={t('Next Follow-Up Date', 'अगली फ़ॉलो-अप तिथि')}
                   value={enquiryNextDateDraft}
+                  disabled={!canTaskEnquiriesEdit}
                   onChange={(e) => setEnquiryNextDateDraft(e.target.value)}
                 />
               </div>
@@ -2631,6 +3371,7 @@ function AdmissionsWorkspace({
                 label={t('Counselling / Follow-Up Notes', 'काउंसलिंग / फ़ॉलो-अप नोट्स')}
                 rows={3}
                 value={enquiryNotesDraft}
+                disabled={!canTaskEnquiriesEdit}
                 onChange={(e) => setEnquiryNotesDraft(e.target.value)}
                 placeholder={t(
                   'Campus visit feedback, parent queries, fee discussion...',

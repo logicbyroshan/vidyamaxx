@@ -163,13 +163,35 @@ def create_admission_application(
         enquiry = (
             AdmissionEnquiry.objects.for_school(school.id)
             .for_branch(branch_id)
+            .select_for_update()
             .filter(id=source_enquiry_id)
             .first()
         )
-        if enquiry and enquiry.status != AdmissionEnquiry.Status.CONVERTED:
+        if enquiry is None:
+            raise VidyaFlowError(
+                message="Source enquiry not found in this school or branch.",
+                code="ENQUIRY_NOT_FOUND",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        if enquiry.status != AdmissionEnquiry.Status.CONVERTED:
             enquiry.status = AdmissionEnquiry.Status.CONVERTED
             enquiry.updated_by_id = actor_membership.user_id
             enquiry.save(update_fields=["status", "updated_by_id", "updated_at"])
+            record_audit_event(
+                school_id=school.id,
+                tenant_id=actor_membership.tenant_id,
+                actor_user_id=actor_membership.user_id,
+                actor_name=getattr(actor_membership.user, "full_name", "") or getattr(actor_membership.user, "email", ""),
+                actor_role_label=actor_membership.user_type,
+                category="Students",
+                action="ENQUIRY_CONVERTED_TO_APPLICATION",
+                target_type="AdmissionEnquiry",
+                target_id=str(enquiry.id),
+                metadata={
+                    "enquiry_number": enquiry.enquiry_number,
+                    "application_number": app_obj.application_number,
+                },
+            )
     return app_obj
 
 
@@ -183,6 +205,8 @@ def approve_admission_application(
     application = AdmissionApplication.objects.select_for_update().get(pk=application.pk)
     if application.stage == AdmissionApplication.Stage.ENROLLED:
         raise ConflictError(message="Applicant is already enrolled as a student.")
+    if application.stage == AdmissionApplication.Stage.APPROVED:
+        return application
 
     application.stage = AdmissionApplication.Stage.APPROVED
     application.decision_remarks = remarks
@@ -197,7 +221,7 @@ def approve_admission_application(
         school_id=application.school_id,
         tenant_id=application.school.tenant_id,
         actor_user_id=actor_membership.user_id,
-        actor_name=actor_membership.user.full_name,
+        actor_name=getattr(actor_membership.user, "full_name", "") or getattr(actor_membership.user, "email", ""),
         actor_role_label=actor_membership.user_type,
         category="Students",
         action="ADMISSION_APPROVED",
@@ -237,6 +261,20 @@ def enroll_applicant_to_student(
             code="APPLICATION_NOT_APPROVED",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
+
+    if section is not None:
+        if section.school_id != application.school_id:
+            raise VidyaFlowError(
+                message="Selected section does not belong to this school.",
+                code="INVALID_SECTION_SCOPE",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        if application.applied_class_id and section.grade_class_id != application.applied_class_id:
+            raise VidyaFlowError(
+                message="Selected section does not belong to the applied class.",
+                code="SECTION_CLASS_MISMATCH",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
 
     target_branch = application.branch or branch
     resolved_adm_no = (admission_number or "").strip()
@@ -310,7 +348,7 @@ def enroll_applicant_to_student(
         school_id=application.school_id,
         tenant_id=application.school.tenant_id,
         actor_user_id=actor_membership.user_id,
-        actor_name=actor_membership.user.full_name,
+        actor_name=getattr(actor_membership.user, "full_name", "") or getattr(actor_membership.user, "email", ""),
         actor_role_label=actor_membership.user_type,
         category="Students",
         action="APPLICANT_CONVERTED_TO_STUDENT",

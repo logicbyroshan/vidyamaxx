@@ -41,7 +41,7 @@ import {
   Video,
   VideoOff,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../layouts/ToastContainer';
 import { useTranslation } from '../hooks/useTranslation';
 
 export const Route = createFileRoute('/ptm')({
@@ -309,20 +309,20 @@ function PTMSchedulerPage() {
 
   const copyMeetLink = async (link: string) => {
     if (!link) {
-      toast.error(tr('No Google Meet link available.', 'कोई मीट लिंक उपलब्ध नहीं है।'));
+      showToast({ type: 'error', title: tr('No Google Meet link available.', 'कोई मीट लिंक उपलब्ध नहीं है।') });
       return;
     }
     try {
       await navigator.clipboard.writeText(link);
-      toast.success(tr('Google Meet link copied.', 'मीट लिंक कॉपी किया गया।'));
+      showToast({ type: 'success', title: tr('Google Meet link copied.', 'मीट लिंक कॉपी किया गया।') });
     } catch {
-      toast.error(tr('Could not copy link.', 'लिंक कॉपी नहीं हो सका।'));
+      showToast({ type: 'error', title: tr('Could not copy link.', 'लिंक कॉपी नहीं हो सका।') });
     }
   };
 
   const openGoogleMeet = (link: string) => {
     if (!link) {
-      toast.error(tr('Start the Meet first to generate a room link.', 'लिंक बनाने के लिए पहले मीट शुरू करें।'));
+      showToast({ type: 'error', title: tr('Start the Meet first to generate a room link.', 'लिंक बनाने के लिए पहले मीट शुरू करें।') });
       return;
     }
     window.open(link, '_blank', 'noopener,noreferrer');
@@ -333,14 +333,14 @@ function PTMSchedulerPage() {
       await apiClient.post(`/campus-life/ptm/sessions/${sessionId}/live/`, { action });
       await queryClient.invalidateQueries({ queryKey: ['campus-life-ptm-sessions'] });
       if (action === 'start') {
-        toast.success(tr('Live Google Meet started.', 'लाइव गूगल मीट शुरू हो गई।'));
+        showToast({ type: 'success', title: tr('Live Google Meet started.', 'लाइव गूगल मीट शुरू हो गई।') });
         setSelectedLiveSessionId(sessionId);
         if (switchToRoom) setTab('live-meet');
       } else {
-        toast.success(tr('Live Meet ended.', 'लाइव मीट समाप्त हुई।'));
+        showToast({ type: 'success', title: tr('Live Meet ended.', 'लाइव मीट समाप्त हुई।') });
       }
     } catch {
-      toast.error(tr('Could not update live Meet state.', 'लाइव मीट स्थिति अपडेट नहीं हो सकी।'));
+      showToast({ type: 'error', title: tr('Could not update live Meet state.', 'लाइव मीट स्थिति अपडेट नहीं हो सकी।') });
     }
   };
 
@@ -350,21 +350,21 @@ function PTMSchedulerPage() {
       await queryClient.invalidateQueries({ queryKey: ['campus-life-ptm-appointments'] });
       await queryClient.invalidateQueries({ queryKey: ['campus-life-ptm-live-queue'] });
       if (action === 'start') {
-        toast.success(tr('Slot Meet is now LIVE.', 'स्लॉट मीट अब लाइव है।'));
+        showToast({ type: 'success', title: tr('Slot Meet is now LIVE.', 'स्लॉट मीट अब लाइव है।') });
         setSelectedLiveSessionId(appt.session);
         setSelectedLiveApptId(appt.id);
         if (switchToRoom) setTab('live-meet');
       } else {
-        toast.success(tr('Slot Meet ended.', 'स्लॉट मीट समाप्त हुई।'));
+        showToast({ type: 'success', title: tr('Slot Meet ended.', 'स्लॉट मीट समाप्त हुई।') });
       }
     } catch {
-      toast.error(tr('Could not update slot live status.', 'स्लॉट लाइव स्थिति अपडेट नहीं हो सकी।'));
+      showToast({ type: 'error', title: tr('Could not update slot live status.', 'स्लॉट लाइव स्थिति अपडेट नहीं हो सकी।') });
     }
   };
 
   const createSession = async () => {
     if (!sessionForm.title.trim()) {
-      toast.error(tr('Session title is required.', 'सत्र शीर्षक आवश्यक है।'));
+      showToast({ type: 'error', title: tr('Session title is required.', 'सत्र शीर्षक आवश्यक है।') });
       return;
     }
     try {
@@ -372,28 +372,28 @@ function PTMSchedulerPage() {
         ...sessionForm,
         slot_duration_minutes: Number(sessionForm.slot_duration_minutes) || 15,
       });
-      toast.success(tr('PTM session created.', 'पीटीएम सत्र बनाया गया।'));
+      showToast({ type: 'success', title: tr('PTM session created.', 'पीटीएम सत्र बनाया गया।') });
       setIsSessionOpen(false);
       await queryClient.invalidateQueries({ queryKey: ['campus-life-ptm-sessions'] });
     } catch {
-      toast.error(tr('Could not create PTM session.', 'पीटीएम सत्र नहीं बन सका।'));
+      showToast({ type: 'error', title: tr('Could not create PTM session.', 'पीटीएम सत्र नहीं बन सका।') });
     }
   };
 
   const createAppointment = async () => {
     if (!apptForm.session || !apptForm.student_name.trim() || !apptForm.parent_name.trim() || !apptForm.teacher_name.trim()) {
-      toast.error(tr('Session, student, parent, and teacher are required.', 'सभी आवश्यक विवरण भरें।'));
+      showToast({ type: 'error', title: tr('Session, student, parent, and teacher are required.', 'सभी आवश्यक विवरण भरें।') });
       return;
     }
     try {
       await apiClient.post('/campus-life/ptm/appointments/', apptForm);
-      toast.success(tr('Appointment booked.', 'स्लॉट बुक किया गया।'));
+      showToast({ type: 'success', title: tr('Appointment booked.', 'स्लॉट बुक किया गया।') });
       setIsApptOpen(false);
       await queryClient.invalidateQueries({ queryKey: ['campus-life-ptm-appointments'] });
       await queryClient.invalidateQueries({ queryKey: ['campus-life-ptm-sessions'] });
       await queryClient.invalidateQueries({ queryKey: ['campus-life-ptm-live-queue'] });
     } catch {
-      toast.error(tr('Could not book appointment.', 'स्लॉट बुक नहीं हो सका।'));
+      showToast({ type: 'error', title: tr('Could not book appointment.', 'स्लॉट बुक नहीं हो सका।') });
     }
   };
 
@@ -403,11 +403,11 @@ function PTMSchedulerPage() {
       if (remarks !== undefined) payload.teacher_remarks = remarks;
       if (followUp !== undefined) payload.follow_up_action = followUp;
       await apiClient.patch(`/campus-life/ptm/appointments/${id}/`, payload);
-      toast.success(tr('Marked as completed.', 'पूर्ण चिह्नित किया गया।'));
+      showToast({ type: 'success', title: tr('Marked as completed.', 'पूर्ण चिह्नित किया गया।') });
       await queryClient.invalidateQueries({ queryKey: ['campus-life-ptm-appointments'] });
       await queryClient.invalidateQueries({ queryKey: ['campus-life-ptm-live-queue'] });
     } catch {
-      toast.error(tr('Could not update status.', 'स्थिति अपडेट नहीं हो सकी।'));
+      showToast({ type: 'error', title: tr('Could not update status.', 'स्थिति अपडेट नहीं हो सकी।') });
     }
   };
 
@@ -419,13 +419,13 @@ function PTMSchedulerPage() {
           ? `/campus-life/ptm/sessions/${deleteTarget.id}/`
           : `/campus-life/ptm/appointments/${deleteTarget.id}/`;
       await apiClient.delete(path);
-      toast.success(tr('Record deleted.', 'रिकॉर्ड हटाया गया।'));
+      showToast({ type: 'success', title: tr('Record deleted.', 'रिकॉर्ड हटाया गया।') });
       setDeleteTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['campus-life-ptm-sessions'] });
       await queryClient.invalidateQueries({ queryKey: ['campus-life-ptm-appointments'] });
       await queryClient.invalidateQueries({ queryKey: ['campus-life-ptm-live-queue'] });
     } catch {
-      toast.error(tr('Could not delete record.', 'रिकॉर्ड हटाया नहीं जा सका।'));
+      showToast({ type: 'error', title: tr('Could not delete record.', 'रिकॉर्ड हटाया नहीं जा सका।') });
     }
   };
 

@@ -48,13 +48,33 @@ EXECUTIVE_MODULE_IDS = (
 
 EXECUTIVE_ACTIONS = ("view", "create", "edit", "delete", "approve")
 
+# Divisions that School Executives must never access (platform/security governance)
+NON_EXECUTIVE_GOVERNANCE_DIVISIONS = frozenset({
+    "security_audit",
+    "platform_settings",
+    "licensing",
+    "settings",
+    "modules",
+    "audit",
+})
+
+# Teacher-owned classroom divisions where School Executives must not mutate records
+TEACHER_OWNED_DIVISIONS = frozenset({
+    WorkDivision.ATTENDANCE,
+    WorkDivision.EXAMINATIONS,
+    WorkDivision.TEACHING,
+})
+
 # Maps backend WorkDivision values to canonical frontend module IDs
 DIVISION_TO_MODULE = {
     WorkDivision.ADMISSIONS: "admissions",
+    "enquiries": "admissions",
     WorkDivision.STUDENTS: "students",
     WorkDivision.ATTENDANCE: "attendance",
     WorkDivision.ACADEMICS: "academics",
     WorkDivision.TIMETABLE: "timetable",
+    WorkDivision.EVENTS_CALENDAR: "timetable",
+    "calendar": "timetable",
     WorkDivision.EXAMINATIONS: "examinations",
     WorkDivision.TEACHING: "academics",
     WorkDivision.HOMEWORK: "academics",
@@ -62,10 +82,13 @@ DIVISION_TO_MODULE = {
     WorkDivision.ONLINE_CLASSES: "academics",
     WorkDivision.STAFF_HR: "teachers",
     "hr": "hr",
+    "leave": "hr",
     "payroll": "payroll",
     WorkDivision.FEES_FINANCE: "finance",
+    "fees": "finance",
     "accounting": "accounting",
     WorkDivision.REPORTS_ANALYTICS: "reports",
+    WorkDivision.COMPLIANCE_RECORDS: "reports",
     "reports": "reports",
     "tasks": "tasks",
     "school_profile": "school-profile",
@@ -113,14 +136,25 @@ def get_executive_access(school_id, membership: Membership | None) -> dict | Non
 
 
 def executive_access_allows(access: dict | None, work_division: str, action: str) -> bool:
-    """Evaluate whether a restricted School Executive access config permits (division, action)."""
+    """Evaluate whether a School Executive access config permits (division, action)."""
+    if work_division in NON_EXECUTIVE_GOVERNANCE_DIVISIONS:
+        return False
+    if work_division == "school_administration" and action != "view":
+        return False
+    if work_division in TEACHER_OWNED_DIVISIONS and action != "view":
+        return False
     if access is None:
+        return True
+    if work_division == "school_administration" and action == "view":
         return True
     module_id = DIVISION_TO_MODULE.get(work_division)
     if module_id is None:
-        return True
-    if module_id not in (access.get("modules") or []):
         return False
+    allowed_modules = set(access.get("modules") or [])
+    if module_id not in allowed_modules:
+        # Treat teachers delegation as covering hr when checking HR/leave endpoints
+        if not (module_id == "hr" and "teachers" in allowed_modules):
+            return False
     allowed_actions = set(access.get("actions") or [])
     if action == "manage":
         return "edit" in allowed_actions or "create" in allowed_actions

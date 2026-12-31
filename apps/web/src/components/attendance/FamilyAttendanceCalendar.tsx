@@ -304,7 +304,7 @@ export function FamilyAttendanceCalendar({
                   : `${sDate.toLocaleDateString(isHindi ? 'hi-IN' : 'en-IN', { day: '2-digit', month: 'short' })} – ${eDate.toLocaleDateString(isHindi ? 'hi-IN' : 'en-IN', { day: '2-digit', month: 'short' })}`;
 
               return (
-                <VFCard key={ev.id} className="overflow-hidden border-rose-200 bg-white hover:border-rose-300 transition-colors" bodyClassName="p-2.5 flex flex-col gap-2">
+                <VFCard key={ev.id} className="overflow-hidden rounded-[4px] border border-border bg-white hover:border-slate-300 transition-colors" bodyClassName="p-2.5 flex flex-col gap-2">
                   <div className="flex items-start gap-3">
                     <div className="h-16 w-16 rounded-[4px] border border-rose-300 bg-rose-50 flex flex-col items-center justify-center shrink-0">
                       <span className="text-xl font-black font-mono leading-none text-rose-800">{dayNum}</span>
@@ -313,7 +313,7 @@ export function FamilyAttendanceCalendar({
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-start justify-between gap-2">
                         <h3 className="text-sm font-black text-foreground leading-snug">{ev.title}</h3>
-                        <VFBadge variant="outline" className="shrink-0 rounded-[3px] border-rose-200 bg-rose-50 text-rose-800 text-[10px]">
+                        <VFBadge variant="outline" className="shrink-0 rounded-[4px] border-rose-200 bg-rose-50 text-rose-800 text-[10px]">
                           {ev.category || tr('Holiday', 'अवकाश')}
                         </VFBadge>
                       </div>
@@ -343,7 +343,7 @@ export function FamilyAttendanceCalendar({
 
   // ── FULL-WIDTH & FULL-HEIGHT ATTENDANCE CALENDAR ONLY ──
   return (
-    <VFCard className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-[4px]" bodyClassName="flex-1 min-h-0 flex flex-col p-0 overflow-hidden">
+    <VFCard className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-[4px] border border-border" bodyClassName="flex-1 min-h-0 flex flex-col p-0 overflow-hidden">
       {/* Defined Calendar Header */}
       <div className="px-3 py-2 bg-white border-b border-border flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -472,7 +472,7 @@ export function FamilyAttendanceCalendar({
                   className={cn(
                     'font-mono font-black leading-none',
                     isToday
-                      ? 'px-2 py-1 rounded-[3px] bg-primary text-white text-sm'
+                      ? 'px-2 py-1 rounded-[4px] bg-primary text-white text-sm'
                       : st
                         ? cn('text-base', st.dayText)
                         : holiday || isSunday
@@ -491,7 +491,7 @@ export function FamilyAttendanceCalendar({
 
               <div className="space-y-1 min-w-0">
                 {log && st && (
-                  <span className={cn('inline-block px-2 py-1 rounded-[3px] text-xs font-bold leading-none', st.labelClass)}>
+                  <span className={cn('inline-block px-2 py-1 rounded-[4px] text-xs font-bold leading-none', st.labelClass)}>
                     {statusLabel(log.status)}
                   </span>
                 )}

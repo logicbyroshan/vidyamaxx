@@ -42,15 +42,6 @@ interface StudentSubjectSyllabus {
   chapters: SyllabusChapter[];
 }
 
-const SUBJECT_ACCENTS = [
-  { header: 'bg-blue-50 border-blue-200', icon: 'bg-blue-600 text-white', bar: 'bg-blue-600', pct: 'text-blue-700' },
-  { header: 'bg-emerald-50 border-emerald-200', icon: 'bg-emerald-600 text-white', bar: 'bg-emerald-600', pct: 'text-emerald-700' },
-  { header: 'bg-indigo-50 border-indigo-200', icon: 'bg-indigo-600 text-white', bar: 'bg-indigo-600', pct: 'text-indigo-700' },
-  { header: 'bg-amber-50 border-amber-200', icon: 'bg-amber-600 text-white', bar: 'bg-amber-600', pct: 'text-amber-700' },
-  { header: 'bg-rose-50 border-rose-200', icon: 'bg-rose-600 text-white', bar: 'bg-rose-600', pct: 'text-rose-700' },
-  { header: 'bg-teal-50 border-teal-200', icon: 'bg-teal-600 text-white', bar: 'bg-teal-600', pct: 'text-teal-700' },
-];
-
 interface ChildSyllabusBundle {
   id: string;
   full_name: string;
@@ -107,13 +98,13 @@ export function StudentSyllabusView({ scope }: { scope: string }) {
                   className={cn(
                     'inline-flex items-center gap-2 px-2.5 py-1 rounded-[4px] border text-xs transition-colors cursor-pointer',
                     selected
-                      ? 'bg-primary border-orange-800 text-white font-bold shadow-2xs'
-                      : 'bg-white border-border text-foreground hover:border-primary/40 font-semibold',
+                      ? 'bg-slate-900 border-slate-900 text-white font-bold'
+                      : 'bg-white border-border text-foreground hover:border-slate-400 font-semibold',
                   )}
                 >
                   <span>{c.full_name}</span>
                   {c.class_section && (
-                    <span className={cn('text-[10.5px] font-mono', selected ? 'text-orange-100' : 'text-muted-foreground')}>
+                    <span className={cn('text-[10.5px] font-mono', selected ? 'text-slate-300' : 'text-muted-foreground')}>
                       {c.class_section}
                     </span>
                   )}
@@ -151,32 +142,31 @@ export function StudentSyllabusView({ scope }: { scope: string }) {
           </VFCard>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-            {subjects.map((sub, idx) => {
-              const accent = SUBJECT_ACCENTS[idx % SUBJECT_ACCENTS.length];
+            {subjects.map((sub) => {
               const remaining = Math.max(0, sub.total_chapters - sub.completed_chapters);
               return (
                 <VFCard
                   key={sub.id}
                   onClick={() => setSelectedSubject(sub)}
-                  className="cursor-pointer hover:border-slate-400 transition-colors overflow-hidden"
+                  className="cursor-pointer hover:border-slate-400 transition-colors overflow-hidden rounded-[4px]"
                   bodyClassName="p-0 flex flex-col h-full"
                 >
-                  {/* Color-coded Subject Header Band */}
-                  <div className={cn('px-3 py-2.5 border-b flex items-center justify-between gap-2.5', accent.header)}>
+                  {/* Neutral Subject Header Band */}
+                  <div className="px-3 py-2.5 border-b border-border bg-slate-50 flex items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className={cn('h-10 w-10 rounded-[4px] flex items-center justify-center shrink-0 shadow-xs', accent.icon)}>
-                        <BookOpen className="h-5 w-5" />
+                      <span className="h-9 w-9 rounded-[4px] border border-border bg-white text-foreground flex items-center justify-center shrink-0">
+                        <BookOpen className="h-4 w-4" />
                       </span>
                       <div className="min-w-0">
-                        <h3 className="text-base font-black text-slate-950 truncate leading-tight">
+                        <h3 className="text-base font-black text-foreground truncate leading-tight">
                           {sub.name}
                         </h3>
-                        <div className="text-[11px] font-bold text-slate-600 uppercase tracking-wide">
+                        <div className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide">
                           {sub.type || tr('Core Subject', 'मुख्य विषय')}
                         </div>
                       </div>
                     </div>
-                    <span className="font-mono text-[11px] font-bold bg-white border border-slate-300 text-slate-800 rounded-[3px] px-2 py-0.5 shrink-0">
+                    <span className="font-mono text-[11px] font-bold bg-white border border-border text-foreground rounded-[4px] px-2 py-0.5 shrink-0">
                       {sub.code}
                     </span>
                   </div>
@@ -184,17 +174,17 @@ export function StudentSyllabusView({ scope }: { scope: string }) {
                   {/* Details Body */}
                   <div className="p-3 space-y-2.5 flex-1 flex flex-col justify-between bg-white">
                     <div className="space-y-2">
-                      <div className="flex items-center gap-2 text-xs text-slate-800">
-                        <UserCheck className="h-4 w-4 text-slate-500 shrink-0" />
+                      <div className="flex items-center gap-2 text-xs text-foreground">
+                        <UserCheck className="h-4 w-4 text-muted-foreground shrink-0" />
                         <span className="text-muted-foreground font-medium">{tr('Teacher', 'शिक्षक')}:</span>
-                        <span className="font-bold text-slate-950 truncate">
+                        <span className="font-bold text-foreground truncate">
                           {sub.teacher_in_charge || tr('Not assigned', 'नियुक्त नहीं')}
                         </span>
                       </div>
 
                       {sub.book_title && (
-                        <div className="flex items-center gap-2 text-xs text-slate-700">
-                          <Layers className="h-4 w-4 text-slate-500 shrink-0" />
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <Layers className="h-4 w-4 text-muted-foreground shrink-0" />
                           <span className="truncate font-medium">{sub.book_title}</span>
                         </div>
                       )}
@@ -202,41 +192,27 @@ export function StudentSyllabusView({ scope }: { scope: string }) {
                       <div className="grid grid-cols-3 gap-2 pt-1">
                         <div className="rounded-[4px] border border-border bg-slate-50 px-2 py-1.5 text-center">
                           <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Chapters', 'अध्याय')}</div>
-                          <div className="text-sm font-black font-mono text-slate-950">{sub.total_chapters}</div>
+                          <div className="text-sm font-black font-mono text-foreground">{sub.total_chapters}</div>
                         </div>
-                        <div className="rounded-[4px] border border-emerald-200 bg-emerald-50/60 px-2 py-1.5 text-center">
-                          <div className="text-[10px] font-bold uppercase text-emerald-700">{tr('Covered', 'पूर्ण')}</div>
-                          <div className="text-sm font-black font-mono text-emerald-800">{sub.completed_chapters}</div>
+                        <div className="rounded-[4px] border border-border bg-slate-50 px-2 py-1.5 text-center">
+                          <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Covered', 'पूर्ण')}</div>
+                          <div className="text-sm font-black font-mono text-foreground">{sub.completed_chapters}</div>
                         </div>
-                        <div className="rounded-[4px] border border-amber-200 bg-amber-50/60 px-2 py-1.5 text-center">
-                          <div className="text-[10px] font-bold uppercase text-amber-700">{tr('Left', 'शेष')}</div>
-                          <div className="text-sm font-black font-mono text-amber-900">{remaining}</div>
+                        <div className="rounded-[4px] border border-border bg-slate-50 px-2 py-1.5 text-center">
+                          <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Left', 'शेष')}</div>
+                          <div className="text-sm font-black font-mono text-foreground">{remaining}</div>
                         </div>
-                      </div>
-                    </div>
-
-                    {/* Progress Section */}
-                    <div className="space-y-1.5 pt-2 border-t border-slate-100">
-                      <div className="flex items-center justify-between text-xs font-bold">
-                        <span className="text-slate-700">{tr('Syllabus Coverage', 'पाठ्यक्रम प्रगति')}</span>
-                        <span className={cn('font-mono text-sm font-black', accent.pct)}>{sub.progress_pct}%</span>
-                      </div>
-                      <div className="w-full h-2.5 rounded-[3px] bg-slate-200/80 overflow-hidden">
-                        <div
-                          className={cn('h-full transition-all', accent.bar)}
-                          style={{ width: `${Math.min(100, Math.max(0, sub.progress_pct))}%` }}
-                        />
                       </div>
                     </div>
                   </div>
 
                   {/* Card Footer */}
                   <div className="px-3 py-2 bg-slate-50 border-t border-border flex items-center justify-between text-xs">
-                    <span className="inline-flex items-center gap-1.5 text-slate-600 font-semibold">
-                      <Clock className="h-3.5 w-3.5 text-slate-500" />
+                    <span className="inline-flex items-center gap-1.5 text-muted-foreground font-semibold">
+                      <Clock className="h-3.5 w-3.5" />
                       {sub.weekly_periods} {tr('periods / week', 'पीरियड / सप्ताह')}
                     </span>
-                    <span className="inline-flex items-center gap-1 font-bold text-primary">
+                    <span className="inline-flex items-center gap-1 font-bold text-foreground">
                       {tr('Open chapters', 'अध्याय देखें')}
                       <ArrowRight className="h-3.5 w-3.5" />
                     </span>
@@ -263,17 +239,11 @@ export function StudentSyllabusView({ scope }: { scope: string }) {
       >
         {selectedSubject && (
           <>
-            <div className="rounded-[4px] border border-border bg-slate-50 p-2.5 space-y-1.5">
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span>{tr('Coverage Progress', 'कवरेज प्रगति')}</span>
-                <span className="font-mono text-emerald-700">{selectedSubject.progress_pct}%</span>
-              </div>
-              <div className="w-full h-2 rounded-[2px] bg-slate-200 overflow-hidden">
-                <div
-                  className="h-full bg-emerald-600"
-                  style={{ width: `${Math.min(100, Math.max(0, selectedSubject.progress_pct))}%` }}
-                />
-              </div>
+            <div className="rounded-[4px] border border-border bg-slate-50 p-2.5 flex items-center justify-between text-xs font-bold">
+              <span>{tr('Chapters Covered', 'पूर्ण अध्याय')}</span>
+              <span className="font-mono text-foreground">
+                {selectedSubject.completed_chapters} / {selectedSubject.total_chapters}
+              </span>
             </div>
 
             {selectedSubject.chapters.length === 0 ? (
@@ -288,13 +258,13 @@ export function StudentSyllabusView({ scope }: { scope: string }) {
                     className={cn(
                       'flex items-center justify-between gap-2 px-2.5 py-2 rounded-[4px] border text-xs',
                       ch.completed
-                        ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
+                        ? 'bg-slate-50 border-border text-foreground'
                         : 'bg-white border-border text-foreground',
                     )}
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       {ch.completed ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                        <CheckCircle2 className="h-4 w-4 text-foreground shrink-0" />
                       ) : (
                         <Circle className="h-4 w-4 text-slate-300 shrink-0" />
                       )}
@@ -303,7 +273,7 @@ export function StudentSyllabusView({ scope }: { scope: string }) {
                         {ch.title}
                       </span>
                     </div>
-                    <VFBadge variant={ch.completed ? 'success' : 'outline'} className="text-[10px] shrink-0">
+                    <VFBadge variant="outline" className="text-[10px] rounded-[4px] shrink-0">
                       {ch.completed ? tr('Covered', 'पूर्ण') : tr('Pending', 'शेष')}
                     </VFBadge>
                   </div>

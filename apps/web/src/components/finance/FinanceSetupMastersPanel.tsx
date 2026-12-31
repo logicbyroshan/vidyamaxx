@@ -312,8 +312,8 @@ export function FinanceSetupMastersPanel() {
   const concessionTypes = concessionTypesQuery.data ?? [];
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
+    <div className="flex flex-col h-full min-h-0 gap-3">
+      <div className="flex items-center justify-between gap-2 flex-wrap shrink-0">
         <VFTabs
           variant="pills"
           activeTabId={subTab}
@@ -340,6 +340,7 @@ export function FinanceSetupMastersPanel() {
 
       {subTab === 'payment-modes' && (
         <VFCard
+          className="flex-1 min-h-0 flex flex-col"
           title={tr('Payment Mode Master', 'भुगतान माध्यम मास्टर')}
           description={tr(
             'Configure accepted fee payment methods and reference number requirements.',
@@ -355,7 +356,7 @@ export function FinanceSetupMastersPanel() {
               {tr('Add Payment Mode', 'नया भुगतान माध्यम')}
             </VFButton>
           }
-          bodyClassName="p-2"
+          bodyClassName="p-2 flex-1 min-h-0 flex flex-col overflow-hidden"
         >
           {paymentModesQuery.isLoading ? (
             <VFLoadingSkeleton className="h-32 w-full" />
@@ -368,7 +369,7 @@ export function FinanceSetupMastersPanel() {
               )}
             />
           ) : (
-            <VFTable>
+            <VFTable containerClassName="flex-1 min-h-0">
               <VFTableHead>
                 <VFTableRow>
                   <VFTableHeaderCell>{tr('Code', 'कोड')}</VFTableHeaderCell>
@@ -427,6 +428,7 @@ export function FinanceSetupMastersPanel() {
 
       {subTab === 'concession-types' && (
         <VFCard
+          className="flex-1 min-h-0 flex flex-col"
           title={tr('Concession Type Master', 'रियायत प्रकार मास्टर')}
           description={tr(
             'Define flat or percentage fee concession categories and approval rules.',
@@ -442,7 +444,7 @@ export function FinanceSetupMastersPanel() {
               {tr('Add Concession Type', 'नया रियायत प्रकार')}
             </VFButton>
           }
-          bodyClassName="p-2"
+          bodyClassName="p-2 flex-1 min-h-0 flex flex-col overflow-hidden"
         >
           {concessionTypesQuery.isLoading ? (
             <VFLoadingSkeleton className="h-32 w-full" />
@@ -455,7 +457,7 @@ export function FinanceSetupMastersPanel() {
               )}
             />
           ) : (
-            <VFTable>
+            <VFTable containerClassName="flex-1 min-h-0">
               <VFTableHead>
                 <VFTableRow>
                   <VFTableHeaderCell>{tr('Code', 'कोड')}</VFTableHeaderCell>

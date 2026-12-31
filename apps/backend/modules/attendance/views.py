@@ -7,7 +7,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.renderers import BaseRenderer, JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -432,49 +432,52 @@ class AttendanceRecordListView(APIView):
             UserType.PLATFORM_EXECUTIVE,
         )
 
-        if not is_institutional and request_has_role(request, UserType.STUDENT):
-            linked_students = list(
-                Student.objects.for_school(request.school.id)
-                .for_branch(branch_id)
-                .filter(user=request.user)
-                .values("id", "admission_number", "full_name", "class_section_label", "attendance_pct")
-            )
-            if not linked_students:
-                qs = qs.none()
-            else:
-                stu_ids = [row["id"] for row in linked_students]
-                adm_nos = [row["admission_number"] for row in linked_students if row["admission_number"]]
-                qs = qs.filter(Q(student_id__in=stu_ids) | Q(admission_number__in=adm_nos))
-                family_students = linked_students
-                if adm_nos:
-                    family_leaves = list(
-                        LeaveApplication.objects.for_school(request.school.id)
-                        .for_branch(branch_id)
-                        .filter(
-                            applicant_type=LeaveApplication.ApplicantType.STUDENT,
-                            applicant_code__in=adm_nos,
-                        )
-                        .order_by("-created_at")[:100]
-                    )
-        elif not is_institutional and request_has_role(request, UserType.PARENT):
-            linked_students = list(
-                Student.objects.for_school(request.school.id)
-                .for_branch(branch_id)
-                .filter(
+        if not is_institutional and request_has_role(request, UserType.STUDENT, UserType.PARENT):
+            has_student_role = request_has_role(request, UserType.STUDENT)
+            has_parent_role = request_has_role(request, UserType.PARENT)
+            linked_q = Q()
+            if has_student_role:
+                linked_q |= Q(user=request.user)
+            if has_parent_role:
+                linked_q |= Q(
                     guardian_links__school=request.school,
                     guardian_links__guardian__school=request.school,
                     guardian_links__guardian__user=request.user,
                 )
+            linked_students = list(
+                Student.objects.for_school(request.school.id)
+                .for_branch(branch_id)
+                .filter(linked_q)
                 .distinct()
                 .values("id", "admission_number", "full_name", "class_section_label", "attendance_pct")
             )
-            if not linked_students:
+            family_students = linked_students
+            requested_student_id = (request.query_params.get("student_id") or "").strip()
+            requested_adm = (request.query_params.get("admission_number") or "").strip()
+
+            scoped_linked = linked_students
+            if requested_student_id:
+                try:
+                    req_uuid = uuid.UUID(requested_student_id)
+                except ValueError as exc:
+                    raise ValidationError({"student_id": "Invalid student_id format."}) from exc
+                scoped_linked = [row for row in scoped_linked if row["id"] == req_uuid]
+                if not scoped_linked:
+                    raise PermissionDenied("You do not have access to this student's attendance.")
+            if requested_adm:
+                scoped_linked = [
+                    row for row in scoped_linked
+                    if (row["admission_number"] or "").casefold() == requested_adm.casefold()
+                ]
+                if not scoped_linked:
+                    raise PermissionDenied("You do not have access to this student's attendance.")
+
+            if not scoped_linked:
                 qs = qs.none()
             else:
-                stu_ids = [row["id"] for row in linked_students]
-                adm_nos = [row["admission_number"] for row in linked_students if row["admission_number"]]
+                stu_ids = [row["id"] for row in scoped_linked]
+                adm_nos = [row["admission_number"] for row in scoped_linked if row["admission_number"]]
                 qs = qs.filter(Q(student_id__in=stu_ids) | Q(admission_number__in=adm_nos))
-                family_students = linked_students
                 if adm_nos:
                     family_leaves = list(
                         LeaveApplication.objects.for_school(request.school.id)
@@ -502,7 +505,9 @@ class AttendanceRecordListView(APIView):
         adm_filter = request.query_params.get("admission_number")
         if adm_filter:
             qs = qs.filter(admission_number__iexact=adm_filter.strip())
-        payload = StudentAttendanceRecordSerializer(qs[:300], many=True).data
+        payload = StudentAttendanceRecordSerializer(
+            qs.order_by("-attendance_date", "-created_at")[:300], many=True
+        ).data
         response_data = {"success": True, "data": payload, "results": payload}
         if request_has_role(request, UserType.STUDENT, UserType.PARENT) and not request_has_role(
             request,
@@ -899,7 +904,7 @@ class LeaveApplicationListCreateView(APIView):
                 applicant_type=LeaveApplication.ApplicantType.STUDENT,
                 applicant_code__in=attendance_students(request, "view").values("admission_number"),
             )
-        payload = LeaveApplicationSerializer(qs, many=True).data
+        payload = LeaveApplicationSerializer(qs.order_by("-created_at")[:200], many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
     def post(self, request):
@@ -998,18 +1003,39 @@ class FamilyLeaveCreateView(APIView):
                 )
             ).distinct()
 
-        requested_adm = (request.data.get("admission_number") or "").strip()
-        if requested_adm:
-            student = qs.filter(admission_number=requested_adm).first()
+        raw_student_id = request.data.get("student_id")
+        requested_student_id = str(raw_student_id).strip() if raw_student_id is not None else ""
+        raw_adm = request.data.get("admission_number")
+        requested_adm = str(raw_adm).strip() if raw_adm is not None else ""
+
+        if requested_student_id:
+            try:
+                req_uuid = uuid.UUID(requested_student_id)
+            except ValueError as exc:
+                raise ValidationError({"student_id": "Invalid student_id format."}) from exc
+            student = qs.filter(id=req_uuid).first()
+            if not student:
+                raise PermissionDenied("You do not have access to submit leave for this student.")
+            if requested_adm and (student.admission_number or "").casefold() != requested_adm.casefold():
+                raise PermissionDenied("student_id does not match the provided admission_number.")
+        elif requested_adm:
+            student = qs.filter(admission_number__iexact=requested_adm).first()
+            if not student:
+                raise PermissionDenied("You do not have access to submit leave for this student.")
         else:
-            student = qs.first()
-        if not student:
-            raise PermissionDenied("No linked student record found for this account.")
+            linked_list = list(qs[:2])
+            if not linked_list:
+                raise PermissionDenied("No linked student record found for this account.")
+            if len(linked_list) > 1:
+                raise ValidationError({"student_id": "Please select which child this leave request is for."})
+            student = linked_list[0]
 
         from_date = request.data.get("from_date")
         to_date = request.data.get("to_date") or from_date
-        leave_type = (request.data.get("leave_type") or "Medical Leave").strip()[:60]
-        reason = (request.data.get("reason") or "").strip()
+        raw_leave_type = request.data.get("leave_type")
+        leave_type = (str(raw_leave_type) if raw_leave_type is not None else "Medical Leave").strip()[:60] or "Medical Leave"
+        raw_reason = request.data.get("reason")
+        reason = (str(raw_reason) if raw_reason is not None else "").strip()
         if not from_date or not reason:
             raise ValidationError({"detail": "From date and reason are required."})
 

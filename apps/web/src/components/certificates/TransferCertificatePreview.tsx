@@ -136,32 +136,46 @@ export function buildTCPrintHtml(cert: TCCertificateRecord, schoolName: string):
 export function TransferCertificatePreview({
   cert,
   schoolName,
+  lang = 'en',
 }: {
   cert: TCCertificateRecord;
   schoolName: string;
+  lang?: 'en' | 'hi';
 }) {
+  const hi = lang === 'hi';
   const meta = parseTCReason(cert.reason);
   const rows: Array<[string, string]> = [
-    ['TC Number', cert.serial_number],
-    ['Admission Number', cert.recipient_code || '—'],
-    ['Student Name', cert.recipient_name],
-    ['Date of Birth', meta.dob],
-    ['Class Last Studied', cert.class_or_dept || '—'],
-    ['Date of Leaving', meta.date_of_leaving !== '—' ? meta.date_of_leaving : cert.issue_date],
-    ['Reason for Leaving', meta.reason_for_leaving],
-    ['Conduct & Character', meta.conduct],
-    ['Fee Dues Cleared', meta.fee_dues_cleared],
-    ['Qualified for Promotion', meta.qualified_for_promotion],
-    ['Issue Date', cert.issue_date || '—'],
-    ['Verification Hash', cert.verification_hash || cert.serial_number],
+    [hi ? 'TC क्रमांक' : 'TC Number', cert.serial_number],
+    [hi ? 'प्रवेश क्रमांक' : 'Admission Number', cert.recipient_code || '—'],
+    [hi ? 'छात्र का नाम' : 'Student Name', cert.recipient_name],
+    [hi ? 'जन्म तिथि' : 'Date of Birth', meta.dob],
+    [hi ? 'अंतिम कक्षा' : 'Class Last Studied', cert.class_or_dept || '—'],
+    [hi ? 'विद्यालय छोड़ने की तिथि' : 'Date of Leaving', meta.date_of_leaving !== '—' ? meta.date_of_leaving : cert.issue_date],
+    [hi ? 'कारण' : 'Reason for Leaving', meta.reason_for_leaving],
+    [hi ? 'आचरण एवं चरित्र' : 'Conduct & Character', meta.conduct],
+    [hi ? 'शुल्क देय चुकता' : 'Fee Dues Cleared', hi ? (meta.fee_dues_cleared === 'Yes' ? 'हाँ' : 'नहीं') : meta.fee_dues_cleared],
+    [hi ? 'उच्च कक्षा हेतु योग्य' : 'Qualified for Promotion', hi ? (meta.qualified_for_promotion === 'Yes' ? 'हाँ' : 'नहीं') : meta.qualified_for_promotion],
+    [hi ? 'जारी करने की तिथि' : 'Issue Date', cert.issue_date || '—'],
+    [hi ? 'सत्यापन कोड' : 'Verification Hash', cert.verification_hash || cert.serial_number],
   ];
 
   return (
     <div className="rounded-[4px] border-2 border-slate-800 bg-white p-5 shadow-sm font-serif text-slate-900">
-      <div className="border-b-2 border-slate-800 pb-3 mb-4 text-center">
+      <div className="border-b-2 border-slate-800 pb-3 mb-4 text-center relative">
+        {cert.status && (
+          <span
+            className={`absolute right-0 top-0 rounded-[4px] border px-2 py-0.5 font-sans text-[10px] font-bold uppercase tracking-wider ${
+              cert.status.toLowerCase() === 'revoked'
+                ? 'border-rose-300 bg-rose-50 text-rose-700'
+                : 'border-emerald-300 bg-emerald-50 text-emerald-700'
+            }`}
+          >
+            {cert.status}
+          </span>
+        )}
         <h2 className="text-lg font-bold uppercase tracking-wide">{schoolName}</h2>
         <div className="inline-block mt-1.5 border border-slate-800 bg-slate-100 px-3 py-0.5 text-xs font-bold uppercase tracking-widest">
-          Transfer Certificate
+          {hi ? 'स्थानांतरण प्रमाण पत्र (TC)' : 'Transfer Certificate'}
         </div>
       </div>
 
@@ -177,9 +191,9 @@ export function TransferCertificatePreview({
       </div>
 
       <div className="mt-8 grid grid-cols-3 gap-4 text-center text-[11px] font-sans font-semibold text-slate-700 pt-6">
-        <div className="border-t border-slate-400 pt-1">Class Teacher</div>
-        <div className="border-t border-slate-400 pt-1">Checked By</div>
-        <div className="border-t border-slate-400 pt-1">Principal (Seal)</div>
+        <div className="border-t border-slate-400 pt-1">{hi ? 'कक्षा शिक्षक' : 'Class Teacher'}</div>
+        <div className="border-t border-slate-400 pt-1">{hi ? 'जाँचकर्ता' : 'Checked By'}</div>
+        <div className="border-t border-slate-400 pt-1">{hi ? 'प्राचार्य (मुहर सहित)' : 'Principal (Seal)'}</div>
       </div>
     </div>
   );

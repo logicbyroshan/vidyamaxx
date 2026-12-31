@@ -1172,25 +1172,25 @@ function AttendancePage() {
               title={isHindi ? 'उपस्थिति दर' : 'Attendance Rate'}
               value={`${attendanceRate}%`}
               icon={<UserCheck className="h-[18px] w-[18px]" />}
-              accentColor="blue"
+              accentColor="none"
             />
             <VFStatCard
               title={t('attendance.present')}
               value={String(presentCount)}
               icon={<Check className="h-[18px] w-[18px]" />}
-              accentColor="emerald"
+              accentColor="none"
             />
             <VFStatCard
               title={t('attendance.absent')}
               value={String(absentCount)}
               icon={<UserX className="h-[18px] w-[18px]" />}
-              accentColor="rose"
+              accentColor="none"
             />
             <VFStatCard
               title={isHindi ? 'अवकाश पर' : 'On Leave'}
               value={String(onLeaveCount)}
               icon={<CalendarOff className="h-[18px] w-[18px]" />}
-              accentColor="indigo"
+              accentColor="none"
             />
           </div>
 
@@ -1247,17 +1247,21 @@ function AttendancePage() {
                     <VFTableHeaderCell>{isHindi ? 'प्रवेश संख्या' : 'Admission No'}</VFTableHeaderCell>
                     <VFTableHeaderCell>{isHindi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
                     <VFTableHeaderCell align="center">{isHindi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                    <VFTableHeaderCell align="center">{isHindi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
                     <VFTableHeaderCell align="center">{isHindi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
                     <VFTableHeaderCell>{isHindi ? 'आगमन समय' : 'Check-in'}</VFTableHeaderCell>
                   </VFTableRow>
                 </VFTableHead>
                 <VFTableBody>
-                  {studentRoster.map((row) => (
+                  {studentRoster.map((row) => {
+                    const cs = splitClassSection(row.class);
+                    return (
                     <VFTableRow key={row.id}>
                       <VFTableCell className="font-mono text-xs">{row.rollNo}</VFTableCell>
                       <VFTableCell className="font-mono text-xs text-muted-foreground">{row.admNo}</VFTableCell>
                       <VFTableCell className="text-xs font-semibold text-foreground">{row.name}</VFTableCell>
-                      <VFTableCell align="center" className="text-xs">{row.class}</VFTableCell>
+                      <VFTableCell align="center" className="text-xs font-medium">{cs.className}</VFTableCell>
+                      <VFTableCell align="center" className="text-xs text-muted-foreground">{cs.section}</VFTableCell>
                       <VFTableCell align="center">
                         <VFBadge
                           variant={
@@ -1275,7 +1279,8 @@ function AttendancePage() {
                       </VFTableCell>
                       <VFTableCell className="font-mono text-xs text-muted-foreground">{row.punchTime || '—'}</VFTableCell>
                     </VFTableRow>
-                  ))}
+                    );
+                  })}
                 </VFTableBody>
               </VFTable>
             )}
@@ -1289,25 +1294,25 @@ function AttendancePage() {
               title={isHindi ? 'अटेंडेंस रेट' : 'Attendance Rate'}
               value={`${attendanceRate}%`}
               icon={<UserCheck className="h-[18px] w-[18px]" />}
-              accentColor="blue"
+              accentColor="none"
             />
             <VFStatCard
               title={t('attendance.present')}
               value={String(presentCount)}
               icon={<Check className="h-[18px] w-[18px]" />}
-              accentColor="emerald"
+              accentColor="none"
             />
             <VFStatCard
               title={t('attendance.absent')}
               value={String(absentCount)}
               icon={<UserX className="h-[18px] w-[18px]" />}
-              accentColor="rose"
+              accentColor="none"
             />
             <VFStatCard
               title={isHindi ? 'छुट्टी पर' : 'On Leave'}
               value={String(onLeaveCount)}
               icon={<FileCheck className="h-[18px] w-[18px]" />}
-              accentColor="indigo"
+              accentColor="none"
             />
           </div>
 

@@ -16,8 +16,8 @@ import {
   VFTableHeaderCell,
   VFTableRow,
 } from '@vidyafloww/ui';
-import { Plus, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { showToast } from '../../layouts/ToastContainer';
 import { useTranslation } from '../../hooks/useTranslation';
 
 const BASE = '/api/v1/staff';
@@ -72,7 +72,7 @@ export function LeaveAllotmentPanel({ sessionLabel = '2026-27' }: { sessionLabel
   const staffQuery = useQuery({
     queryKey: ['hr-staff-options'],
     queryFn: async () =>
-      extractApiList<StaffOption>(await apiClient.get(`${BASE}/`, { params: { page_size: 200 } })),
+      extractApiList<StaffOption>(await apiClient.get(`${BASE}/`, { params: { page: 1, page_size: 100 } })),
   });
 
   const leaveTypesQuery = useQuery({
@@ -91,17 +91,18 @@ export function LeaveAllotmentPanel({ sessionLabel = '2026-27' }: { sessionLabel
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hr-leave-allotments'] });
-      toast.success(tr('Leave allotment saved.', 'अवकाश आवंटन सहेजा गया।'));
+      showToast({ type: 'success', title: tr('Leave allotment saved.', 'अवकाश आवंटन सहेजा गया।') });
     },
-    onError: (err: Error) => toast.error(err.message || tr('Failed to save leave allotment.', 'सहेजना विफल रहा।')),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message || tr('Failed to save leave allotment.', 'सहेजना विफल रहा।') }),
   });
 
   const deleteAllotment = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`${BASE}/leave-allotments/${id}/`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hr-leave-allotments'] });
-      toast.success(tr('Leave allotment removed.', 'अवकाश आवंटन हटाया गया।'));
+      showToast({ type: 'success', title: tr('Leave allotment removed.', 'अवकाश आवंटन हटाया गया।') });
     },
+    onError: (err: Error) => showToast({ type: 'error', title: err.message || tr('Failed to remove leave allotment.', 'हटाना विफल रहा।') }),
   });
 
   const rows = allotmentsQuery.data ?? [];
@@ -152,18 +153,28 @@ export function LeaveAllotmentPanel({ sessionLabel = '2026-27' }: { sessionLabel
         <VFInput className="h-8" type="number" label={tr('Carried Forward Days', 'कैरी फॉरवर्ड दिन')} value={carriedDays} onChange={(e) => setCarriedDays(e.target.value)} />
       </div>
 
-      {allotmentsQuery.isLoading ? (
-        <VFLoadingTable rows={4} cols={7} />
+      {allotmentsQuery.isError ? (
+        <div role="alert" className="flex items-center justify-between gap-2 rounded-[4px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <span>{tr('Failed to load leave allotments.', 'अवकाश आवंटन लोड नहीं हो सके।')}</span>
+          <VFButton size="sm" variant="outline" className="h-7 px-2 text-xs bg-white" leftIcon={<RefreshCw className="h-3 w-3" />} onClick={() => void allotmentsQuery.refetch()}>
+            {tr('Retry', 'पुनः प्रयास')}
+          </VFButton>
+        </div>
+      ) : allotmentsQuery.isLoading ? (
+        <VFLoadingTable rows={4} cols={9} />
       ) : rows.length === 0 ? (
         <VFEmptyState compact description="" title={tr('No leave allotments configured', 'कोई अवकाश आवंटन नहीं')} />
       ) : (
         <VFTable>
           <VFTableHead>
             <VFTableRow>
-              <VFTableHeaderCell>{tr('Staff', 'स्टाफ')}</VFTableHeaderCell>
+              <VFTableHeaderCell>{tr('Emp Code', 'आईडी')}</VFTableHeaderCell>
+              <VFTableHeaderCell>{tr('Staff Name', 'स्टाफ नाम')}</VFTableHeaderCell>
               <VFTableHeaderCell>{tr('Leave Type', 'अवकाश प्रकार')}</VFTableHeaderCell>
+              <VFTableHeaderCell>{tr('Code', 'कोड')}</VFTableHeaderCell>
               <VFTableHeaderCell align="center">{tr('Session', 'सत्र')}</VFTableHeaderCell>
               <VFTableHeaderCell align="center">{tr('Allocated', 'आवंटित')}</VFTableHeaderCell>
+              <VFTableHeaderCell align="center">{tr('Carry Fwd', 'कैरी फॉरवर्ड')}</VFTableHeaderCell>
               <VFTableHeaderCell align="center">{tr('Used', 'उपयोग')}</VFTableHeaderCell>
               <VFTableHeaderCell align="center">{tr('Remaining', 'शेष')}</VFTableHeaderCell>
               <VFTableHeaderCell align="right">{tr('Actions', 'कार्रवाई')}</VFTableHeaderCell>
@@ -172,14 +183,14 @@ export function LeaveAllotmentPanel({ sessionLabel = '2026-27' }: { sessionLabel
           <VFTableBody>
             {rows.map((r) => (
               <VFTableRow key={r.id}>
-                <VFTableCell>
-                  <span className="font-semibold">{r.staff_name}</span>
-                  <span className="block font-mono text-[11px] text-muted-foreground">{r.employee_code}</span>
-                </VFTableCell>
-                <VFTableCell>{r.leave_type_name} ({r.leave_type_code})</VFTableCell>
+                <VFTableCell className="font-mono text-xs text-muted-foreground">{r.employee_code}</VFTableCell>
+                <VFTableCell className="font-semibold">{r.staff_name}</VFTableCell>
+                <VFTableCell>{r.leave_type_name}</VFTableCell>
+                <VFTableCell className="font-mono text-xs">{r.leave_type_code}</VFTableCell>
                 <VFTableCell align="center" className="font-mono text-xs">{r.session_label}</VFTableCell>
-                <VFTableCell align="center">{r.allocated_days} (+{r.carried_forward_days})</VFTableCell>
-                <VFTableCell align="center">{r.used_days}</VFTableCell>
+                <VFTableCell align="center" className="font-mono">{r.allocated_days}</VFTableCell>
+                <VFTableCell align="center" className="font-mono text-muted-foreground">{r.carried_forward_days}</VFTableCell>
+                <VFTableCell align="center" className="font-mono">{r.used_days}</VFTableCell>
                 <VFTableCell align="center">
                   <VFBadge variant={Number(r.remaining_days) > 0 ? 'success' : 'warning'}>{r.remaining_days}</VFBadge>
                 </VFTableCell>

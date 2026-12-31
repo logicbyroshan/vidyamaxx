@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { showToast } from '../layouts/ToastContainer';
 import { apiClient } from '@vidyafloww/api';
 import {
   VFBadge,
@@ -128,7 +128,7 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
       if (variables.method === 'delete') {
         select('');
         setConfirmDelete(false);
-        toast.success(t('Form deleted', 'प्रपत्र हटाया गया'));
+        showToast({ type: 'success', title: t('Form deleted', 'प्रपत्र हटाया गया') });
       } else if (!variables.path || variables.method === 'patch') {
         const savedId = (res?.data as Survey | undefined)?.id;
         if (savedId) {
@@ -139,18 +139,16 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
         setEditingId(null);
         setBuilderAttempted(false);
         build(false);
-        toast.success(
-          variables.method === 'patch'
+        showToast({ type: 'success', title: variables.method === 'patch'
             ? t('Form updated', 'प्रपत्र अपडेट किया गया')
-            : t('Form published', 'प्रपत्र प्रकाशित किया गया'),
-        );
+            : t('Form published', 'प्रपत्र प्रकाशित किया गया') });
       } else if (variables.path.endsWith('/respond/')) {
         setAnswers([]);
         setSubmitAttempted(false);
-        toast.success(t('Response submitted', 'उत्तर सबमिट हो गया'));
+        showToast({ type: 'success', title: t('Response submitted', 'उत्तर सबमिट हो गया') });
       } else if (variables.path.endsWith('/close/')) {
         setConfirmClose(false);
-        toast.success(t('Form closed', 'प्रपत्र बंद किया गया'));
+        showToast({ type: 'success', title: t('Form closed', 'प्रपत्र बंद किया गया') });
       }
       await cache.invalidateQueries({ queryKey: key });
     },
@@ -159,7 +157,7 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
         err instanceof Error
           ? err.message
           : t('Unable to complete this action.', 'कार्रवाई विफल रही।');
-      toast.error(msg);
+      showToast({ type: 'error', title: msg });
     },
   });
 
@@ -176,10 +174,10 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     },
     onSuccess: () => {
-      toast.success(t('CSV exported', 'CSV डाउनलोड हो गया'));
+      showToast({ type: 'success', title: t('CSV exported', 'CSV डाउनलोड हो गया') });
     },
     onError: () => {
-      toast.error(t('Failed to export CSV', 'CSV डाउनलोड विफल'));
+      showToast({ type: 'error', title: t('Failed to export CSV', 'CSV डाउनलोड विफल') });
     },
   });
 
@@ -382,12 +380,10 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
                 e.preventDefault();
                 setBuilderAttempted(true);
                 if (invalid) {
-                  toast.warning(
-                    t(
+                  showToast({ type: 'warning', title: t(
                       'Please fix the highlighted form fields before saving.',
                       'सहेजने से पहले कृपया फ़ॉर्म की त्रुटियाँ ठीक करें।',
-                    ),
-                  );
+                    ) });
                   return;
                 }
                 if (editingId) {
@@ -717,9 +713,7 @@ function Workspace({ scope, admin }: { scope: string; admin: boolean }) {
                     );
                     if (missingRequired) {
                       setSubmitAttempted(true);
-                      toast.warning(
-                        t('Please answer all required questions.', 'कृपया सभी अनिवार्य प्रश्नों के उत्तर दें।'),
-                      );
+                      showToast({ type: 'warning', title: t('Please answer all required questions.', 'कृपया सभी अनिवार्य प्रश्नों के उत्तर दें।') });
                       return;
                     }
                     setSubmitAttempted(false);

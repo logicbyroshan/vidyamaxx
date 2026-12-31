@@ -24,10 +24,11 @@ import {
   Download,
   MapPin,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Users,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../../layouts/ToastContainer';
 import { useTranslation } from '../../hooks/useTranslation';
 import type { StaffRecord } from '../../lib/personProfiles';
 
@@ -147,7 +148,7 @@ export function StaffAttendancePunchView({
     queryFn: async () => {
       const res = await apiClient.get<{ data?: Array<{ id: string; employee_code: string; full_name: string }> }>(
         `${BASE}/`,
-        { params: { page_size: 200 } },
+        { params: { page: 1, page_size: 100 } },
       );
       return extractApiList<{ id: string; employee_code: string; full_name: string }>(res);
     },
@@ -214,9 +215,9 @@ export function StaffAttendancePunchView({
       setRegRemarks('');
       queryClient.invalidateQueries({ queryKey: ['hr-attendance-register'] });
       queryClient.invalidateQueries({ queryKey: ['hr-attendance-report'] });
-      toast.success(tr('Attendance register updated.', 'उपस्थिति रजिस्टर अपडेट हुआ।'));
+      showToast({ type: 'success', title: tr('Attendance register updated.', 'उपस्थिति रजिस्टर अपडेट हुआ।') });
     },
-    onError: (err: Error) => toast.error(err.message || tr('Failed to update register.', 'रजिस्टर अपडेट विफल रहा।')),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message || tr('Failed to update register.', 'रजिस्टर अपडेट विफल रहा।') }),
   });
 
   const verifyRegister = useMutation({
@@ -224,9 +225,9 @@ export function StaffAttendancePunchView({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hr-attendance-register'] });
       queryClient.invalidateQueries({ queryKey: ['hr-attendance-report'] });
-      toast.success(tr('Register entry verified.', 'रजिस्टर प्रविष्टि सत्यापित हुई।'));
+      showToast({ type: 'success', title: tr('Register entry verified.', 'रजिस्टर प्रविष्टि सत्यापित हुई।') });
     },
-    onError: (err: Error) => toast.error(err.message || tr('Verification failed.', 'सत्यापन विफल रहा।')),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message || tr('Verification failed.', 'सत्यापन विफल रहा।') }),
   });
 
   // ─── Punch Log Form ──────────────────────────────────────────────────────
@@ -251,18 +252,18 @@ export function StaffAttendancePunchView({
     onSuccess: () => {
       setPunchNotes('');
       queryClient.invalidateQueries({ queryKey: ['hr-punch-logs'] });
-      toast.success(tr('Punch log recorded.', 'पंच लॉग दर्ज हुआ।'));
+      showToast({ type: 'success', title: tr('Punch log recorded.', 'पंच लॉग दर्ज हुआ।') });
     },
-    onError: (err: Error) => toast.error(err.message || tr('Failed to record punch.', 'पंच दर्ज विफल रहा।')),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message || tr('Failed to record punch.', 'पंच दर्ज विफल रहा।') }),
   });
 
   const verifyPunch = useMutation({
     mutationFn: async (id: string) => apiClient.post(`${BASE}/punch-logs/${id}/verify/`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hr-punch-logs'] });
-      toast.success(tr('Punch log verified.', 'पंच लॉग सत्यापित हुआ।'));
+      showToast({ type: 'success', title: tr('Punch log verified.', 'पंच लॉग सत्यापित हुआ।') });
     },
-    onError: (err: Error) => toast.error(err.message || tr('Verification failed.', 'सत्यापन विफल रहा।')),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message || tr('Verification failed.', 'सत्यापन विफल रहा।') }),
   });
 
   // ─── Shift Allotment Form ────────────────────────────────────────────────
@@ -283,9 +284,9 @@ export function StaffAttendancePunchView({
     onSuccess: () => {
       setSaNotes('');
       queryClient.invalidateQueries({ queryKey: ['hr-shift-allotments'] });
-      toast.success(tr('Shift allotted to staff.', 'स्टाफ को शिफ्ट आवंटित की गई।'));
+      showToast({ type: 'success', title: tr('Shift allotted to staff.', 'स्टाफ को शिफ्ट आवंटित की गई।') });
     },
-    onError: (err: Error) => toast.error(err.message || tr('Failed to allot shift.', 'शिफ्ट आवंटन विफल रहा।')),
+    onError: (err: Error) => showToast({ type: 'error', title: err.message || tr('Failed to allot shift.', 'शिफ्ट आवंटन विफल रहा।') }),
   });
 
   const handleExportReportCsv = async () => {
@@ -303,9 +304,9 @@ export function StaffAttendancePunchView({
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success(tr('Staff attendance CSV downloaded.', 'स्टाफ उपस्थिति CSV डाउनलोड हुई।'));
+      showToast({ type: 'success', title: tr('Staff attendance CSV downloaded.', 'स्टाफ उपस्थिति CSV डाउनलोड हुई।') });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : tr('CSV export failed.', 'CSV निर्यात विफल रहा।'));
+      showToast({ type: 'error', title: err instanceof Error ? err.message : tr('CSV export failed.', 'CSV निर्यात विफल रहा।') });
     }
   };
 
@@ -317,15 +318,15 @@ export function StaffAttendancePunchView({
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <VFStatCard title={tr('Register Marked', 'रजिस्टर दर्ज')} value={String(registerRows.length)} accentColor="blue" icon={<Users className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={tr('Register Marked', 'रजिस्टर दर्ज')} value={String(registerRows.length)} accentColor="none" icon={<Users className="h-[18px] w-[18px]" />} />
         <VFStatCard
           title={tr('Verified Entries', 'सत्यापित प्रविष्टियाँ')}
           value={String(registerRows.filter((r) => r.is_verified).length)}
-          accentColor="emerald"
+          accentColor="none"
           icon={<CheckCircle2 className="h-[18px] w-[18px]" />}
         />
-        <VFStatCard title={tr('Punch Logs', 'पंच लॉग')} value={String(punchRows.length)} accentColor="indigo" icon={<MapPin className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={tr('Shift Allotments', 'शिफ्ट आवंटन')} value={String(shiftAllotments.length)} accentColor="amber" icon={<Clock className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={tr('Punch Logs', 'पंच लॉग')} value={String(punchRows.length)} accentColor="none" icon={<MapPin className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={tr('Shift Allotments', 'शिफ्ट आवंटन')} value={String(shiftAllotments.length)} accentColor="none" icon={<Clock className="h-[18px] w-[18px]" />} />
       </div>
 
       <div className="shrink-0 flex items-center justify-between gap-2 flex-wrap">
@@ -386,8 +387,15 @@ export function StaffAttendancePunchView({
             </div>
             <VFInput className="h-8" label={tr('Remarks', 'टिप्पणी')} value={regRemarks} onChange={(e) => setRegRemarks(e.target.value)} />
 
-            {registerQuery.isLoading ? (
-              <VFLoadingTable rows={4} cols={7} />
+            {registerQuery.isError ? (
+              <div role="alert" className="flex items-center justify-between gap-2 rounded-[4px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                <span>{tr('Failed to load attendance register.', 'उपस्थिति रजिस्टर लोड नहीं हो सका।')}</span>
+                <VFButton size="sm" variant="outline" className="h-7 px-2 text-xs bg-white" leftIcon={<RefreshCw className="h-3 w-3" />} onClick={() => void registerQuery.refetch()}>
+                  {tr('Retry', 'पुनः प्रयास')}
+                </VFButton>
+              </div>
+            ) : registerQuery.isLoading ? (
+              <VFLoadingTable rows={4} cols={8} />
             ) : registerRows.length === 0 ? (
               <VFEmptyState compact description="" title={tr('No attendance register entries for this date', 'इस तिथि के लिए कोई प्रविष्टि नहीं')} />
             ) : (
@@ -398,7 +406,8 @@ export function StaffAttendancePunchView({
                     <VFTableHeaderCell>{tr('Staff Name', 'नाम')}</VFTableHeaderCell>
                     <VFTableHeaderCell align="center">{tr('Status', 'स्थिति')}</VFTableHeaderCell>
                     <VFTableHeaderCell align="center">{tr('Shift', 'शिफ्ट')}</VFTableHeaderCell>
-                    <VFTableHeaderCell align="center">{tr('In / Out', 'प्रवेश / निकास')}</VFTableHeaderCell>
+                    <VFTableHeaderCell align="center">{tr('Check In', 'प्रवेश')}</VFTableHeaderCell>
+                    <VFTableHeaderCell align="center">{tr('Check Out', 'निकास')}</VFTableHeaderCell>
                     <VFTableHeaderCell align="center">{tr('Verification', 'सत्यापन')}</VFTableHeaderCell>
                     <VFTableHeaderCell align="right">{tr('Actions', 'कार्रवाई')}</VFTableHeaderCell>
                   </VFTableRow>
@@ -410,9 +419,8 @@ export function StaffAttendancePunchView({
                       <VFTableCell className="font-semibold">{r.staff_name}</VFTableCell>
                       <VFTableCell align="center"><VFBadge variant={r.status === 'PRESENT' ? 'success' : r.status === 'ABSENT' ? 'danger' : 'warning'}>{r.status}</VFBadge></VFTableCell>
                       <VFTableCell align="center" className="text-xs">{r.shift_name || '—'}</VFTableCell>
-                      <VFTableCell align="center" className="font-mono text-xs">
-                        {r.check_in_time?.slice(0, 5) || '—'} / {r.check_out_time?.slice(0, 5) || '—'}
-                      </VFTableCell>
+                      <VFTableCell align="center" className="font-mono text-xs">{r.check_in_time?.slice(0, 5) || '—'}</VFTableCell>
+                      <VFTableCell align="center" className="font-mono text-xs">{r.check_out_time?.slice(0, 5) || '—'}</VFTableCell>
                       <VFTableCell align="center">
                         <VFBadge variant={r.is_verified ? 'success' : 'outline'}>
                           {r.is_verified ? tr('Verified', 'सत्यापित') : tr('Pending', 'लंबित')}
@@ -485,18 +493,27 @@ export function StaffAttendancePunchView({
               </VFButton>
             </div>
 
-            {punchLogsQuery.isLoading ? (
-              <VFLoadingTable rows={4} cols={7} />
+            {punchLogsQuery.isError ? (
+              <div role="alert" className="flex items-center justify-between gap-2 rounded-[4px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                <span>{tr('Failed to load punch logs.', 'पंच लॉग लोड नहीं हो सके।')}</span>
+                <VFButton size="sm" variant="outline" className="h-7 px-2 text-xs bg-white" leftIcon={<RefreshCw className="h-3 w-3" />} onClick={() => void punchLogsQuery.refetch()}>
+                  {tr('Retry', 'पुनः प्रयास')}
+                </VFButton>
+              </div>
+            ) : punchLogsQuery.isLoading ? (
+              <VFLoadingTable rows={4} cols={9} />
             ) : punchRows.length === 0 ? (
               <VFEmptyState compact description="" title={tr('No punch logs for this date', 'इस तिथि के लिए कोई पंच लॉग नहीं')} />
             ) : (
               <VFTable>
                 <VFTableHead>
                   <VFTableRow>
-                    <VFTableHeaderCell>{tr('Staff', 'स्टाफ')}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{tr('Emp Code', 'आईडी')}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{tr('Staff Name', 'नाम')}</VFTableHeaderCell>
                     <VFTableHeaderCell align="center">{tr('Type', 'प्रकार')}</VFTableHeaderCell>
                     <VFTableHeaderCell align="center">{tr('Source', 'स्रोत')}</VFTableHeaderCell>
                     <VFTableHeaderCell align="center">{tr('Geofence', 'जियोफेंस')}</VFTableHeaderCell>
+                    <VFTableHeaderCell align="right">{tr('Distance (m)', 'दूरी (m)')}</VFTableHeaderCell>
                     <VFTableHeaderCell>{tr('Notes', 'नोट्स')}</VFTableHeaderCell>
                     <VFTableHeaderCell align="center">{tr('Verified', 'सत्यापित')}</VFTableHeaderCell>
                     <VFTableHeaderCell align="right">{tr('Actions', 'कार्रवाई')}</VFTableHeaderCell>
@@ -505,18 +522,16 @@ export function StaffAttendancePunchView({
                 <VFTableBody>
                   {punchRows.map((p) => (
                     <VFTableRow key={p.id}>
-                      <VFTableCell>
-                        <span className="font-semibold">{p.staff_name}</span>
-                        <span className="block font-mono text-[11px] text-muted-foreground">{p.employee_code}</span>
-                      </VFTableCell>
+                      <VFTableCell className="font-mono text-xs text-muted-foreground">{p.employee_code}</VFTableCell>
+                      <VFTableCell className="font-semibold">{p.staff_name}</VFTableCell>
                       <VFTableCell align="center"><VFBadge variant={p.punch_type === 'IN' ? 'success' : 'info'}>{p.punch_type}</VFBadge></VFTableCell>
                       <VFTableCell align="center" className="text-xs">{p.source}</VFTableCell>
                       <VFTableCell align="center">
                         <VFBadge variant={p.geofence_status === 'INSIDE' ? 'success' : p.geofence_status === 'OUTSIDE' ? 'danger' : 'outline'}>
                           {p.geofence_status}
-                          {p.distance_meters ? ` (${p.distance_meters}m)` : ''}
                         </VFBadge>
                       </VFTableCell>
+                      <VFTableCell align="right" className="font-mono text-xs">{p.distance_meters ? `${p.distance_meters} m` : '—'}</VFTableCell>
                       <VFTableCell className="text-xs">{p.field_visit_notes || '—'}</VFTableCell>
                       <VFTableCell align="center">
                         <VFBadge variant={p.is_verified ? 'success' : 'outline'}>{p.is_verified ? tr('Verified', 'सत्यापित') : tr('Pending', 'लंबित')}</VFBadge>
@@ -569,8 +584,15 @@ export function StaffAttendancePunchView({
               </VFButton>
             </div>
 
-            {shiftAllotmentsQuery.isLoading ? (
-              <VFLoadingTable rows={4} cols={5} />
+            {shiftAllotmentsQuery.isError ? (
+              <div role="alert" className="flex items-center justify-between gap-2 rounded-[4px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                <span>{tr('Failed to load shift allotments.', 'शिफ्ट आवंटन लोड नहीं हो सके।')}</span>
+                <VFButton size="sm" variant="outline" className="h-7 px-2 text-xs bg-white" leftIcon={<RefreshCw className="h-3 w-3" />} onClick={() => void shiftAllotmentsQuery.refetch()}>
+                  {tr('Retry', 'पुनः प्रयास')}
+                </VFButton>
+              </div>
+            ) : shiftAllotmentsQuery.isLoading ? (
+              <VFLoadingTable rows={4} cols={6} />
             ) : shiftAllotments.length === 0 ? (
               <VFEmptyState compact description="" title={tr('No shift allotments yet', 'अभी तक कोई शिफ्ट आवंटन नहीं')} />
             ) : (
@@ -579,7 +601,8 @@ export function StaffAttendancePunchView({
                   <VFTableRow>
                     <VFTableHeaderCell>{tr('Emp Code', 'आईडी')}</VFTableHeaderCell>
                     <VFTableHeaderCell>{tr('Staff Name', 'नाम')}</VFTableHeaderCell>
-                    <VFTableHeaderCell>{tr('Shift', 'शिफ्ट')}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{tr('Shift Name', 'शिफ्ट')}</VFTableHeaderCell>
+                    <VFTableHeaderCell>{tr('Shift Code', 'कोड')}</VFTableHeaderCell>
                     <VFTableHeaderCell align="center">{tr('Timing', 'समय')}</VFTableHeaderCell>
                     <VFTableHeaderCell align="center">{tr('Effective From', 'प्रभावी तिथि')}</VFTableHeaderCell>
                   </VFTableRow>
@@ -589,7 +612,8 @@ export function StaffAttendancePunchView({
                     <VFTableRow key={sa.id}>
                       <VFTableCell className="font-mono text-xs">{sa.employee_code}</VFTableCell>
                       <VFTableCell className="font-semibold">{sa.staff_name}</VFTableCell>
-                      <VFTableCell>{sa.shift_name} ({sa.shift_code})</VFTableCell>
+                      <VFTableCell>{sa.shift_name}</VFTableCell>
+                      <VFTableCell className="font-mono text-xs">{sa.shift_code}</VFTableCell>
                       <VFTableCell align="center" className="font-mono text-xs">{sa.shift_start.slice(0, 5)} – {sa.shift_end.slice(0, 5)}</VFTableCell>
                       <VFTableCell align="center" className="font-mono text-xs">{sa.effective_from}</VFTableCell>
                     </VFTableRow>
@@ -618,7 +642,14 @@ export function StaffAttendancePunchView({
             }
             bodyClassName="p-0"
           >
-            {reportQuery.isLoading ? (
+            {reportQuery.isError ? (
+              <div role="alert" className="m-3 flex items-center justify-between gap-2 rounded-[4px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                <span>{tr('Failed to load attendance report.', 'उपस्थिति रिपोर्ट लोड नहीं हो सकी।')}</span>
+                <VFButton size="sm" variant="outline" className="h-7 px-2 text-xs bg-white" leftIcon={<RefreshCw className="h-3 w-3" />} onClick={() => void reportQuery.refetch()}>
+                  {tr('Retry', 'पुनः प्रयास')}
+                </VFButton>
+              </div>
+            ) : reportQuery.isLoading ? (
               <div className="p-3"><VFLoadingTable rows={4} cols={8} /></div>
             ) : !reportData || reportData.rows.length === 0 ? (
               <div className="p-6"><VFEmptyState compact description="" title={tr('No attendance records for selected month', 'चयनित माह के लिए कोई रिकॉर्ड नहीं')} /></div>

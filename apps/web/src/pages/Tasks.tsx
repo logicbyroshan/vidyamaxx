@@ -40,7 +40,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../layouts/ToastContainer';
 import { useTranslation } from '../hooks/useTranslation';
 import { useGlobalStore } from '../stores/globalStore';
 
@@ -203,7 +203,7 @@ function TasksKanban({ scope }: { scope: string }) {
           comments_json: updated.comments,
         })
         .catch(() => {
-          toast.error(tr('Could not sync card details', 'कार्ड विवरण सिंक नहीं हो सका'));
+          showToast({ type: 'error', title: tr('Could not sync card details', 'कार्ड विवरण सिंक नहीं हो सका') });
         });
       return { ...prev, [taskId]: updated };
     });
@@ -287,10 +287,10 @@ function TasksKanban({ scope }: { scope: string }) {
           ],
         }));
       }
-      toast.success(tr('Task created', 'कार्य बन गया'));
+      showToast({ type: 'success', title: tr('Task created', 'कार्य बन गया') });
     },
     onError: () => {
-      toast.error(tr('Failed to create task', 'कार्य बनाने में विफल'));
+      showToast({ type: 'error', title: tr('Failed to create task', 'कार्य बनाने में विफल') });
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey });
@@ -312,10 +312,10 @@ function TasksKanban({ scope }: { scope: string }) {
       });
     },
     onSuccess: () => {
-      toast.success(tr('Task updated', 'कार्य अपडेट हुआ'));
+      showToast({ type: 'success', title: tr('Task updated', 'कार्य अपडेट हुआ') });
     },
     onError: () => {
-      toast.error(tr('Failed to update task', 'कार्य अपडेट करने में विफल'));
+      showToast({ type: 'error', title: tr('Failed to update task', 'कार्य अपडेट करने में विफल') });
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey });
@@ -334,10 +334,10 @@ function TasksKanban({ scope }: { scope: string }) {
       });
       setDeleteTarget(null);
       setEditingTask(null);
-      toast.success(tr('Task deleted', 'कार्य हटाया गया'));
+      showToast({ type: 'success', title: tr('Task deleted', 'कार्य हटाया गया') });
     },
     onError: () => {
-      toast.error(tr('Failed to delete task', 'कार्य हटाने में विफल'));
+      showToast({ type: 'error', title: tr('Failed to delete task', 'कार्य हटाने में विफल') });
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey });

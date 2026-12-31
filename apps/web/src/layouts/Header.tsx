@@ -23,6 +23,8 @@ import {
   API_ENDPOINTS,
   ROLES,
 } from '@vidyafloww/constants';
+import { isWorkspaceTargetAllowed } from '../lib/workspaceAccess';
+import { useSchoolModuleSettings } from '../lib/schoolModules';
 
 interface HeaderProps {
   onSearchClick: () => void;
@@ -45,6 +47,9 @@ export function Header({ onSearchClick }: HeaderProps) {
     activeMembership,
     memberships,
     notifications,
+    responsibilities,
+    teacherModules,
+    executiveAccess,
     setNotificationsFromServer,
     markNotificationRead,
     markAllNotificationsRead,
@@ -64,6 +69,20 @@ export function Header({ onSearchClick }: HeaderProps) {
     memberships,
     currentUser?.user_type,
   );
+  const moduleScopeId = activeMembership?.school_id || currentUser?.active_school_id || 'platform';
+  const isDemo = effectiveRoles.includes(ROLES.DEMO);
+  const needsModuleSettings = !isDemo && moduleScopeId !== 'platform';
+  const moduleSettingsQuery = useSchoolModuleSettings(moduleScopeId);
+  const moduleAccessKnown = !needsModuleSettings || moduleSettingsQuery.isSuccess;
+  const disabledModules = isDemo ? [] : (moduleSettingsQuery.data?.disabled ?? []);
+  const canOpenMessages = isWorkspaceTargetAllowed('/communication', {
+    effectiveRoles,
+    responsibilities,
+    disabledModules,
+    teacherModules,
+    executiveAccess,
+    moduleAccessKnown,
+  });
   const isTeacherOnly = effectiveRoles.length === 1 && effectiveRoles[0] === ROLES.TEACHER;
   const isEndUser =
     effectiveRoles.length > 0 &&
@@ -157,7 +176,7 @@ export function Header({ onSearchClick }: HeaderProps) {
 
         {isStaticSessionOrBranch ? (
           <div
-            className="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-slate-100 border border-slate-400 text-slate-900 shrink-0"
+            className="flex items-center gap-1.5 px-2.5 h-8 rounded-[4px] bg-slate-50 border border-slate-300 text-slate-900 shrink-0"
             title={isHindi ? 'वर्तमान एकेडमिक वर्ष' : 'Current Academic Year'}
           >
             <Calendar className="h-3.5 w-3.5 shrink-0 text-primary" />
@@ -232,7 +251,7 @@ export function Header({ onSearchClick }: HeaderProps) {
         {!isEndUser && branches.length > 0 && activeBranch && (
           isTeacherOnly ? (
             <div
-              className="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[4px] bg-slate-100 border border-slate-400 text-slate-900 max-w-[200px]"
+              className="flex items-center gap-1.5 px-2.5 h-8 rounded-[4px] bg-slate-50 border border-slate-300 text-slate-900 max-w-[200px]"
               title={activeBranch.name}
             >
               <Building2 className="h-3.5 w-3.5 shrink-0 text-primary" />
@@ -424,16 +443,20 @@ export function Header({ onSearchClick }: HeaderProps) {
               </div>
 
               <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-border bg-slate-50/70">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsNotifMenuOpen(false);
-                    navigate({ to: '/messages' });
-                  }}
-                  className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
-                >
-                  {isHindi ? 'सहमति प्राथमिकताएँ' : 'Consent Preferences'}
-                </button>
+                {canOpenMessages ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsNotifMenuOpen(false);
+                      navigate({ to: '/communication', search: { view: 'consent' } as never });
+                    }}
+                    className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    {isHindi ? 'सहमति प्राथमिकताएँ' : 'Consent Preferences'}
+                  </button>
+                ) : (
+                  <span />
+                )}
                 <button
                   type="button"
                   onClick={() => {

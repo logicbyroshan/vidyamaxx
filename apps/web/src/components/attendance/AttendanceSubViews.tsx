@@ -94,25 +94,25 @@ export function AttendanceOverviewView({
         <VFStatCard
           title={hi ? 'छात्र उपस्थिति दर' : 'Attendance Rate'}
           value={attendanceRate}
-          accentColor="blue"
+          accentColor="none"
           icon={<CalendarCheck className="h-[18px] w-[18px]" />}
         />
         <VFStatCard
           title={hi ? 'आज उपस्थित' : 'Present Today'}
           value={String(presentCount)}
-          accentColor="emerald"
+          accentColor="none"
           icon={<UserCheck className="h-[18px] w-[18px]" />}
         />
         <VFStatCard
           title={hi ? 'आज अनुपस्थित' : 'Absent Today'}
           value={String(absentCount)}
-          accentColor="rose"
+          accentColor="none"
           icon={<UserX className="h-[18px] w-[18px]" />}
         />
         <VFStatCard
           title={hi ? 'आज अवकाश पर' : 'On Leave Today'}
           value={String(leaveCount)}
-          accentColor="indigo"
+          accentColor="none"
           icon={<CalendarOff className="h-[18px] w-[18px]" />}
         />
       </div>
@@ -257,8 +257,11 @@ export function StaffAttendanceView() {
 
   const staffQuery = useQuery({
     queryKey: ['attendance-staff-roster', activeBranchId, activeMembership?.school_id],
-    queryFn: async () => {
-      const res = await apiClient.get(API_ENDPOINTS.STAFF.LIST);
+    queryFn: async ({ signal }) => {
+      const res = await apiClient.get(API_ENDPOINTS.STAFF.LIST, {
+        params: { page_size: 100 },
+        signal,
+      });
       return extractApiList<ApiStaffRow>(res).map(mapApiStaffToRecord);
     },
   });
@@ -288,10 +291,10 @@ export function StaffAttendanceView() {
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <VFStatCard title={hi ? 'कुल स्टाफ' : 'Total Staff'} value={String(allStaff.length)} accentColor="blue" icon={<Users className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'सक्रिय' : 'Active'} value={String(activeCount)} accentColor="emerald" icon={<UserCheck className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'अवकाश पर' : 'On Leave'} value={String(onLeaveCount)} accentColor="amber" icon={<CalendarOff className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'विभाग' : 'Departments'} value={String(departments.length)} accentColor="indigo" icon={<FileSpreadsheet className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'कुल स्टाफ' : 'Total Staff'} value={String(allStaff.length)} accentColor="none" icon={<Users className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'सक्रिय' : 'Active'} value={String(activeCount)} accentColor="none" icon={<UserCheck className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'अवकाश पर' : 'On Leave'} value={String(onLeaveCount)} accentColor="none" icon={<CalendarOff className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'विभाग' : 'Departments'} value={String(departments.length)} accentColor="none" icon={<FileSpreadsheet className="h-[18px] w-[18px]" />} />
       </div>
 
       <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
@@ -323,7 +326,14 @@ export function StaffAttendanceView() {
         </div>
         {staffQuery.isPending ? (
           <div className="p-4">
-            <VFLoadingTable rows={5} cols={6} />
+            <VFLoadingTable rows={5} cols={7} />
+          </div>
+        ) : staffQuery.isError ? (
+          <div role="alert" className="p-4 flex items-center justify-between gap-2 text-xs text-destructive">
+            <span>{hi ? 'स्टाफ सूची लोड नहीं हो सकी।' : 'Could not load staff attendance roster.'}</span>
+            <VFButton size="sm" variant="outline" className="h-8 rounded-[4px]" onClick={() => void staffQuery.refetch()}>
+              {hi ? 'पुनः प्रयास' : 'Retry'}
+            </VFButton>
           </div>
         ) : filtered.length === 0 ? (
           <div className="p-3.5">
@@ -338,6 +348,7 @@ export function StaffAttendanceView() {
               <VFTableRow>
                 <VFTableHeaderCell width="64px" align="center" sticky>{hi ? 'फ़ोटो' : 'Photo'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky>{hi ? 'स्टाफ नाम' : 'Staff Name'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{hi ? 'पद' : 'Designation'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky>{hi ? 'आईडी' : 'Emp ID'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky>{hi ? 'विभाग' : 'Department'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky align="center">{hi ? 'उपस्थिति %' : 'Attendance'}</VFTableHeaderCell>
@@ -350,10 +361,8 @@ export function StaffAttendanceView() {
                   <VFTableCell align="center">
                     <VFPersonPhoto src={member.avatarUrl} name={member.name} size="sm" />
                   </VFTableCell>
-                  <VFTableCell>
-                    <p className="text-xs font-bold text-slate-950 truncate">{member.name}</p>
-                    <p className="text-[11px] text-slate-600 truncate">{member.designation}</p>
-                  </VFTableCell>
+                  <VFTableCell className="text-xs font-bold text-slate-950 truncate">{member.name}</VFTableCell>
+                  <VFTableCell className="text-xs text-slate-600 truncate">{member.designation || '—'}</VFTableCell>
                   <VFTableCell className="font-mono text-xs text-slate-800">{member.code}</VFTableCell>
                   <VFTableCell className="text-xs text-slate-800">{member.department || '—'}</VFTableCell>
                   <VFTableCell align="center" className="font-mono font-bold text-emerald-800">
@@ -410,10 +419,10 @@ export function StudentLeaveView({
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <VFStatCard title={hi ? 'कुल आवेदन' : 'Total Requests'} value={String(leaves.length)} accentColor="blue" icon={<CalendarOff className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'लंबित' : 'Pending'} value={String(pendingCount)} accentColor="amber" icon={<Clock className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'स्वीकृत' : 'Approved'} value={String(approvedCount)} accentColor="emerald" icon={<Check className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'अस्वीकृत' : 'Rejected'} value={String(rejectedCount)} accentColor="rose" icon={<X className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'कुल आवेदन' : 'Total Requests'} value={String(leaves.length)} accentColor="none" icon={<CalendarOff className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'लंबित' : 'Pending'} value={String(pendingCount)} accentColor="none" icon={<Clock className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'स्वीकृत' : 'Approved'} value={String(approvedCount)} accentColor="none" icon={<Check className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'अस्वीकृत' : 'Rejected'} value={String(rejectedCount)} accentColor="none" icon={<X className="h-[18px] w-[18px]" />} />
       </div>
 
       <VFCard className="flex-1 min-h-0 flex flex-col" bodyClassName="p-0 flex-1 min-h-0 overflow-hidden flex flex-col">
@@ -449,7 +458,8 @@ export function StudentLeaveView({
             <VFTableHead>
               <VFTableRow>
                 <VFTableHeaderCell sticky>{hi ? 'प्रकार' : 'Type'}</VFTableHeaderCell>
-                <VFTableHeaderCell sticky>{hi ? 'तिथियाँ' : 'Dates'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{hi ? 'प्रारंभ तिथि' : 'From Date'}</VFTableHeaderCell>
+                <VFTableHeaderCell sticky>{hi ? 'अंतिम तिथि' : 'To Date'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky>{hi ? 'कारण' : 'Reason'}</VFTableHeaderCell>
                 <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
                 {isAdminOrExec && (
@@ -461,9 +471,8 @@ export function StudentLeaveView({
               {filtered.map((lv) => (
                 <VFTableRow key={lv.id}>
                   <VFTableCell className="font-bold text-slate-950">{lv.leave_type}</VFTableCell>
-                  <VFTableCell className="font-mono text-xs text-slate-800">
-                    {lv.from_date} → {lv.to_date}
-                  </VFTableCell>
+                  <VFTableCell className="font-mono text-xs text-slate-800 whitespace-nowrap">{lv.from_date}</VFTableCell>
+                  <VFTableCell className="font-mono text-xs text-slate-800 whitespace-nowrap">{lv.to_date}</VFTableCell>
                   <VFTableCell className="text-xs text-slate-700 max-w-[300px] truncate">{lv.reason}</VFTableCell>
                   <VFTableCell align="center">
                     <VFBadge
@@ -571,8 +580,8 @@ export function ParentNotificationsView({
 
   const deliveryLogQuery = useQuery({
     queryKey: ['attendance-parent-alert-logs', logChannelFilter, logStatusFilter],
-    queryFn: async () => {
-      const params: Record<string, string> = {};
+    queryFn: async ({ signal }) => {
+      const params: Record<string, string> = { page_size: '100' };
       if (logChannelFilter) params.channel = logChannelFilter;
       if (logStatusFilter) params.status = logStatusFilter;
       const res = await apiClient.get<{
@@ -598,7 +607,7 @@ export function ParentNotificationsView({
           failed?: number;
           blocked?: number;
         };
-      }>('/api/v1/notifications/deliveries/', { params });
+      }>('/api/v1/notifications/deliveries/', { params, signal });
       return res.data;
     },
   });
@@ -940,7 +949,14 @@ export function ParentNotificationsView({
 
         <div className="flex-1 min-h-0 overflow-y-auto">
           {deliveryLogQuery.isPending ? (
-            <div className="p-3"><VFLoadingTable rows={4} cols={6} /></div>
+            <div className="p-3"><VFLoadingTable rows={4} cols={9} /></div>
+          ) : deliveryLogQuery.isError ? (
+            <div role="alert" className="p-4 flex items-center justify-between gap-2 text-xs text-destructive">
+              <span>{hi ? 'अलर्ट डिलीवरी लॉग लोड नहीं हो सका।' : 'Could not load alert delivery logs.'}</span>
+              <VFButton size="sm" variant="outline" className="h-8 rounded-[4px]" onClick={() => void deliveryLogQuery.refetch()}>
+                {hi ? 'पुनः प्रयास' : 'Retry'}
+              </VFButton>
+            </div>
           ) : logRows.length === 0 ? (
             <div className="p-4">
               <VFEmptyState
@@ -954,8 +970,10 @@ export function ParentNotificationsView({
               <VFTableHead>
                 <VFTableRow>
                   <VFTableHeaderCell sticky>{hi ? 'अभिभावक' : 'Recipient'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'ईमेल' : 'Email'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="center">{hi ? 'माध्यम' : 'Channel'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{hi ? 'विषय व संदेश' : 'Subject & Message'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'विषय' : 'Subject'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'विवरण' : 'Details'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="center">{hi ? 'प्रयास' : 'Tries'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{hi ? 'समय' : 'Timestamp'}</VFTableHeaderCell>
@@ -965,19 +983,15 @@ export function ParentNotificationsView({
               <VFTableBody>
                 {logRows.map((row) => (
                   <VFTableRow key={row.id}>
-                    <VFTableCell>
-                      <div className="text-xs font-bold text-slate-950 truncate">{row.recipient_name || '—'}</div>
-                      <div className="text-[10.5px] font-mono text-muted-foreground truncate">{row.recipient_email || ''}</div>
-                    </VFTableCell>
+                    <VFTableCell className="text-xs font-bold text-slate-950 truncate">{row.recipient_name || '—'}</VFTableCell>
+                    <VFTableCell className="text-[11px] font-mono text-muted-foreground truncate">{row.recipient_email || '—'}</VFTableCell>
                     <VFTableCell align="center">
                       <VFBadge variant="outline" className="uppercase font-mono text-[10px]">
                         {String(row.channel || '').replace('_', '-')}
                       </VFBadge>
                     </VFTableCell>
-                    <VFTableCell className="max-w-[300px]">
-                      <div className="text-xs font-bold text-slate-900 truncate">{row.subject}</div>
-                      <div className="text-[11px] text-slate-600 truncate">{row.last_error || row.message_body}</div>
-                    </VFTableCell>
+                    <VFTableCell className="text-xs font-bold text-slate-900 max-w-[180px] truncate" title={row.subject}>{row.subject}</VFTableCell>
+                    <VFTableCell className="text-[11px] text-slate-600 max-w-[220px] truncate" title={row.last_error || row.message_body}>{row.last_error || row.message_body || '—'}</VFTableCell>
                     <VFTableCell align="center">
                       <VFBadge variant={statusBadgeVariant(row.status)} className="capitalize">
                         {row.status}

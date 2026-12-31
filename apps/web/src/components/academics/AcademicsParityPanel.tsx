@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
 import {
   VFBadge,
   VFButton,
@@ -14,6 +13,8 @@ import {
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { Layers, ListChecks, Plus, RefreshCw, Trash2, Users } from 'lucide-react';
 import { useTranslation } from '../../hooks/useTranslation';
+import { showToast } from '../../layouts/ToastContainer';
+import { confirmAction } from '../../lib/actionModal';
 
 interface SubjectGroupRow {
   id: string;
@@ -131,22 +132,33 @@ export function AcademicsParityPanel({ mode }: { mode: 'masters' | 'optional' })
         description: groupDesc.trim(),
       }),
     onSuccess: () => {
-      toast.success(tr('Subject group created.', 'सब्जेक्ट ग्रुप बनाया गया।'));
+      showToast({ type: 'success', title: tr('Subject group created.', 'सब्जेक्ट ग्रुप बनाया गया।') });
       setGroupCode('');
       setGroupName('');
       setGroupDesc('');
       qc.invalidateQueries({ queryKey: ['academics', 'subject-groups'] });
     },
     onError: (err: any) => {
-      toast.error(err?.response?.data?.message || tr('Failed to create subject group.', 'सब्जेक्ट ग्रुप बनाने में विफल।'));
+      showToast({
+        type: 'error',
+        title: tr('Create Failed', 'बनाने में विफल'),
+        description: err?.response?.data?.message || tr('Failed to create subject group.', 'सब्जेक्ट ग्रुप बनाने में विफल।'),
+      });
     },
   });
 
   const deleteGroupMutation = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`/api/v1/academics/subject-groups/${id}/`),
     onSuccess: () => {
-      toast.success(tr('Subject group removed.', 'सब्जेक्ट ग्रुप हटाया गया।'));
+      showToast({ type: 'success', title: tr('Subject group removed.', 'सब्जेक्ट ग्रुप हटाया गया।') });
       qc.invalidateQueries({ queryKey: ['academics', 'subject-groups'] });
+    },
+    onError: (err: any) => {
+      showToast({
+        type: 'error',
+        title: tr('Remove Failed', 'हटाने में विफल'),
+        description: err?.response?.data?.message || tr('Failed to remove subject group.', 'सब्जेक्ट ग्रुप हटाने में विफल।'),
+      });
     },
   });
 
@@ -186,17 +198,23 @@ export function AcademicsParityPanel({ mode }: { mode: 'masters' | 'optional' })
       setRollPreview(rows);
       setRollCommitted(!dryRun);
       if (dryRun) {
-        toast.success(
-          tr(`Preview ready for ${rows.length} student(s). Review before confirming.`, `${rows.length} छात्रों का पूर्वावलोकन तैयार है।`)
-        );
+        showToast({
+          type: 'info',
+          title: tr(`Preview ready for ${rows.length} student(s). Review before confirming.`, `${rows.length} छात्रों का पूर्वावलोकन तैयार है।`),
+        });
       } else {
-        toast.success(
-          tr(`Generated roll numbers for ${data?.updated_count ?? rows.length} student(s).`, `${data?.updated_count ?? rows.length} छात्रों के रोल नंबर जनरेट किए गए।`)
-        );
+        showToast({
+          type: 'success',
+          title: tr(`Generated roll numbers for ${data?.updated_count ?? rows.length} student(s).`, `${data?.updated_count ?? rows.length} छात्रों के रोल नंबर जनरेट किए गए।`),
+        });
       }
     },
     onError: (err: any) => {
-      toast.error(err?.response?.data?.message || tr('Roll number generation failed.', 'रोल नंबर जनरेट करने में विफल।'));
+      showToast({
+        type: 'error',
+        title: tr('Generation Failed', 'जनरेशन विफल'),
+        description: err?.response?.data?.message || tr('Roll number generation failed.', 'रोल नंबर जनरेट करने में विफल।'),
+      });
     },
   });
 
@@ -251,15 +269,21 @@ export function AcademicsParityPanel({ mode }: { mode: 'masters' | 'optional' })
       }),
     onSuccess: (res: any, action) => {
       const count = action === 'assign' ? res?.data?.assigned_count : res?.data?.removed_count;
-      toast.success(
-        action === 'assign'
-          ? tr(`Assigned ${count ?? 0} optional subject allotment(s).`, `${count ?? 0} वैकल्पिक विषय आवंटित किए गए।`)
-          : tr(`Removed ${count ?? 0} optional subject allotment(s).`, `${count ?? 0} वैकल्पिक विषय हटाए गए।`)
-      );
+      showToast({
+        type: 'success',
+        title:
+          action === 'assign'
+            ? tr(`Assigned ${count ?? 0} optional subject allotment(s).`, `${count ?? 0} वैकल्पिक विषय आवंटित किए गए।`)
+            : tr(`Removed ${count ?? 0} optional subject allotment(s).`, `${count ?? 0} वैकल्पिक विषय हटाए गए।`),
+      });
       qc.invalidateQueries({ queryKey: ['academics', 'optional-report'] });
     },
     onError: (err: any) => {
-      toast.error(err?.response?.data?.message || tr('Optional subject action failed.', 'वैकल्पिक विषय क्रिया विफल रही।'));
+      showToast({
+        type: 'error',
+        title: tr('Action Failed', 'क्रिया विफल'),
+        description: err?.response?.data?.message || tr('Optional subject action failed.', 'वैकल्पिक विषय क्रिया विफल रही।'),
+      });
     },
   });
 
@@ -337,7 +361,18 @@ export function AcademicsParityPanel({ mode }: { mode: 'masters' | 'optional' })
                       size="sm"
                       variant="ghost"
                       className="h-7 px-2 text-destructive"
-                      onClick={() => deleteGroupMutation.mutate(r.id)}
+                      title={tr('Delete subject group', 'सब्जेक्ट ग्रुप हटाएँ')}
+                      aria-label={tr('Delete subject group', 'सब्जेक्ट ग्रुप हटाएँ')}
+                      onClick={async () => {
+                        const ok = await confirmAction({
+                          title: tr('Remove Subject Group?', 'सब्जेक्ट ग्रुप हटाएँ?'),
+                          description: tr(`Delete "${r.name}" (${r.code})?`, `"${r.name}" (${r.code}) हटाएँ?`),
+                          confirmLabel: tr('Remove', 'हटाएँ'),
+                          cancelLabel: tr('Cancel', 'रद्द करें'),
+                          variant: 'danger',
+                        });
+                        if (ok) deleteGroupMutation.mutate(r.id);
+                      }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </VFButton>
@@ -495,10 +530,10 @@ export function AcademicsParityPanel({ mode }: { mode: 'masters' | 'optional' })
                       : tr('Check Answers: Roll-Number Preview Summary', 'उत्तर जाँचें: रोल नंबर पूर्वावलोकन सारांश')}
                   </span>
                   <div className="flex items-center gap-2">
-                    <VFBadge variant="outline" className="text-[11px] rounded-[2px]">
+                    <VFBadge variant="outline" className="text-[11px] rounded-[4px]">
                       {tr('Students', 'छात्र')}: {rollPreview.length}
                     </VFBadge>
-                    <VFBadge variant="primary" className="text-[11px] rounded-[2px]">
+                    <VFBadge variant="outline" className="text-[11px] rounded-[4px]">
                       {tr('Will Change', 'बदलाव')}: {rollPreview.filter((r) => (r.old_roll_number || '') !== r.new_roll_number).length}
                     </VFBadge>
                   </div>
@@ -532,7 +567,7 @@ export function AcademicsParityPanel({ mode }: { mode: 'masters' | 'optional' })
                 { accessorKey: 'admission_number', header: tr('Adm No.', 'प्रवेश सं.'), cell: (r) => <span className="font-mono text-xs">{r.admission_number}</span> },
                 { accessorKey: 'full_name', header: tr('Student', 'छात्र'), cell: (r) => <span className="text-xs font-medium">{r.full_name}</span> },
                 { accessorKey: 'old_roll_number', header: tr('Old Roll', 'पुराना रोल'), cell: (r) => <span className="text-xs text-muted-foreground">{r.old_roll_number || '—'}</span> },
-                { accessorKey: 'new_roll_number', header: tr('New Roll', 'नया रोल'), cell: (r) => <VFBadge variant="primary" className="text-xs rounded-[2px]">{r.new_roll_number}</VFBadge> },
+                { accessorKey: 'new_roll_number', header: tr('New Roll', 'नया रोल'), cell: (r) => <VFBadge variant="outline" className="font-mono text-xs rounded-[4px]">{r.new_roll_number}</VFBadge> },
                 {
                   accessorKey: 'diff_status',
                   header: tr('Change', 'बदलाव'),
@@ -540,7 +575,7 @@ export function AcademicsParityPanel({ mode }: { mode: 'masters' | 'optional' })
                   cell: (r) => {
                     const changed = (r.old_roll_number || '') !== r.new_roll_number;
                     return (
-                      <VFBadge variant={changed ? 'primary' : 'outline'} className="text-[10px] rounded-[2px]">
+                      <VFBadge variant="outline" className="text-[10px] rounded-[4px]">
                         {rollCommitted
                           ? tr('Saved', 'सहेजा गया')
                           : changed
@@ -652,7 +687,7 @@ export function AcademicsParityPanel({ mode }: { mode: 'masters' | 'optional' })
                   onChange={() => toggleSubject(subj.id)}
                 />
                 {subj.is_elective && (
-                  <VFBadge variant="outline" className="text-[10px] rounded-[2px] shrink-0">
+                  <VFBadge variant="outline" className="text-[10px] rounded-[4px] shrink-0">
                     {tr('Elective', 'वैकल्पिक')}
                   </VFBadge>
                 )}

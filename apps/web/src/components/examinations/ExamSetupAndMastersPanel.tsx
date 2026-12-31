@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { showToast } from '../../layouts/ToastContainer';
 import {
   VFBadge,
   VFButton,
@@ -111,14 +111,18 @@ export function ExamSetupAndMastersPanel({
     },
     onSuccess: (data) => {
       setCopySummary(data);
-      toast.success(
-        data?.dry_run
+      showToast({
+        type: 'success',
+        title: data?.dry_run
           ? tr('Dry-run summary ready. Review the diff table before confirming.', 'पूर्वावलोकन सारांश तैयार है। पुष्टि करने से पहले अंतर तालिका देखें।')
-          : tr('Exam setup copied successfully.', 'परीक्षा सेटअप सफलतापूर्वक कॉपी किया गया।')
-      );
+          : tr('Exam setup copied successfully.', 'परीक्षा सेटअप सफलतापूर्वक कॉपी किया गया।'),
+      });
     },
     onError: (err: any) => {
-      toast.error(err?.response?.data?.message || tr('Copy exam setup failed.', 'परीक्षा सेटअप कॉपी विफल।'));
+      showToast({
+        type: 'error',
+        title: err?.response?.data?.message || tr('Copy exam setup failed.', 'परीक्षा सेटअप कॉपी विफल।'),
+      });
     },
   });
 
@@ -126,12 +130,24 @@ export function ExamSetupAndMastersPanel({
   const gradeRemarksQuery = useQuery({
     queryKey: ['examinations', 'grade-remarks'],
     enabled: mode === 'masters' || mode === 'remarks',
-    queryFn: async () => extractApiList<GradeRemarkRow>(await apiClient.get('/api/v1/examinations/grade-remarks/')),
+    queryFn: async ({ signal }) =>
+      extractApiList<GradeRemarkRow>(
+        await apiClient.get('/api/v1/examinations/grade-remarks/', {
+          signal,
+          params: { page_size: 100 },
+        }),
+      ),
   });
   const divisionsQuery = useQuery({
     queryKey: ['examinations', 'result-divisions'],
     enabled: mode === 'masters',
-    queryFn: async () => extractApiList<ResultDivisionRow>(await apiClient.get('/api/v1/examinations/result-divisions/')),
+    queryFn: async ({ signal }) =>
+      extractApiList<ResultDivisionRow>(
+        await apiClient.get('/api/v1/examinations/result-divisions/', {
+          signal,
+          params: { page_size: 100 },
+        }),
+      ),
   });
 
   const [grCode, setGrCode] = React.useState('');
@@ -145,13 +161,14 @@ export function ExamSetupAndMastersPanel({
         remark_text: grText.trim(),
       }),
     onSuccess: () => {
-      toast.success(tr('Grade remark saved.', 'ग्रेड टिप्पणी सहेजी गई।'));
+      showToast({ type: 'success', title: tr('Grade remark saved.', 'ग्रेड टिप्पणी सहेजी गई।') });
       setGrCode('');
       setGrGrade('');
       setGrText('');
       qc.invalidateQueries({ queryKey: ['examinations', 'grade-remarks'] });
     },
-    onError: (err: any) => toast.error(err?.response?.data?.message || tr('Failed to save grade remark.', 'ग्रेड टिप्पणी विफल।')),
+    onError: (err: any) =>
+      showToast({ type: 'error', title: err?.response?.data?.message || tr('Failed to save grade remark.', 'ग्रेड टिप्पणी विफल।') }),
   });
   const deleteGrMutation = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`/api/v1/examinations/grade-remarks/${id}/`),
@@ -171,12 +188,13 @@ export function ExamSetupAndMastersPanel({
         max_pct: divMax,
       }),
     onSuccess: () => {
-      toast.success(tr('Result division saved.', 'परिणाम श्रेणी सहेजी गई।'));
+      showToast({ type: 'success', title: tr('Result division saved.', 'परिणाम श्रेणी सहेजी गई।') });
       setDivCode('');
       setDivName('');
       qc.invalidateQueries({ queryKey: ['examinations', 'result-divisions'] });
     },
-    onError: (err: any) => toast.error(err?.response?.data?.message || tr('Failed to save division.', 'श्रेणी सहेजने में विफल।')),
+    onError: (err: any) =>
+      showToast({ type: 'error', title: err?.response?.data?.message || tr('Failed to save division.', 'श्रेणी सहेजने में विफल।') }),
   });
   const deleteDivMutation = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`/api/v1/examinations/result-divisions/${id}/`),
@@ -187,12 +205,24 @@ export function ExamSetupAndMastersPanel({
   const resultTypesQuery = useQuery({
     queryKey: ['examinations', 'result-types'],
     enabled: mode === 'result-setup',
-    queryFn: async () => extractApiList<ResultTypeRow>(await apiClient.get('/api/v1/examinations/result-types/')),
+    queryFn: async ({ signal }) =>
+      extractApiList<ResultTypeRow>(
+        await apiClient.get('/api/v1/examinations/result-types/', {
+          signal,
+          params: { page_size: 100 },
+        }),
+      ),
   });
   const formulasQuery = useQuery({
     queryKey: ['examinations', 'result-formulas'],
     enabled: mode === 'result-setup',
-    queryFn: async () => extractApiList<ResultFormulaRow>(await apiClient.get('/api/v1/examinations/result-formulas/')),
+    queryFn: async ({ signal }) =>
+      extractApiList<ResultFormulaRow>(
+        await apiClient.get('/api/v1/examinations/result-formulas/', {
+          signal,
+          params: { page_size: 100 },
+        }),
+      ),
   });
 
   const [rtCode, setRtCode] = React.useState('');
@@ -201,12 +231,13 @@ export function ExamSetupAndMastersPanel({
     mutationFn: async () =>
       apiClient.post('/api/v1/examinations/result-types/', { code: rtCode.trim().toUpperCase(), name: rtName.trim() }),
     onSuccess: () => {
-      toast.success(tr('Result type created.', 'परिणाम प्रकार बनाया गया।'));
+      showToast({ type: 'success', title: tr('Result type created.', 'परिणाम प्रकार बनाया गया।') });
       setRtCode('');
       setRtName('');
       qc.invalidateQueries({ queryKey: ['examinations', 'result-types'] });
     },
-    onError: (err: any) => toast.error(err?.response?.data?.message || tr('Failed to create result type.', 'विफल।')),
+    onError: (err: any) =>
+      showToast({ type: 'error', title: err?.response?.data?.message || tr('Failed to create result type.', 'विफल।') }),
   });
   const deleteRtMutation = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`/api/v1/examinations/result-types/${id}/`),
@@ -237,13 +268,14 @@ export function ExamSetupAndMastersPanel({
       });
     },
     onSuccess: () => {
-      toast.success(tr('Result formula saved.', 'परिणाम सूत्र सहेजा गया।'));
+      showToast({ type: 'success', title: tr('Result formula saved.', 'परिणाम सूत्र सहेजा गया।') });
       setFCode('');
       setFName('');
       setFWeights({});
       qc.invalidateQueries({ queryKey: ['examinations', 'result-formulas'] });
     },
-    onError: (err: any) => toast.error(err?.response?.data?.message || tr('Formula validation failed.', 'सूत्र सत्यापन विफल।')),
+    onError: (err: any) =>
+      showToast({ type: 'error', title: err?.response?.data?.message || tr('Formula validation failed.', 'सूत्र सत्यापन विफल।') }),
   });
   const deleteFormulaMutation = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`/api/v1/examinations/result-formulas/${id}/`),
@@ -261,41 +293,51 @@ export function ExamSetupAndMastersPanel({
   const studentsQuery = useQuery({
     queryKey: ['examinations', 'parity-students', classFilter],
     enabled: mode === 'attendance' || mode === 'health' || mode === 'remarks',
-    queryFn: async () => {
-      const url = classFilter
-        ? `/api/v1/students/?class_section=${encodeURIComponent(classFilter)}&page_size=200`
-        : '/api/v1/students/?page_size=200';
-      return extractApiList<StudentLite>(await apiClient.get(url));
-    },
+    queryFn: async ({ signal }) =>
+      extractApiList<StudentLite>(
+        await apiClient.get('/api/v1/students/', {
+          signal,
+          params: {
+            page_size: 100,
+            ...(classFilter ? { class_section: classFilter } : {}),
+          },
+        }),
+      ),
   });
 
   const existingAttendanceQuery = useQuery({
     queryKey: ['examinations', 'result-attendance', selectedCycleId, classFilter],
     enabled: mode === 'attendance' && Boolean(selectedCycleId),
-    queryFn: async () => {
-      const p = new URLSearchParams({ examination: selectedCycleId });
+    queryFn: async ({ signal }) => {
+      const p = new URLSearchParams({ examination: selectedCycleId, page_size: '100' });
       if (classFilter) p.set('class_section', classFilter);
-      return extractApiList<any>(await apiClient.get(`/api/v1/examinations/result-attendance/?${p.toString()}`));
+      return extractApiList<any>(
+        await apiClient.get(`/api/v1/examinations/result-attendance/?${p.toString()}`, { signal }),
+      );
     },
   });
 
   const existingHealthQuery = useQuery({
     queryKey: ['examinations', 'health-entries', selectedCycleId, classFilter],
     enabled: mode === 'health' && Boolean(selectedCycleId),
-    queryFn: async () => {
-      const p = new URLSearchParams({ examination: selectedCycleId });
+    queryFn: async ({ signal }) => {
+      const p = new URLSearchParams({ examination: selectedCycleId, page_size: '100' });
       if (classFilter) p.set('class_section', classFilter);
-      return extractApiList<any>(await apiClient.get(`/api/v1/examinations/health-entries/?${p.toString()}`));
+      return extractApiList<any>(
+        await apiClient.get(`/api/v1/examinations/health-entries/?${p.toString()}`, { signal }),
+      );
     },
   });
 
   const existingRemarksQuery = useQuery({
     queryKey: ['examinations', 'result-remarks', selectedCycleId, classFilter],
     enabled: mode === 'remarks' && Boolean(selectedCycleId),
-    queryFn: async () => {
-      const p = new URLSearchParams({ examination: selectedCycleId });
+    queryFn: async ({ signal }) => {
+      const p = new URLSearchParams({ examination: selectedCycleId, page_size: '100' });
       if (classFilter) p.set('class_section', classFilter);
-      return extractApiList<any>(await apiClient.get(`/api/v1/examinations/result-remarks/?${p.toString()}`));
+      return extractApiList<any>(
+        await apiClient.get(`/api/v1/examinations/result-remarks/?${p.toString()}`, { signal }),
+      );
     },
   });
 
@@ -359,10 +401,11 @@ export function ExamSetupAndMastersPanel({
       return apiClient.post('/api/v1/examinations/result-attendance/', { examination: selectedCycleId, entries });
     },
     onSuccess: (res: any) => {
-      toast.success(tr(`Saved ${res?.data?.saved_count ?? 0} attendance record(s).`, `उपस्थिति सहेजी गई।`));
+      showToast({ type: 'success', title: tr(`Saved ${res?.data?.saved_count ?? 0} attendance record(s).`, `उपस्थिति सहेजी गई।`) });
       qc.invalidateQueries({ queryKey: ['examinations', 'result-attendance'] });
     },
-    onError: (err: any) => toast.error(err?.response?.data?.message || tr('Attendance validation failed (present <= total).', 'उपस्थिति सत्यापन विफल।')),
+    onError: (err: any) =>
+      showToast({ type: 'error', title: err?.response?.data?.message || tr('Attendance validation failed (present <= total).', 'उपस्थिति सत्यापन विफल।') }),
   });
 
   const saveHealthMutation = useMutation({
@@ -373,10 +416,11 @@ export function ExamSetupAndMastersPanel({
       return apiClient.post('/api/v1/examinations/health-entries/', { examination: selectedCycleId, entries });
     },
     onSuccess: (res: any) => {
-      toast.success(tr(`Saved ${res?.data?.saved_count ?? 0} health record(s).`, `स्वास्थ्य प्रविष्टि सहेजी गई।`));
+      showToast({ type: 'success', title: tr(`Saved ${res?.data?.saved_count ?? 0} health record(s).`, `स्वास्थ्य प्रविष्टि सहेजी गई।`) });
       qc.invalidateQueries({ queryKey: ['examinations', 'health-entries'] });
     },
-    onError: (err: any) => toast.error(err?.response?.data?.message || tr('Health entry validation failed.', 'स्वास्थ्य प्रविष्टि विफल।')),
+    onError: (err: any) =>
+      showToast({ type: 'error', title: err?.response?.data?.message || tr('Health entry validation failed.', 'स्वास्थ्य प्रविष्टि विफल।') }),
   });
 
   const saveRemarksMutation = useMutation({
@@ -387,10 +431,11 @@ export function ExamSetupAndMastersPanel({
       return apiClient.post('/api/v1/examinations/result-remarks/', { examination: selectedCycleId, entries });
     },
     onSuccess: (res: any) => {
-      toast.success(tr(`Saved ${res?.data?.saved_count ?? 0} student remark(s).`, `छात्र टिप्पणियाँ सहेजी गईं।`));
+      showToast({ type: 'success', title: tr(`Saved ${res?.data?.saved_count ?? 0} student remark(s).`, `छात्र टिप्पणियाँ सहेजी गईं।`) });
       qc.invalidateQueries({ queryKey: ['examinations', 'result-remarks'] });
     },
-    onError: (err: any) => toast.error(err?.response?.data?.message || tr('Failed to save remarks.', 'टिप्पणियाँ सहेजने में विफल।')),
+    onError: (err: any) =>
+      showToast({ type: 'error', title: err?.response?.data?.message || tr('Failed to save remarks.', 'टिप्पणियाँ सहेजने में विफल।') }),
   });
 
   if (mode === 'copy-setup') {
@@ -643,7 +688,8 @@ export function ExamSetupAndMastersPanel({
               columns={[
                 { accessorKey: 'code', header: tr('Code', 'कोड'), cell: (r) => <span className="font-mono text-xs">{r.code}</span> },
                 { accessorKey: 'name', header: tr('Division', 'श्रेणी'), cell: (r) => <span className="text-xs font-medium">{r.name}</span> },
-                { accessorKey: 'range', header: tr('Range %', 'सीमा %'), cell: (r) => <span className="font-mono text-xs">{r.min_pct}% – {r.max_pct}%</span> },
+                { accessorKey: 'min_pct', header: tr('Min %', 'न्यूनतम %'), cell: (r) => <span className="font-mono text-xs">{r.min_pct}%</span> },
+                { accessorKey: 'max_pct', header: tr('Max %', 'अधिकतम %'), cell: (r) => <span className="font-mono text-xs">{r.max_pct}%</span> },
                 {
                   accessorKey: 'actions',
                   header: '',
@@ -864,7 +910,14 @@ export function ExamSetupAndMastersPanel({
           </div>
         </div>
 
-        {students.length === 0 ? (
+        {studentsQuery.isError ? (
+          <div role="alert" className="p-4 rounded-[4px] border border-border flex items-center justify-between gap-2 text-xs text-destructive">
+            <span>{tr('Could not load students for this class.', 'इस कक्षा के छात्र लोड नहीं हो सके।')}</span>
+            <VFButton size="sm" variant="outline" className="h-8 rounded-[4px]" onClick={() => void studentsQuery.refetch()}>
+              {tr('Retry', 'पुनः प्रयास')}
+            </VFButton>
+          </div>
+        ) : students.length === 0 ? (
           <VFEmptyState
             compact
             icon={<UserCheck className="h-5 w-5" />}
@@ -892,7 +945,8 @@ export function ExamSetupAndMastersPanel({
                       <th className="text-left p-2 font-semibold">{tr('Height (cm)', 'ऊँचाई (cm)')}</th>
                       <th className="text-left p-2 font-semibold">{tr('Weight (kg)', 'वज़न (kg)')}</th>
                       <th className="text-left p-2 font-semibold">{tr('BMI', 'BMI')}</th>
-                      <th className="text-left p-2 font-semibold">{tr('Vision L/R', 'दृष्टि L/R')}</th>
+                      <th className="text-left p-2 font-semibold">{tr('Vision L', 'दृष्टि L')}</th>
+                      <th className="text-left p-2 font-semibold">{tr('Vision R', 'दृष्टि R')}</th>
                       <th className="text-left p-2 font-semibold">{tr('Dental', 'दंत')}</th>
                       <th className="text-left p-2 font-semibold">{tr('Remarks', 'टिप्पणी')}</th>
                     </>
@@ -988,13 +1042,15 @@ export function ExamSetupAndMastersPanel({
                               <span className="font-mono text-xs">{bmiStr}</span>
                             )}
                           </td>
-                          <td className="p-1.5 flex gap-1">
+                          <td className="p-1.5">
                             <VFInput
                               placeholder="6/6"
                               value={hlth.vision_left}
                               onChange={(e) => setHealthDraft((p) => ({ ...p, [stu.id]: { ...hlth, vision_left: e.target.value } }))}
                               className="h-8 w-16"
                             />
+                          </td>
+                          <td className="p-1.5">
                             <VFInput
                               placeholder="6/6"
                               value={hlth.vision_right}

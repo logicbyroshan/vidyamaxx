@@ -45,6 +45,7 @@ import { API_ENDPOINTS, ROLES, getEffectiveRoles } from '@vidyafloww/constants';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { escapeCsvCell, escapeHtml, printHtmlViaIframe } from '@vidyafloww/utils';
 import { showToast } from '../layouts/ToastContainer';
+import { hasTeacherTask, useTeacherTasks } from '../hooks/useTeacherTasks';
 import Scheduler from '../pages/Scheduler';
 
 export const Route = createFileRoute('/timetable')({
@@ -232,6 +233,20 @@ function TimetablePage() {
     effectiveRoles.length > 0
       ? effectiveRoles.includes(ROLES.PRINCIPAL) || effectiveRoles.includes(ROLES.SCHOOL_ADMIN)
       : fallbackRole === ROLES.PRINCIPAL || fallbackRole === ROLES.SCHOOL_ADMIN;
+  const teacherTasks = useTeacherTasks();
+  const hasSubstitutionsTask =
+    isTeacher &&
+    !teacherTasks.isLoading &&
+    !teacherTasks.isError &&
+    hasTeacherTask(teacherTasks.tasks, 'timetable.substitutions', 'view');
+  const canOpenSubstitutions = canEditTimetable || hasSubstitutionsTask;
+  const canCreateProxy =
+    canEditTimetable ||
+    (hasSubstitutionsTask && hasTeacherTask(teacherTasks.tasks, 'timetable.substitutions', 'create'));
+  const canEditProxy =
+    canEditTimetable ||
+    (hasSubstitutionsTask && hasTeacherTask(teacherTasks.tasks, 'timetable.substitutions', 'edit'));
+  const canDeleteProxy = canEditTimetable;
   const [familyClassLabel, setFamilyClassLabel] = React.useState<string>('');
   const [familyClassOptions, setFamilyClassOptions] = React.useState<string[]>([]);
   const [selectedFamilyClass, setSelectedFamilyClass] = React.useState<string>('');
@@ -265,14 +280,20 @@ function TimetablePage() {
   React.useEffect(() => {
     try {
       const action = new URLSearchParams(location.searchStr || '').get('action');
-      if (action === 'proxy' && !isFixedTimetableScope) {
+      if (action === 'proxy' && canOpenSubstitutions) {
         setWorkloadDrawerTab('substitutions');
         setIsWorkloadDrawerOpen(true);
       }
     } catch {
       // ignore malformed query string
     }
-  }, [location.searchStr, isFixedTimetableScope]);
+  }, [location.searchStr, canOpenSubstitutions]);
+
+  React.useEffect(() => {
+    if (isTeacher && workloadDrawerTab !== 'substitutions') {
+      setWorkloadDrawerTab('substitutions');
+    }
+  }, [isTeacher, workloadDrawerTab]);
 
   // Populate class selector from /api/v1/academics/classes/
   React.useEffect(() => {
@@ -352,7 +373,9 @@ function TimetablePage() {
           API_ENDPOINTS.TIMETABLE.ENTRIES,
           isFixedTimetableScope ? undefined : { params: { class_section: selectedClass.replace(/^Class\s+/i, '') } }
         ),
-        isFixedTimetableScope ? Promise.resolve(null) : apiClient.get(API_ENDPOINTS.TIMETABLE.SUBSTITUTIONS),
+        !isFixedTimetableScope || hasSubstitutionsTask
+          ? apiClient.get(API_ENDPOINTS.TIMETABLE.SUBSTITUTIONS, { params: { page_size: 100 } })
+          : Promise.resolve(null),
       ]);
       if (entRes.status === 'fulfilled') {
         const rows = extractApiList<TimetableEntryRow>(entRes.value);
@@ -439,7 +462,7 @@ function TimetablePage() {
         description: err instanceof Error ? err.message : tr('Please try again.', 'कृपया पुनः प्रयास करें।'),
       });
     }
-  }, [isFixedTimetableScope, isTeacher, isFamilyRole, selectedClass, selectedFamilyClass, activeBranchId, activeMembership?.id, activeMembership?.school_id, tr]);
+  }, [isFixedTimetableScope, hasSubstitutionsTask, isTeacher, isFamilyRole, selectedClass, selectedFamilyClass, activeBranchId, activeMembership?.id, activeMembership?.school_id, tr]);
 
   React.useEffect(() => {
     loadTimetable();
@@ -456,6 +479,7 @@ function TimetablePage() {
   const [deleteProxyTarget, setDeleteProxyTarget] = React.useState<ProxySubstitution | null>(null);
   const [newAbsentTeacher, setNewAbsentTeacher] = React.useState<string>('Dr. Rajesh Sharma');
   const [newProxyTeacher, setNewProxyTeacher] = React.useState<string>('Mrs. Sunita Verma');
+  const [newProxyClassSection, setNewProxyClassSection] = React.useState<string>('');
   const [newProxyPeriod, setNewProxyPeriod] = React.useState<string>('Period 4 (10:30 – 11:15 AM)');
   const [newProxySubject, setNewProxySubject] = React.useState<string>('Mathematics');
   const [newProxyRoom, setNewProxyRoom] = React.useState<string>('Room 101');
@@ -651,14 +675,19 @@ function TimetablePage() {
   };
 
   const handleCreateProxy = async () => {
-    if (!newAbsentTeacher || !newProxyTeacher) return;
+    if (!canCreateProxy || !newAbsentTeacher || !newProxyTeacher) return;
     const periodMatch = String(newProxyPeriod).match(/Period\s+(\d+)/i);
     const periodNum = periodMatch ? parseInt(periodMatch[1], 10) : 1;
     const todayIso = new Date().toISOString().slice(0, 10);
+    const classSectionLabel =
+      selectedClass.replace(/^Class\s+/i, '').trim() ||
+      newProxyClassSection.replace(/^Class\s+/i, '').trim() ||
+      scheduleRows.find((r) => r.class_section_label)?.class_section_label ||
+      '';
     try {
       await apiClient.post(API_ENDPOINTS.TIMETABLE.SUBSTITUTIONS, {
         substitution_date: todayIso,
-        class_section_label: selectedClass.replace('Class ', ''),
+        class_section_label: classSectionLabel,
         period_number: periodNum,
         subject_name: newProxySubject,
         absent_teacher_name: newAbsentTeacher,
@@ -668,6 +697,7 @@ function TimetablePage() {
       });
       await loadTimetable();
       setIsAssigningProxy(false);
+      setNewProxyClassSection('');
       addNotification({
         title: 'Substitute Teacher Assigned',
         description: `${newProxyTeacher} persisted as proxy for ${newAbsentTeacher}.`,
@@ -979,18 +1009,25 @@ function TimetablePage() {
                 >
                   {t('action.edit') + ' ' + t('nav.timetable')}
                 </VFButton>
-                <VFButton
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<Users className="h-3.5 w-3.5" />}
-                  onClick={() => setIsWorkloadDrawerOpen(true)}
-                >
-                  {t('nav.teachers')}
-                  <span className="ml-1 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-orange-50 text-orange-800 border border-orange-300 rounded">
-                    {substitutionsList.length}
-                  </span>
-                </VFButton>
               </>
+            )}
+            {canOpenSubstitutions && (
+              <VFButton
+                variant="outline"
+                size="sm"
+                leftIcon={<Users className="h-3.5 w-3.5" />}
+                onClick={() => {
+                  setWorkloadDrawerTab('substitutions');
+                  setIsWorkloadDrawerOpen(true);
+                }}
+              >
+                {hasSubstitutionsTask && !canEditTimetable
+                  ? tr('Substitutions', 'प्रतिस्थापन')
+                  : t('nav.teachers')}
+                <span className="ml-1 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-orange-50 text-orange-800 border border-orange-300 rounded">
+                  {substitutionsList.length}
+                </span>
+              </VFButton>
             )}
             <VFButton
               variant="outline"
@@ -1556,30 +1593,32 @@ function TimetablePage() {
         }
       >
         <div className="p-2.5 sm:p-3 space-y-2.5">
-          {/* Drawer Segmented Tab Control */}
-          <VFTabs
-            variant="pills"
-            className="w-full"
-            activeTabId={workloadDrawerTab}
-            onTabChange={(id) => setWorkloadDrawerTab(id as 'substitutions' | 'faculty' | 'rooms')}
-            items={[
-              {
-                id: 'substitutions',
-                label: tr(`Today's Proxies (${substitutionsList.length})`, `आज के प्रॉक्सी (${substitutionsList.length})`),
-                icon: <UserCheck className="h-3.5 w-3.5" />,
-              },
-              {
-                id: 'faculty',
-                label: tr(`Faculty Workload (${facultyList.length})`, `शिक्षक कार्यभार (${facultyList.length})`),
-                icon: <Users className="h-3.5 w-3.5" />,
-              },
-              {
-                id: 'rooms',
-                label: tr(`Lab & Room Load (${roomList.length})`, `प्रयोगशाला व कक्ष भार (${roomList.length})`),
-                icon: <School className="h-3.5 w-3.5" />,
-              },
-            ]}
-          />
+          {/* Drawer Segmented Tab Control (task-only teachers see Substitutions only) */}
+          {!isTeacher && (
+            <VFTabs
+              variant="pills"
+              className="w-full"
+              activeTabId={workloadDrawerTab}
+              onTabChange={(id) => setWorkloadDrawerTab(id as 'substitutions' | 'faculty' | 'rooms')}
+              items={[
+                {
+                  id: 'substitutions',
+                  label: tr(`Today's Proxies (${substitutionsList.length})`, `आज के प्रॉक्सी (${substitutionsList.length})`),
+                  icon: <UserCheck className="h-3.5 w-3.5" />,
+                },
+                {
+                  id: 'faculty',
+                  label: tr(`Faculty Workload (${facultyList.length})`, `शिक्षक कार्यभार (${facultyList.length})`),
+                  icon: <Users className="h-3.5 w-3.5" />,
+                },
+                {
+                  id: 'rooms',
+                  label: tr(`Lab & Room Load (${roomList.length})`, `प्रयोगशाला व कक्ष भार (${roomList.length})`),
+                  icon: <School className="h-3.5 w-3.5" />,
+                },
+              ]}
+            />
+          )}
 
           {/* TAB 1: SUBSTITUTIONS */}
           {workloadDrawerTab === 'substitutions' && (
@@ -1593,17 +1632,19 @@ function TimetablePage() {
                     {tr('Cover absent faculty with available teachers based on free period slots', 'खाली पीरियड स्लॉट के आधार पर अनुपस्थित शिक्षक की जगह उपलब्ध शिक्षक नियुक्त करें')}
                   </p>
                 </div>
-                <VFButton
-                  size="sm"
-                  variant={isAssigningProxy ? 'outline' : 'primary'}
-                  leftIcon={<Plus className="h-3.5 w-3.5" />}
-                  onClick={() => setIsAssigningProxy(!isAssigningProxy)}
-                >
-                  {isAssigningProxy ? t('action.cancel') : tr('Assign Proxy', 'प्रॉक्सी नियुक्त करें')}
-                </VFButton>
+                {canCreateProxy && (
+                  <VFButton
+                    size="sm"
+                    variant={isAssigningProxy ? 'outline' : 'primary'}
+                    leftIcon={<Plus className="h-3.5 w-3.5" />}
+                    onClick={() => setIsAssigningProxy(!isAssigningProxy)}
+                  >
+                    {isAssigningProxy ? t('action.cancel') : tr('Assign Proxy', 'प्रॉक्सी नियुक्त करें')}
+                  </VFButton>
+                )}
               </div>
 
-              {isAssigningProxy && (
+              {isAssigningProxy && canCreateProxy && (
                 <div className="p-2.5 rounded-[4px] bg-slate-50 border border-slate-200 shadow-md space-y-2 animate-scale-in">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                     <div className="flex items-center gap-2">
@@ -1673,6 +1714,16 @@ function TimetablePage() {
                         placeholder="e.g. Room 101 or Lab 204"
                       />
                     </div>
+                    {isTeacher && !selectedClass && (
+                      <div>
+                        <VFInput
+                          label={tr('Class-Section', 'कक्षा-सेक्शन')}
+                          value={newProxyClassSection}
+                          onChange={(e) => setNewProxyClassSection(e.target.value)}
+                          placeholder="e.g. 10-A"
+                        />
+                      </div>
+                    )}
                   </div>
 
                   <div>
@@ -1727,44 +1778,61 @@ function TimetablePage() {
                     </div>
 
                     <div className="shrink-0 flex items-center gap-2">
-                      <VFButton
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          const nextStatus = sub.status === 'Assigned' ? 'Confirmed' : sub.status === 'Confirmed' ? 'Completed' : 'Assigned';
-                          setSubstitutionsList(substitutionsList.map((s) => s.id === sub.id ? { ...s, status: nextStatus } : s));
-                          addNotification({
-                            title: tr('Proxy Status Updated', 'प्रॉक्सी स्थिति अपडेट हुई'),
-                            description: tr(`${sub.proxyTeacher}'s duty status set to ${nextStatus}.`, `${sub.proxyTeacher} की ड्यूटी स्थिति ${nextStatus} सेट की गई।`),
-                            type: 'info',
-                          });
-                        }}
-                        className={cn(
-                          'h-7 px-2.5 text-xs font-mono font-bold rounded-[4px]',
-                          sub.status === 'Confirmed'
-                            ? 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100 hover:border-sky-300'
-                            : sub.status === 'Completed'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300'
-                            : 'bg-slate-100 text-slate-700 border-slate-200 hover:text-slate-900'
-                        )}
-                        leftIcon={<Check className="h-3 w-3" />}
-                        title={tr('Click to toggle status (Assigned -> Confirmed -> Completed)', 'स्थिति बदलने के लिए क्लिक करें')}
-                      >
-                        {sub.status}
-                      </VFButton>
+                      {canEditProxy ? (
+                        <VFButton
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            const nextStatus = sub.status === 'Assigned' ? 'Confirmed' : sub.status === 'Confirmed' ? 'Completed' : 'Assigned';
+                            setSubstitutionsList(substitutionsList.map((s) => s.id === sub.id ? { ...s, status: nextStatus } : s));
+                            addNotification({
+                              title: tr('Proxy Status Updated', 'प्रॉक्सी स्थिति अपडेट हुई'),
+                              description: tr(`${sub.proxyTeacher}'s duty status set to ${nextStatus}.`, `${sub.proxyTeacher} की ड्यूटी स्थिति ${nextStatus} सेट की गई।`),
+                              type: 'info',
+                            });
+                          }}
+                          className={cn(
+                            'h-7 px-2.5 text-xs font-mono font-bold rounded-[4px]',
+                            sub.status === 'Confirmed'
+                              ? 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100 hover:border-sky-300'
+                              : sub.status === 'Completed'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300'
+                              : 'bg-slate-100 text-slate-700 border-slate-200 hover:text-slate-900'
+                          )}
+                          leftIcon={<Check className="h-3 w-3" />}
+                          title={tr('Click to toggle status (Assigned -> Confirmed -> Completed)', 'स्थिति बदलने के लिए क्लिक करें')}
+                        >
+                          {sub.status}
+                        </VFButton>
+                      ) : (
+                        <span
+                          className={cn(
+                            'inline-flex items-center h-7 px-2.5 text-xs font-mono font-bold rounded-[4px] border',
+                            sub.status === 'Confirmed'
+                              ? 'bg-sky-50 text-sky-700 border-sky-200'
+                              : sub.status === 'Completed'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-slate-100 text-slate-700 border-slate-200'
+                          )}
+                        >
+                          {sub.status}
+                        </span>
+                      )}
 
-                      <VFButton
-                        type="button"
-                        size="icon"
-                        variant="danger"
-                        onClick={() => setDeleteProxyTarget(sub)}
-                        className="h-7 w-7 rounded-[4px]"
-                        title={tr('Remove proxy appointment', 'प्रॉक्सी नियुक्ति हटाएं')}
-                        aria-label={tr('Remove proxy appointment', 'प्रॉक्सी नियुक्ति हटाएं')}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </VFButton>
+                      {canDeleteProxy && (
+                        <VFButton
+                          type="button"
+                          size="icon"
+                          variant="danger"
+                          onClick={() => setDeleteProxyTarget(sub)}
+                          className="h-7 w-7 rounded-[4px]"
+                          title={tr('Remove proxy appointment', 'प्रॉक्सी नियुक्ति हटाएं')}
+                          aria-label={tr('Remove proxy appointment', 'प्रॉक्सी नियुक्ति हटाएं')}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </VFButton>
+                      )}
                     </div>
                   </div>
                 ))
@@ -1774,7 +1842,7 @@ function TimetablePage() {
           )}
 
           {/* TAB 2: FACULTY WORKLOAD */}
-          {workloadDrawerTab === 'faculty' && (
+          {!isTeacher && workloadDrawerTab === 'faculty' && (
             <div className="space-y-2">
               <div className="p-3 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>
@@ -1835,7 +1903,7 @@ function TimetablePage() {
           )}
 
           {/* TAB 3: ROOM UTILIZATION */}
-          {workloadDrawerTab === 'rooms' && (
+          {!isTeacher && workloadDrawerTab === 'rooms' && (
             <div className="space-y-2">
               <div className="p-3 rounded-[4px] bg-slate-50 border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>

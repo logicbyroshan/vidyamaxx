@@ -39,7 +39,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { showToast } from '../layouts/ToastContainer';
 import { useTranslation } from '../hooks/useTranslation';
 
 export const Route = createFileRoute('/celebrations')({
@@ -236,17 +236,15 @@ function CelebrationsPage() {
           };
         }),
       });
-      toast.success(
-        tr(
+      showToast({ type: 'success', title: tr(
           `Sent ${rows.length} wish${rows.length > 1 ? 'es' : ''} via ${channel.replace('_', '-')}.`,
           `${rows.length} शुभकामनाएँ सफलतापूर्वक भेजी गईं।`,
-        ),
-      );
+        ) });
       setWishTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['campus-life-celebrations'] });
       await queryClient.invalidateQueries({ queryKey: ['campus-life-celebration-history'] });
     } catch {
-      toast.error(tr('Could not send wish.', 'शुभकामना नहीं भेजी जा सकी।'));
+      showToast({ type: 'error', title: tr('Could not send wish.', 'शुभकामना नहीं भेजी जा सकी।') });
     } finally {
       setSending(false);
     }
@@ -254,7 +252,7 @@ function CelebrationsPage() {
 
   const handleSaveTemplate = async () => {
     if (!tplTitle.trim() || !tplBodyEn.trim()) {
-      toast.error(tr('Title and English message are required.', 'शीर्षक और संदेश आवश्यक हैं।'));
+      showToast({ type: 'error', title: tr('Title and English message are required.', 'शीर्षक और संदेश आवश्यक हैं।') });
       return;
     }
     try {
@@ -265,14 +263,14 @@ function CelebrationsPage() {
         body_en: tplBodyEn.trim(),
         body_hi: tplBodyHi.trim(),
       });
-      toast.success(tr('Greeting template saved.', 'शुभकामना टेम्पलेट सहेजा गया।'));
+      showToast({ type: 'success', title: tr('Greeting template saved.', 'शुभकामना टेम्पलेट सहेजा गया।') });
       setIsTemplateOpen(false);
       setTplTitle('');
       setTplBodyEn('');
       setTplBodyHi('');
       await queryClient.invalidateQueries({ queryKey: ['campus-life-celebration-templates'] });
     } catch {
-      toast.error(tr('Could not save template.', 'टेम्पलेट सहेजा नहीं जा सका।'));
+      showToast({ type: 'error', title: tr('Could not save template.', 'टेम्पलेट सहेजा नहीं जा सका।') });
     }
   };
 
@@ -280,11 +278,11 @@ function CelebrationsPage() {
     if (!deleteTplId) return;
     try {
       await apiClient.delete(`/campus-life/celebrations/templates/${deleteTplId}/`);
-      toast.success(tr('Template removed.', 'टेम्पलेट हटाया गया।'));
+      showToast({ type: 'success', title: tr('Template removed.', 'टेम्पलेट हटाया गया।') });
       setDeleteTplId(null);
       await queryClient.invalidateQueries({ queryKey: ['campus-life-celebration-templates'] });
     } catch {
-      toast.error(tr('Could not delete template.', 'टेम्पलेट हटाया नहीं जा सका।'));
+      showToast({ type: 'error', title: tr('Could not delete template.', 'टेम्पलेट हटाया नहीं जा सका।') });
     }
   };
 

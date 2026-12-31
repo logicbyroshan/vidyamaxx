@@ -5,7 +5,7 @@ House Management CRUD API (create/edit/delete houses with House Head, Captain, V
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -50,13 +50,28 @@ def _serialize_house(h: House) -> dict:
 def _resolve_head(school_id, head_id, head_name: str) -> tuple[object, str]:
     if head_id:
         staff = StaffProfile.objects.for_school(school_id).filter(id=head_id).first()
-        if staff:
-            return staff.id, staff.full_name
-    return head_id, (head_name or "").strip()
+        if not staff:
+            raise ValidationError({"house_head_id": "Selected house head does not belong to this school."})
+        return staff.id, staff.full_name
+    return None, (head_name or "").strip()
+
+
+def _sanitize_color(raw: str | None) -> str:
+    val = (raw or "#64748b").strip()
+    if len(val) in (4, 7) and val.startswith("#") and all(ch in "0123456789abcdefABCDEF" for ch in val[1:]):
+        return val
+    return "#64748b"
 
 
 def _require_write_permission(request):
-    if not request_has_role(request, UserType.PRINCIPAL, UserType.SCHOOL_EXECUTIVE, UserType.SCHOOL_ADMIN):
+    if not request_has_role(
+        request,
+        UserType.PRINCIPAL,
+        UserType.SCHOOL_EXECUTIVE,
+        UserType.SCHOOL_ADMIN,
+        UserType.PLATFORM_ADMIN,
+        UserType.PLATFORM_EXECUTIVE,
+    ):
         raise PermissionDenied("Only Principal or School Executive can manage houses.")
 
 
@@ -74,12 +89,22 @@ class StudentHouseListCreateView(APIView):
         ser = HouseWriteSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
+        branch = getattr(request, "branch", None)
+        branch_id = getattr(branch, "id", None)
         name = d["name"].strip()
+        if not name:
+            raise ValidationError({"name": "House name is required."})
         code = (d.get("code") or "").strip().upper() or _slug_code(name)
-        if House.objects.for_school(request.school.id).filter(code__iexact=code).exists():
+        house_qs = House.objects.for_school(request.school.id).for_branch(branch_id)
+        if house_qs.filter(code__iexact=code).exists():
             raise VidyaFlowError(
                 message=f"A house with code '{code}' already exists.",
                 code="DUPLICATE_HOUSE_CODE",
+            )
+        if house_qs.filter(name__iexact=name).exists():
+            raise VidyaFlowError(
+                message=f"A house named '{name}' already exists.",
+                code="DUPLICATE_HOUSE_NAME",
             )
         head_id, head_name = _resolve_head(
             request.school.id,
@@ -88,10 +113,10 @@ class StudentHouseListCreateView(APIView):
         )
         house = House.objects.create(
             school=request.school,
-            branch=getattr(request, "branch", None),
+            branch=branch,
             name=name,
             code=code,
-            color_hex=(d.get("color_hex") or "#2563eb").strip() or "#2563eb",
+            color_hex=_sanitize_color(d.get("color_hex")),
             motto=(d.get("motto") or "").strip(),
             house_head_id=head_id,
             house_head_name=head_name,
@@ -108,29 +133,34 @@ class StudentHouseDetailView(APIView):
     @transaction.atomic
     def patch(self, request, pk):
         _require_write_permission(request)
-        house = get_object_or_404(House.objects.for_school(request.school.id), pk=pk)
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        house_qs = House.objects.for_school(request.school.id).for_branch(branch_id)
+        house = get_object_or_404(house_qs, pk=pk)
         ser = HouseWriteSerializer(data=request.data, partial=True)
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
         old_name = house.name
 
-        if "name" in d and d["name"].strip():
-            house.name = d["name"].strip()
+        if "name" in d:
+            next_name = d["name"].strip()
+            if not next_name:
+                raise ValidationError({"name": "House name cannot be blank."})
+            if house_qs.exclude(pk=house.pk).filter(name__iexact=next_name).exists():
+                raise VidyaFlowError(
+                    message=f"A house named '{next_name}' already exists.",
+                    code="DUPLICATE_HOUSE_NAME",
+                )
+            house.name = next_name
         if "code" in d and (d["code"] or "").strip():
             next_code = d["code"].strip().upper()
-            if (
-                House.objects.for_school(request.school.id)
-                .exclude(pk=house.pk)
-                .filter(code__iexact=next_code)
-                .exists()
-            ):
+            if house_qs.exclude(pk=house.pk).filter(code__iexact=next_code).exists():
                 raise VidyaFlowError(
                     message=f"A house with code '{next_code}' already exists.",
                     code="DUPLICATE_HOUSE_CODE",
                 )
             house.code = next_code
         if "color_hex" in d:
-            house.color_hex = (d["color_hex"] or "#2563eb").strip() or "#2563eb"
+            house.color_hex = _sanitize_color(d["color_hex"])
         if "motto" in d:
             house.motto = (d["motto"] or "").strip()
         if "house_head_id" in d or "house_head_name" in d:
@@ -150,7 +180,7 @@ class StudentHouseDetailView(APIView):
         house.save()
 
         if old_name.lower() != house.name.lower():
-            Student.objects.for_school(request.school.id).filter(
+            Student.objects.for_school(request.school.id).for_branch(branch_id).filter(
                 house_name__iexact=old_name
             ).update(house_name=house.name)
 
@@ -159,8 +189,9 @@ class StudentHouseDetailView(APIView):
     @transaction.atomic
     def delete(self, request, pk):
         _require_write_permission(request)
-        house = get_object_or_404(House.objects.for_school(request.school.id), pk=pk)
-        Student.objects.for_school(request.school.id).filter(
+        branch_id = getattr(getattr(request, "branch", None), "id", None)
+        house = get_object_or_404(House.objects.for_school(request.school.id).for_branch(branch_id), pk=pk)
+        Student.objects.for_school(request.school.id).for_branch(branch_id).filter(
             house_name__iexact=house.name
         ).update(house_name="")
         house.delete()

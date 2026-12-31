@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.permissions import (
+    scope_operational_branch,
     HasWorkDivisionAccess,
     IsAuthenticatedTenantMember,
     effective_roles,
@@ -301,6 +302,7 @@ class YearlyCalendarView(APIView):
 
 class CalendarEventCreateView(APIView):
     work_division = WorkDivision.EVENTS_CALENDAR
+    work_submodule = "academics.calendar"
     permission_classes = [HasWorkDivisionAccess]
     serializer_class = SchoolCalendarEventSerializer
 
@@ -320,13 +322,14 @@ class CalendarEventCreateView(APIView):
 
 class CalendarEventDetailView(APIView):
     work_division = WorkDivision.EVENTS_CALENDAR
+    work_submodule = "academics.calendar"
     permission_classes = [HasWorkDivisionAccess]
     serializer_class = SchoolCalendarEventSerializer
 
     def _get_event(self, request, pk):
         return get_object_or_404(
-            SchoolCalendarEvent.objects.for_school(request.school.id).for_branch(
-                getattr(request.branch, "id", None)
+            scope_operational_branch(
+                SchoolCalendarEvent.objects.for_school(request.school.id), request
             ),
             pk=pk,
         )

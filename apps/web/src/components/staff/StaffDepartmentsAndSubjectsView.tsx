@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { toast } from 'sonner';
+import { showToast } from '../../layouts/ToastContainer';
 import {
   VFBadge,
   VFButton,
@@ -16,7 +16,7 @@ import {
 } from '@vidyafloww/ui';
 import { apiClient, extractApiList } from '@vidyafloww/api';
 import { API_ENDPOINTS } from '@vidyafloww/constants';
-import { BookOpen, Building2, Check, Edit2, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { BookOpen, Building2, Check, Edit2, Plus, RefreshCw, ShieldCheck, Trash2, Users } from 'lucide-react';
 import type { StaffRecord } from '../../lib/personProfiles';
 import { useTranslation } from '../../hooks/useTranslation';
 
@@ -130,35 +130,37 @@ export function StaffDepartmentsView({
       return apiClient.post('/api/v1/staff/departments/', payload);
     },
     onSuccess: async () => {
-      toast.success(
-        editingDept
+      showToast({
+        type: 'success',
+        title: editingDept
           ? tr('Department updated.', 'विभाग अपडेट किया गया।')
           : tr('Department created.', 'नया विभाग बनाया गया।'),
-      );
+      });
       setIsDrawerOpen(false);
       await qc.invalidateQueries({ queryKey: ['staff', 'departments'] });
       await qc.invalidateQueries({ queryKey: ['academics', 'departments'] });
       await onStaffUpdated();
     },
     onError: (err: any) => {
-      toast.error(
-        err?.response?.data?.message ||
+      showToast({
+        type: 'error',
+        title: err?.response?.data?.message ||
           err?.message ||
           tr('Failed to save department.', 'विभाग सहेजने में विफल।'),
-      );
+      });
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => apiClient.delete(`/api/v1/staff/departments/${id}/`),
     onSuccess: async () => {
-      toast.success(tr('Department deleted.', 'विभाग हटाया गया।'));
+      showToast({ type: 'success', title: tr('Department deleted.', 'विभाग हटाया गया।') });
       setDeleteTarget(null);
       await qc.invalidateQueries({ queryKey: ['staff', 'departments'] });
       await qc.invalidateQueries({ queryKey: ['academics', 'departments'] });
     },
     onError: (err: any) => {
-      toast.error(err?.response?.data?.message || tr('Failed to delete department.', 'विभाग हटाने में विफल।'));
+      showToast({ type: 'error', title: err?.response?.data?.message || tr('Failed to delete department.', 'विभाग हटाने में विफल।') });
     },
   });
 
@@ -168,13 +170,13 @@ export function StaffDepartmentsView({
         department_name: assignDeptName,
       }),
     onSuccess: async () => {
-      toast.success(tr('Staff member assigned to department.', 'स्टाफ को विभाग आवंटित किया गया।'));
+      showToast({ type: 'success', title: tr('Staff member assigned to department.', 'स्टाफ को विभाग आवंटित किया गया।') });
       setAssignStaffId('');
       await qc.invalidateQueries({ queryKey: ['staff', 'departments'] });
       await onStaffUpdated();
     },
     onError: (err: any) => {
-      toast.error(err?.response?.data?.message || tr('Failed to assign department.', 'विभाग आवंटित करने में विफल।'));
+      showToast({ type: 'error', title: err?.response?.data?.message || tr('Failed to assign department.', 'विभाग आवंटित करने में विफल।') });
     },
   });
 
@@ -333,7 +335,14 @@ export function StaffDepartmentsView({
           </VFButton>
         </div>
 
-        {departments.length === 0 && !departmentsQuery.isLoading ? (
+        {departmentsQuery.isError ? (
+          <div role="alert" className="flex items-center justify-between gap-2 rounded-[4px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <span>{tr('Failed to load departments.', 'विभाग लोड नहीं हो सके।')}</span>
+            <VFButton size="sm" variant="outline" className="h-7 px-2 text-xs bg-white" leftIcon={<RefreshCw className="h-3 w-3" />} onClick={() => void departmentsQuery.refetch()}>
+              {tr('Retry', 'पुनः प्रयास')}
+            </VFButton>
+          </div>
+        ) : departments.length === 0 && !departmentsQuery.isLoading ? (
           <VFEmptyState
             compact
             icon={<Building2 className="h-5 w-5" />}
@@ -458,11 +467,11 @@ export function StaffSubjectsAndClassTeacherView({
       value: string;
     }) => apiClient.patch(API_ENDPOINTS.STAFF.DETAIL(staffId), { [field]: value }),
     onSuccess: async () => {
-      toast.success(tr('Staff subject specialization updated.', 'स्टाफ विषय अपडेट किया गया।'));
+      showToast({ type: 'success', title: tr('Staff subject specialization updated.', 'स्टाफ विषय अपडेट किया गया।') });
       await onStaffUpdated();
     },
     onError: (err: any) => {
-      toast.error(err?.response?.data?.message || tr('Failed to update subject.', 'विषय अपडेट करने में विफल।'));
+      showToast({ type: 'error', title: err?.response?.data?.message || tr('Failed to update subject.', 'विषय अपडेट करने में विफल।') });
     },
   });
 
@@ -502,8 +511,15 @@ export function StaffSubjectsAndClassTeacherView({
 
   const staffColumns = [
     {
+      accessorKey: 'code',
+      header: tr('Emp ID', 'आईडी'),
+      cell: (r: StaffRecord) => (
+        <span className="font-mono text-xs text-muted-foreground">{r.code}</span>
+      ),
+    },
+    {
       accessorKey: 'name',
-      header: tr('Staff Member', 'स्टाफ सदस्य'),
+      header: tr('Staff Name', 'स्टाफ नाम'),
       cell: (r: StaffRecord) => (
         <button
           type="button"
@@ -513,13 +529,17 @@ export function StaffSubjectsAndClassTeacherView({
               params: { staffId: String(r.id) },
             })
           }
-          className="text-left group cursor-pointer"
+          className="text-left font-semibold text-xs text-primary hover:underline cursor-pointer"
         >
-          <div className="font-semibold text-xs text-primary group-hover:underline">{r.name}</div>
-          <div className="text-[11px] text-muted-foreground font-mono">
-            {r.code} • {r.department}
-          </div>
+          {r.name}
         </button>
+      ),
+    },
+    {
+      accessorKey: 'department',
+      header: tr('Department', 'विभाग'),
+      cell: (r: StaffRecord) => (
+        <span className="text-xs text-foreground">{r.department || '—'}</span>
       ),
     },
     {
@@ -591,7 +611,7 @@ export function StaffSubjectsAndClassTeacherView({
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-4">
-      <div className="rounded-[6px] border border-blue-200 bg-blue-50/60 px-3.5 py-2.5 flex items-center justify-between gap-3 flex-wrap">
+      <div className="rounded-[4px] border border-border bg-muted/30 px-3.5 py-2.5 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2 text-xs text-slate-800">
           <ShieldCheck className="h-4 w-4 text-primary shrink-0" />
           <span>

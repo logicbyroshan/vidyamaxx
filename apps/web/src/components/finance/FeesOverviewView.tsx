@@ -32,6 +32,7 @@ export type FeeView =
   | 'structure'
   | 'allocation'
   | 'collection'
+  | 'history'
   | 'refunds'
   | 'reports';
 
@@ -212,7 +213,7 @@ export function FeesOverviewView({
                 </VFTableRow>
               </VFTableHead>
               <VFTableBody>
-                {visibleInvoices.slice(0, 14).map((inv) => {
+                {visibleInvoices.map((inv) => {
                   const parsed = splitClassSection(inv.class_section_label);
                   return (
                   <VFTableRow
@@ -258,8 +259,8 @@ export function FeesOverviewView({
             className="flex-1 min-h-0 flex flex-col"
             title={hi ? 'कक्षा-वार शुल्क स्थिति' : 'Class-wise Collection'}
             actions={
-              <VFBadge variant="outline" className="font-mono text-[11px]">
-                {structuresCount} {hi ? 'संरचना' : 'structures'}
+              <VFBadge variant="outline" className="font-mono text-[11px] rounded-[4px]">
+                {structuresCount} {hi ? 'शुल्क संरचनाएँ' : 'fee structures'}
               </VFBadge>
             }
             bodyClassName="p-2 flex-1 min-h-0 flex flex-col overflow-hidden"
@@ -339,7 +340,7 @@ export function FeesOverviewView({
               <ReceiptIcon className="h-3.5 w-3.5" />
             </VFButton>
             <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('structure')}>
-              <span>{hi ? 'संरचना' : 'Structure'}</span>
+              <span>{hi ? 'शुल्क संरचना' : 'Fee Structure'}</span>
               <Layers className="h-3.5 w-3.5" />
             </VFButton>
             <VFButton size="sm" variant="outline" className="w-full justify-between" onClick={() => onNavigateView('allocation')}>

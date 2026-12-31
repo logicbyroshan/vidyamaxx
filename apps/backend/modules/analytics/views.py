@@ -1,9 +1,11 @@
+import uuid
 from datetime import date
 from decimal import Decimal
-from django.db.models import Avg, Count, Q, Sum
+from django.db.models import Avg, Count, DecimalField, ExpressionWrapper, F, Prefetch, Q, Sum, Value
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from rest_framework import serializers, status
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -28,7 +30,6 @@ from modules.discipline.models import GrievanceTicket
 from modules.events.models import SchoolCalendarEvent
 from modules.examinations.models import ExaminationCycle, StudentExamMark
 from modules.finance.models import FeeReceipt, StudentFeeInvoice
-from rest_framework.exceptions import PermissionDenied
 from modules.homework.models import HomeworkAssignment
 from modules.hr.models import StaffAttendanceRegister, StaffProfile
 from modules.lms.models import LessonPlan
@@ -428,7 +429,7 @@ class TeacherDashboardSummaryView(APIView):
                 to_date__gte=today,
             ).exclude(status=LeaveApplication.Status.REJECTED)
             seen_codes = set()
-            for lv in leave_qs:
+            for lv in leave_qs[:50]:
                 seen_codes.add(lv.applicant_code)
                 students_on_leave_list.append({
                     "id": str(lv.id),
@@ -442,7 +443,7 @@ class TeacherDashboardSummaryView(APIView):
                 attendance_date=today,
                 status=StudentAttendanceRecord.Status.MEDICAL_LEAVE,
             )
-            for rec in att_leave_qs:
+            for rec in att_leave_qs[:50]:
                 if rec.admission_number not in seen_codes:
                     seen_codes.add(rec.admission_number)
                     students_on_leave_list.append({
@@ -554,21 +555,21 @@ class InstitutionalStatisticsView(APIView):
 
         att_pct, _ = _compute_daily_attendance_pct(school.id, branch_id)
 
-        # Single-pass computation over StudentExamMark values
-        marks_rows = list(marks_qs.values_list("total_marks", "max_total_marks"))
-        total_marks = len(marks_rows)
-        passed = 0
-        distinction_cnt = 0
-        topper_cnt = 0
-        for tot, max_tot in marks_rows:
-            if max_tot:
-                ratio = float(tot) / float(max_tot)
-                if ratio >= 0.33:
-                    passed += 1
-                if ratio >= 0.75:
-                    distinction_cnt += 1
-                if ratio >= 0.90:
-                    topper_cnt += 1
+        # Single-query DB aggregation over StudentExamMark (avoids unbounded Python list load)
+        mark_threshold = lambda pct: ExpressionWrapper(
+            F("max_total_marks") * Value(Decimal(pct)),
+            output_field=DecimalField(max_digits=10, decimal_places=4),
+        )
+        marks_agg = marks_qs.aggregate(
+            total=Count("id"),
+            passed=Count("id", filter=Q(max_total_marks__gt=0, total_marks__gte=mark_threshold("0.33"))),
+            distinction=Count("id", filter=Q(max_total_marks__gt=0, total_marks__gte=mark_threshold("0.75"))),
+            topper=Count("id", filter=Q(max_total_marks__gt=0, total_marks__gte=mark_threshold("0.90"))),
+        )
+        total_marks = marks_agg["total"] or 0
+        passed = marks_agg["passed"] or 0
+        distinction_cnt = marks_agg["distinction"] or 0
+        topper_cnt = marks_agg["topper"] or 0
         pass_rate_pct = round((passed / total_marks) * 100.0, 1) if total_marks > 0 else 0.0
         distinction_pct = round((distinction_cnt / total_marks) * 100.0, 1) if total_marks > 0 else 0.0
 
@@ -755,7 +756,7 @@ class ReportsListCreateView(APIView):
         for domain, module in REPORT_DOMAINS.items():
             if module not in enabled:
                 qs = qs.exclude(domain__iexact=domain)
-        payload = GeneratedReportSerializer(qs, many=True).data
+        payload = GeneratedReportSerializer(qs.order_by("-created_at")[:100], many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
     def post(self, request):
@@ -808,7 +809,7 @@ class ComplianceFilingListCreateView(APIView):
     def get(self, request):
         resolve_user_tenant_context(request, require_school=True)
         qs = StatutoryComplianceFiling.objects.for_school(request.school.id)
-        payload = StatutoryComplianceSerializer(qs, many=True).data
+        payload = StatutoryComplianceSerializer(qs.order_by("-created_at")[:100], many=True).data
         return Response({"success": True, "data": payload, "results": payload})
 
     def post(self, request):
@@ -906,8 +907,12 @@ class CrossPlatformAIAssistView(APIView):
         elif capability == "proxy" or any(k in lower for k in ("proxy", "substitute", "timetable", "leave")):
             require_school_module(school, "timetable")
             require_school_module(school, "teachers")
-            busy_teachers = set(
-                TimetableEntry.objects.for_school(school.id).for_branch(branch_id).values_list("teacher_name", flat=True)
+            busy_teachers_count = (
+                TimetableEntry.objects.for_school(school.id)
+                .for_branch(branch_id)
+                .values("teacher_name")
+                .distinct()
+                .count()
             )
             candidates = list(
                 StaffProfile.objects.for_school(school.id).for_branch(branch_id)
@@ -923,7 +928,7 @@ class CrossPlatformAIAssistView(APIView):
                     )
             else:
                 lines.append("No active staff profiles found. Add faculty under `/teachers` to enable proxy matching.")
-            lines.append(f"\nCurrently scheduled faculty in timetable: {len(busy_teachers)}.")
+            lines.append(f"\nCurrently scheduled faculty in timetable: {busy_teachers_count}.")
             suggestion = "\n".join(lines)
         elif capability == "lesson_plan" or any(k in lower for k in ("lesson", "plan", "syllabus", "topic")):
             require_school_module(school, "teaching")
@@ -1026,13 +1031,16 @@ class PortalOverviewView(APIView):
         students_qs = Student.objects.for_school(school.id).for_branch(branch_id)
         if "students" not in modules:
             students_qs = students_qs.none()
-        if request_has_role(request, UserType.PARENT):
+        is_parent = request_has_role(request, UserType.PARENT)
+        is_student = request_has_role(request, UserType.STUDENT)
+        is_family = is_parent or is_student
+        if is_parent:
             students_qs = students_qs.filter(
                 guardian_links__school=school,
                 guardian_links__guardian__school=school,
                 guardian_links__guardian__user=user,
             ).distinct()
-        elif request_has_role(request, UserType.STUDENT):
+        elif is_student:
             students_qs = students_qs.filter(user=user)
         elif UserType.TEACHER in effective_roles(request) and not request_has_role(
             request,
@@ -1043,51 +1051,123 @@ class PortalOverviewView(APIView):
         ):
             raise PermissionDenied("Teachers cannot preview family records.")
 
-        students_list = list(students_qs[:20])
-        adm_numbers = [s.admission_number for s in students_list]
+        # Strict rejection of cross-student ?student_id= / ?admission_number= lookups
+        requested_student_id = (request.query_params.get("student_id") or "").strip()
+        if requested_student_id:
+            try:
+                parsed_student_id = uuid.UUID(requested_student_id)
+            except (ValueError, AttributeError):
+                raise ValidationError({"student_id": "Invalid student_id format."})
+            if not students_qs.filter(id=parsed_student_id).exists():
+                if is_student and not is_parent:
+                    raise PermissionDenied("Students may only access their own records.")
+                if is_parent:
+                    raise PermissionDenied("You do not have access to this student's records.")
+                return Response(
+                    {"success": True, "data": {
+                        "school_name": school.name,
+                        "user_type": membership.user_type,
+                        "children_count": 0,
+                        "admission_numbers": [],
+                        "children": [],
+                        "homework": [],
+                        "circulars": [],
+                        "events": [],
+                        "library_catalog": [],
+                        "e_content": [],
+                        "class_birthdays": [],
+                        "grading_scale": [],
+                    }},
+                )
+            students_qs = students_qs.filter(id=parsed_student_id)
+
+        requested_adm = (request.query_params.get("admission_number") or "").strip()
+        if requested_adm:
+            if not students_qs.filter(admission_number=requested_adm).exists():
+                if is_student and not is_parent:
+                    raise PermissionDenied("Students may only access their own records.")
+                if is_parent:
+                    raise PermissionDenied("You do not have access to this student's records.")
+                students_qs = students_qs.none()
+            else:
+                students_qs = students_qs.filter(admission_number=requested_adm)
+
+        students_list = list(students_qs.order_by("full_name", "id")[:20])
+        student_ids = [s.id for s in students_list]
+        student_id_set = set(student_ids)
+        adm_numbers = [s.admission_number for s in students_list if s.admission_number]
+        adm_to_student_id = {s.admission_number: s.id for s in students_list if s.admission_number}
         class_labels = list({s.class_section_label for s in students_list if s.class_section_label})
 
-        # Prefetch related attendance, invoices, and published marks in 3 bulk queries (eliminating N+1 loop)
-        att_by_adm: dict[str, list] = {adm: [] for adm in adm_numbers}
-        inv_by_adm: dict[str, list] = {adm: [] for adm in adm_numbers}
-        marks_by_adm: dict[str, list] = {adm: [] for adm in adm_numbers}
-        if adm_numbers:
+        def _record_owner_filter():
+            q = Q(student_id__in=student_ids)
+            if adm_numbers:
+                q |= Q(student__isnull=True) & Q(admission_number__in=adm_numbers)
+            return q
+
+        def _record_key(rec):
+            return rec.student_id if rec.student_id in student_id_set else adm_to_student_id.get(rec.admission_number)
+
+        # Prefetch related attendance, invoices, and published marks in 3 bounded bulk queries
+        att_by_sid: dict = {sid: [] for sid in student_ids}
+        inv_by_sid: dict = {sid: [] for sid in student_ids}
+        marks_by_sid: dict = {sid: [] for sid in student_ids}
+        if student_ids:
+            owner_q = _record_owner_filter()
+            n_stu = len(student_ids)
+            att_limit = 15 if n_stu == 1 else min(n_stu * 30, 300)
+            inv_limit = 50 if n_stu == 1 else min(n_stu * 50, 400)
+            marks_limit = 30 if n_stu == 1 else min(n_stu * 60, 400)
+
             attendance_qs = (
                 StudentAttendanceRecord.objects.for_school(school.id)
                 .for_branch(branch_id)
-                .filter(admission_number__in=adm_numbers)
+                .filter(owner_q)
+                .order_by("-attendance_date", "-created_at")[:att_limit]
             )
             for a in (attendance_qs if "attendance" in modules else []):
-                if len(att_by_adm[a.admission_number]) < 15:
-                    att_by_adm[a.admission_number].append(a)
+                key = _record_key(a)
+                if key is not None and len(att_by_sid[key]) < 15:
+                    att_by_sid[key].append(a)
             invoices_qs = (
                 StudentFeeInvoice.objects.for_school(school.id)
                 .for_branch(branch_id)
                 .select_related("fee_structure")
-                .prefetch_related("receipts")
-                .filter(admission_number__in=adm_numbers)
+                .prefetch_related(
+                    Prefetch(
+                        "receipts",
+                        queryset=FeeReceipt.objects.filter(
+                            school=school, status=FeeReceipt.Status.ISSUED
+                        ).order_by("-paid_at", "-created_at"),
+                        to_attr="issued_receipts_prefetched",
+                    )
+                )
+                .filter(owner_q)
+                .order_by("-due_date", "-created_at")[:inv_limit]
             )
             for inv in (invoices_qs if "finance" in modules else []):
-                inv_by_adm[inv.admission_number].append(inv)
+                key = _record_key(inv)
+                if key is not None and len(inv_by_sid[key]) < 50:
+                    inv_by_sid[key].append(inv)
             marks_qs = (
                 StudentExamMark.objects.for_school(school.id)
                 .for_branch(branch_id)
                 .select_related("examination")
-                .filter(admission_number__in=adm_numbers)
+                .filter(owner_q)
                 .order_by("-examination__start_date", "subject_name")
             )
-            if request_has_role(request, UserType.PARENT, UserType.STUDENT):
+            if is_family:
                 marks_qs = marks_qs.filter(
                     Q(examination__is_published=True)
                     | Q(examination__status=ExaminationCycle.Status.PUBLISHED)
                 )
-            for m in (marks_qs if "examinations" in modules else []):
-                if len(marks_by_adm[m.admission_number]) < 15:
-                    marks_by_adm[m.admission_number].append(m)
+            for m in (marks_qs[:marks_limit] if "examinations" in modules else []):
+                key = _record_key(m)
+                if key is not None and len(marks_by_sid[key]) < 30:
+                    marks_by_sid[key].append(m)
 
         from .campus import family_campus_records, family_portal_extras
 
-        is_family = request_has_role(request, UserType.PARENT, UserType.STUDENT)
         campus = family_campus_records(school, students_list) if is_family else {}
         extras = family_portal_extras(school, branch_id, students_list, modules) if is_family else {
             "library_catalog": [],
@@ -1097,9 +1177,9 @@ class PortalOverviewView(APIView):
         }
         children_payload = []
         for s in students_list:
-            att_qs = att_by_adm.get(s.admission_number, [])
-            inv_qs = inv_by_adm.get(s.admission_number, [])
-            marks_qs = marks_by_adm.get(s.admission_number, [])
+            att_qs = att_by_sid.get(s.id, [])
+            inv_qs = inv_by_sid.get(s.id, [])
+            marks_qs = marks_by_sid.get(s.id, [])
             children_payload.append(
                 {
                     **{
@@ -1155,15 +1235,9 @@ class PortalOverviewView(APIView):
                                     "paid_at": rec.paid_at.isoformat() if rec.paid_at else None,
                                     "status": rec.status,
                                 }
-                                for rec in issued_receipts
+                                for rec in issued_receipts[:25]
                             ],
-                        })(
-                            sorted(
-                                [r for r in inv.receipts.all() if r.status == FeeReceipt.Status.ISSUED],
-                                key=lambda r: r.paid_at.isoformat() if r.paid_at else "",
-                                reverse=True,
-                            )
-                        )
+                        })(getattr(inv, "issued_receipts_prefetched", []))
                         for inv in inv_qs
                     ],
                     "exam_marks": [
@@ -1182,7 +1256,7 @@ class PortalOverviewView(APIView):
 
         hw_qs = HomeworkAssignment.objects.for_school(school.id).for_branch(branch_id)
         circular_qs = CircularBroadcast.objects.for_school(school.id).for_branch(branch_id)
-        if request_has_role(request, UserType.PARENT, UserType.STUDENT):
+        if is_family:
             if not class_labels:
                 hw_qs = hw_qs.none()
             else:
@@ -1203,7 +1277,7 @@ class PortalOverviewView(APIView):
                     cls_q |= Q(class_section_label__iexact=variant)
                 hw_qs = hw_qs.filter(cls_q).exclude(status=HomeworkAssignment.Status.DRAFT)
             audiences = ["All", "Everyone", "All Parents & Students"]
-            if request_has_role(request, UserType.PARENT):
+            if is_parent:
                 audiences.extend(["Parents", "All Parents", "All Parents & Faculty"])
             else:
                 audiences.extend(["Students", "All Students"])
@@ -1218,7 +1292,7 @@ class PortalOverviewView(APIView):
                 "due_date": h.due_date.isoformat() if h.due_date else None,
                 "status": h.status,
             }
-            for h in (hw_qs[:20] if "homework" in modules else [])
+            for h in (hw_qs.order_by("-due_date", "-created_at")[:20] if "homework" in modules else [])
         ]
 
         circulars = [
@@ -1230,7 +1304,7 @@ class PortalOverviewView(APIView):
                 "message_body": c.message_body,
                 "created_at": c.created_at.isoformat(),
             }
-            for c in (circular_qs[:15] if "communication" in modules else [])
+            for c in (circular_qs.order_by("-created_at")[:15] if "communication" in modules else [])
         ]
         events = [
             {
@@ -1242,7 +1316,9 @@ class PortalOverviewView(APIView):
                 "venue": ev.venue,
             }
             for ev in (
-                SchoolCalendarEvent.objects.for_school(school.id).for_branch(branch_id)[:15]
+                SchoolCalendarEvent.objects.for_school(school.id)
+                .for_branch(branch_id)
+                .order_by("start_date", "title")[:15]
                 if "operations" in modules else []
             )
         ]

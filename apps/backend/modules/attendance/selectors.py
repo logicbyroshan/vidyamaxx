@@ -50,6 +50,8 @@ def attendance_students(request, action):
         return students
 
     if UserType.TEACHER not in roles:
+        if UserType.PARENT in roles or UserType.STUDENT in roles:
+            return students.none()
         return students
 
     delegated = get_active_class_scope(request.school.id, membership)

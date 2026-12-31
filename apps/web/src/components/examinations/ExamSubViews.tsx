@@ -149,10 +149,10 @@ export function ExamsOverviewView({
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
-        <VFStatCard title={hi ? 'कुल परीक्षा चक्र' : 'Exam Cycles'} value={String(total)} accentColor="blue" icon={<Calendar className="h-[18px] w-[18px]" />} isLoading={isLoading} />
-        <VFStatCard title={hi ? 'अंक प्रविष्टि खुली' : 'Open for Marks'} value={String(openCount)} accentColor="emerald" icon={<Unlock className="h-[18px] w-[18px]" />} isLoading={isLoading} />
-        <VFStatCard title={hi ? 'लॉक चक्र' : 'Locked Cycles'} value={String(lockedCount)} accentColor="rose" icon={<Lock className="h-[18px] w-[18px]" />} isLoading={isLoading} />
-        <VFStatCard title={hi ? 'प्रकाशित परिणाम' : 'Published'} value={String(publishedCount)} accentColor="indigo" icon={<CheckCircle2 className="h-[18px] w-[18px]" />} isLoading={isLoading} />
+        <VFStatCard title={hi ? 'कुल परीक्षा चक्र' : 'Exam Cycles'} value={String(total)} accentColor="none" icon={<Calendar className="h-[18px] w-[18px]" />} isLoading={isLoading} />
+        <VFStatCard title={hi ? 'अंक प्रविष्टि खुली' : 'Open for Marks'} value={String(openCount)} accentColor="none" icon={<Unlock className="h-[18px] w-[18px]" />} isLoading={isLoading} />
+        <VFStatCard title={hi ? 'लॉक चक्र' : 'Locked Cycles'} value={String(lockedCount)} accentColor="none" icon={<Lock className="h-[18px] w-[18px]" />} isLoading={isLoading} />
+        <VFStatCard title={hi ? 'प्रकाशित परिणाम' : 'Published'} value={String(publishedCount)} accentColor="none" icon={<CheckCircle2 className="h-[18px] w-[18px]" />} isLoading={isLoading} />
       </div>
 
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2 overflow-hidden">
@@ -218,7 +218,8 @@ export function ExamsOverviewView({
                   <VFTableHeaderCell sticky>{hi ? 'कोड' : 'Code'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky>{hi ? 'परीक्षा' : 'Examination'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="center">{hi ? 'सत्र' : 'Term'}</VFTableHeaderCell>
-                  <VFTableHeaderCell sticky>{hi ? 'तिथियाँ' : 'Window'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'प्रारंभ तिथि' : 'Start Date'}</VFTableHeaderCell>
+                  <VFTableHeaderCell sticky>{hi ? 'अंतिम तिथि' : 'End Date'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="center">{hi ? 'भार %' : 'Weight'}</VFTableHeaderCell>
                   <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
                 </VFTableRow>
@@ -229,9 +230,8 @@ export function ExamsOverviewView({
                     <VFTableCell className="font-mono text-xs font-bold text-slate-900">{cyc.code}</VFTableCell>
                     <VFTableCell className="font-bold text-slate-950">{cyc.name}</VFTableCell>
                     <VFTableCell align="center" className="text-xs text-slate-700">{cyc.term_label}</VFTableCell>
-                    <VFTableCell className="font-mono text-xs text-slate-700">
-                      {cyc.start_date} – {cyc.end_date}
-                    </VFTableCell>
+                    <VFTableCell className="font-mono text-xs text-slate-700 whitespace-nowrap">{cyc.start_date}</VFTableCell>
+                    <VFTableCell className="font-mono text-xs text-slate-700 whitespace-nowrap">{cyc.end_date}</VFTableCell>
                     <VFTableCell align="center" className="font-mono text-xs font-bold">{cyc.weightage_pct}%</VFTableCell>
                     <VFTableCell align="center">
                       <VFBadge variant={cyc.is_marks_locked ? 'danger' : 'success'}>
@@ -361,7 +361,7 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
   const dateSheetQuery = useQuery({
     queryKey: ['exam-date-sheet', scope?.school_id, selectedCycleId, isTeacherOnly],
     enabled: Boolean(scope?.school_id && selectedCycleId),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await apiClient.get<{
         results?: Array<{
           id: string;
@@ -373,7 +373,7 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
           room: string;
         }>;
         is_read_only?: boolean;
-      }>(`${BASE}cycles/${selectedCycleId}/date-sheet/`);
+      }>(`${BASE}cycles/${selectedCycleId}/date-sheet/`, { signal });
       return {
         isReadOnly: Boolean(res.data.is_read_only) || isTeacherOnly,
         rows: (res.data.results ?? []).map((item) => ({
@@ -394,7 +394,13 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
   const seatingQuery = useQuery({
     queryKey: ['exam-timetable-seating', scope?.school_id, selectedCycleId],
     enabled: Boolean(scope?.school_id) && !isReadOnly,
-    queryFn: async () => extractApiList<SeatingPlanSummary>(await apiClient.get(`${BASE}seating/`)),
+    queryFn: async ({ signal }) =>
+      extractApiList<SeatingPlanSummary>(
+        await apiClient.get(`${BASE}seating/`, {
+          signal,
+          params: { examination: selectedCycleId || undefined, page_size: 100 },
+        }),
+      ),
   });
 
   const cycleSeating = (seatingQuery.data ?? []).filter((p) => !selectedCycleId || p.examination === selectedCycleId);
@@ -508,6 +514,13 @@ export function ExamTimetableView({ cycles }: { cycles: ExamCycleSummary[] }) {
           )}
           {dateSheetQuery.isPending ? (
             <div className="p-3"><VFLoadingTable rows={5} cols={6} /></div>
+          ) : dateSheetQuery.isError ? (
+            <div role="alert" className="p-4 flex items-center justify-between gap-2 text-xs text-destructive">
+              <span>{hi ? 'परीक्षा समय-सारणी लोड नहीं हो सकी।' : 'Could not load exam date-sheet.'}</span>
+              <VFButton size="sm" variant="outline" className="h-8 rounded-[4px]" onClick={() => void dateSheetQuery.refetch()}>
+                {hi ? 'पुनः प्रयास' : 'Retry'}
+              </VFButton>
+            </div>
           ) : rows.length === 0 ? (
             <div className="p-8 flex-1 flex items-center justify-center">
               <VFEmptyState
@@ -867,9 +880,12 @@ export function ExamResultAnalyticsView({
   const marksQuery = useQuery({
     queryKey: ['exam-analytics-marks', scope?.school_id, selectedCycleId],
     enabled: Boolean(scope?.school_id && selectedCycleId),
-    queryFn: async () =>
+    queryFn: async ({ signal }) =>
       extractApiList<ExamMarkRow>(
-        await apiClient.get(`${BASE}marks/`, { params: { examination: selectedCycleId, scope: 'analytics' } })
+        await apiClient.get(`${BASE}marks/`, {
+          signal,
+          params: { examination: selectedCycleId, scope: 'analytics' },
+        }),
       ),
   });
 
@@ -1066,14 +1082,23 @@ export function ExamResultAnalyticsView({
       </VFPageToolbar>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
-        <VFStatCard title={hi ? 'मूल्यांकित छात्र' : 'Students Evaluated'} value={String(uniqueStudents)} accentColor="blue" icon={<Users className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'उत्तीर्ण दर' : 'Pass Rate'} value={`${passRate}%`} accentColor="emerald" icon={<CheckCircle2 className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'औसत प्रतिशत' : 'Average Score'} value={`${avgPct}%`} accentColor="indigo" icon={<BarChart3 className="h-[18px] w-[18px]" />} />
-        <VFStatCard title={hi ? 'ध्यान देने योग्य छात्र' : 'Needs Attention'} value={String(studentsNeedingAttention.length)} accentColor="rose" icon={<Award className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'मूल्यांकित छात्र' : 'Students Evaluated'} value={String(uniqueStudents)} accentColor="none" icon={<Users className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'उत्तीर्ण दर' : 'Pass Rate'} value={`${passRate}%`} accentColor="none" icon={<CheckCircle2 className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'औसत प्रतिशत' : 'Average Score'} value={`${avgPct}%`} accentColor="none" icon={<BarChart3 className="h-[18px] w-[18px]" />} />
+        <VFStatCard title={hi ? 'ध्यान देने योग्य छात्र' : 'Needs Attention'} value={String(studentsNeedingAttention.length)} accentColor="none" icon={<Award className="h-[18px] w-[18px]" />} />
       </div>
 
       {marksQuery.isPending ? (
         <VFCard bodyClassName="p-2.5"><VFLoadingTable rows={5} cols={4} /></VFCard>
+      ) : marksQuery.isError ? (
+        <VFCard bodyClassName="p-4">
+          <div role="alert" className="flex items-center justify-between gap-2 text-xs text-destructive">
+            <span>{hi ? 'परिणाम विश्लेषण डेटा लोड नहीं हो सका।' : 'Could not load result analytics.'}</span>
+            <VFButton size="sm" variant="outline" className="h-8 rounded-[4px]" onClick={() => void marksQuery.refetch()}>
+              {hi ? 'पुनः प्रयास' : 'Retry'}
+            </VFButton>
+          </div>
+        </VFCard>
       ) : marks.length === 0 ? (
         <VFCard className="flex-1 flex items-center justify-center" bodyClassName="p-3">
           <VFEmptyState
@@ -1112,6 +1137,7 @@ export function ExamResultAnalyticsView({
                     <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
                     <VFTableHeaderCell sticky>{hi ? 'प्रवेश क्र.' : 'Adm No.'}</VFTableHeaderCell>
                     <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
                     <VFTableHeaderCell sticky align="center">{hi ? 'कुल %' : 'Overall %'}</VFTableHeaderCell>
                     <VFTableHeaderCell sticky>{hi ? 'कमज़ोर / अनुपस्थित विषय' : 'Subjects Needing Help'}</VFTableHeaderCell>
                     <VFTableHeaderCell sticky align="center">{hi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
@@ -1130,9 +1156,8 @@ export function ExamResultAnalyticsView({
                       <VFTableRow key={stu.adm} className={hasFail ? 'bg-rose-50/35' : undefined}>
                         <VFTableCell className="font-bold text-slate-950">{stu.name}</VFTableCell>
                         <VFTableCell className="font-mono text-xs text-slate-700">{stu.adm}</VFTableCell>
-                        <VFTableCell align="center" className="text-xs font-semibold text-slate-800">
-                          {parsed.className}{parsed.section ? `-${parsed.section}` : ''}
-                        </VFTableCell>
+                        <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
+                        <VFTableCell align="center" className="text-xs text-slate-700">{parsed.section}</VFTableCell>
                         <VFTableCell align="center" className={cn('font-mono font-bold text-xs', hasFail ? 'text-rose-700' : 'text-amber-800')}>
                           {stu.max > 0 ? `${stu.pct}%` : 'AB'}
                         </VFTableCell>
@@ -1164,6 +1189,7 @@ export function ExamResultAnalyticsView({
                     <VFTableHeaderCell sticky align="center">#</VFTableHeaderCell>
                     <VFTableHeaderCell sticky>{hi ? 'छात्र नाम' : 'Student Name'}</VFTableHeaderCell>
                     <VFTableHeaderCell sticky align="center">{hi ? 'कक्षा' : 'Class'}</VFTableHeaderCell>
+                    <VFTableHeaderCell sticky align="center">{hi ? 'सेक्शन' : 'Section'}</VFTableHeaderCell>
                     <VFTableHeaderCell sticky align="right">{hi ? 'कुल' : 'Total'}</VFTableHeaderCell>
                     <VFTableHeaderCell sticky align="center">{hi ? 'प्रतिशत' : 'Score %'}</VFTableHeaderCell>
                     <VFTableHeaderCell sticky align="center">{hi ? 'ग्रेड' : 'Grade'}</VFTableHeaderCell>
@@ -1176,7 +1202,8 @@ export function ExamResultAnalyticsView({
                     <VFTableRow key={stu.adm}>
                       <VFTableCell align="center" className="font-mono font-bold text-slate-700">{idx + 1}</VFTableCell>
                       <VFTableCell className="font-bold text-slate-950 truncate">{stu.name}</VFTableCell>
-                      <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}{parsed.section ? `-${parsed.section}` : ''}</VFTableCell>
+                      <VFTableCell align="center" className="text-xs font-semibold text-slate-800">{parsed.className}</VFTableCell>
+                      <VFTableCell align="center" className="text-xs text-slate-700">{parsed.section}</VFTableCell>
                       <VFTableCell align="right" className="font-mono text-xs">{stu.total}/{stu.max}</VFTableCell>
                       <VFTableCell align="center" className="font-mono font-bold">{stu.pct}%</VFTableCell>
                       <VFTableCell align="center">
@@ -1249,9 +1276,12 @@ export function ExamReportsView({
   const marksQuery = useQuery({
     queryKey: ['exam-reports-marks', scope?.school_id, selectedCycleId],
     enabled: Boolean(scope?.school_id && selectedCycleId),
-    queryFn: async () =>
+    queryFn: async ({ signal }) =>
       extractApiList<ExamMarkRow>(
-        await apiClient.get(`${BASE}marks/`, { params: { examination: selectedCycleId } })
+        await apiClient.get(`${BASE}marks/`, {
+          signal,
+          params: { examination: selectedCycleId },
+        }),
       ),
   });
 
@@ -1348,7 +1378,14 @@ export function ExamReportsView({
           </div>
         </div>
         {marksQuery.isPending ? (
-          <div className="p-4"><VFLoadingTable rows={6} cols={6} /></div>
+          <div className="p-4"><VFLoadingTable rows={6} cols={7} /></div>
+        ) : marksQuery.isError ? (
+          <div role="alert" className="p-4 flex items-center justify-between gap-2 text-xs text-destructive">
+            <span>{hi ? 'परीक्षा रिपोर्ट लोड नहीं हो सकी।' : 'Could not load exam report records.'}</span>
+            <VFButton size="sm" variant="outline" className="h-8 rounded-[4px]" onClick={() => void marksQuery.refetch()}>
+              {hi ? 'पुनः प्रयास' : 'Retry'}
+            </VFButton>
+          </div>
         ) : filtered.length === 0 ? (
           <div className="p-8 flex-1 flex items-center justify-center">
             <VFEmptyState
