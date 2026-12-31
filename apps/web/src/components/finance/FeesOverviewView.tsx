@@ -15,7 +15,6 @@ import {
 } from '@vidyafloww/ui';
 import {
   CheckCircle2,
-  ChevronRight,
   Clock,
   IndianRupee,
   Users,
@@ -259,30 +258,27 @@ export function FeesOverviewView({
                   onClick={() => setSelectedClassKey(card.key)}
                   className="text-left rounded-[4px] border border-slate-200 bg-white hover:border-slate-400 transition-colors p-3 flex flex-col gap-2.5 cursor-pointer group"
                 >
-                  {/* Top: Class Name + Total & Pending Students Count */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-sm font-black text-slate-950 truncate">
-                        {card.classLabel}
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <span className="inline-flex items-center rounded-[3px] border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold font-mono text-slate-700">
-                          {hi ? 'कुल' : 'Total'}: {card.studentCount}
-                        </span>
-                        <span
-                          className={
-                            hasOverdue
-                              ? 'inline-flex items-center rounded-[3px] border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold font-mono text-rose-700'
-                              : hasPending
-                                ? 'inline-flex items-center rounded-[3px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold font-mono text-amber-800'
-                                : 'inline-flex items-center rounded-[3px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold font-mono text-emerald-700'
-                          }
-                        >
-                          {hi ? 'बकाया' : 'Pending'}: {card.pendingStudentCount}
-                        </span>
-                      </div>
+                  {/* Top: Class Name (left) + Total & Pending Students Badges (right) — no arrow */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-sm font-black text-slate-950 truncate min-w-0">
+                      {card.classLabel}
                     </div>
-                    <ChevronRight className="h-4 w-4 text-slate-400 group-hover:text-slate-700 shrink-0 mt-0.5" />
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="inline-flex items-center rounded-[3px] border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold font-mono text-slate-700 whitespace-nowrap">
+                        {hi ? 'कुल' : 'Total'}: {card.studentCount}
+                      </span>
+                      <span
+                        className={
+                          hasOverdue
+                            ? 'inline-flex items-center rounded-[3px] border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold font-mono text-rose-700 whitespace-nowrap'
+                            : hasPending
+                              ? 'inline-flex items-center rounded-[3px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold font-mono text-amber-800 whitespace-nowrap'
+                              : 'inline-flex items-center rounded-[3px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold font-mono text-emerald-700 whitespace-nowrap'
+                        }
+                      >
+                        {hi ? 'बकाया' : 'Pending'}: {card.pendingStudentCount}
+                      </span>
+                    </div>
                   </div>
 
                   {/* Below: 3 Distinct Colored Sub-Cards (To Collect / Collected / Remaining) */}
