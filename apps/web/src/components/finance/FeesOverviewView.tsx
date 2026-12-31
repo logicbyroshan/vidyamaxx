@@ -29,6 +29,7 @@ export type FeeView =
   | 'invoices'
   | 'history'
   | 'refunds'
+  | 'receipt-design'
   | 'reports';
 
 export interface FeeOverviewInvoice {

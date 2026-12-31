@@ -6,7 +6,6 @@ import {
   Archive,
   ArrowLeft,
   Award,
-  BookOpen,
   CheckCircle2,
   Clock,
   Download,
@@ -54,6 +53,11 @@ import {
   cn,
 } from '@vidyafloww/ui';
 import { FeesOverviewView, type FeeView } from '../components/finance/FeesOverviewView';
+import {
+  FeeReceiptDesigner,
+  buildReceiptDocumentHtml,
+  loadFeeReceiptDesign,
+} from '../components/finance/FeeReceiptDesigner';
 import { printHtmlViaIframe } from '../components/profile/types';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../hooks/useTranslation';
@@ -407,10 +411,6 @@ function FinanceWorkspace({
   const [refundStatusFilter, setRefundStatusFilter] = useState<'ALL' | 'ISSUED' | 'REVERSED'>('ALL');
   const [historyStatusFilter, setHistoryStatusFilter] = useState<'ALL' | 'ISSUED' | 'REVERSED'>('ALL');
   const [selectedStructureKey, setSelectedStructureKey] = useState<string | null>(null);
-  const [ledgerTypeFilter, setLedgerTypeFilter] = useState<string>('ALL');
-  const [activeReportTab, setActiveReportTab] = useState<
-    'class-summary' | 'defaulters' | 'payment-modes' | 'concessions' | 'ledger'
-  >('class-summary');
   const [collectionClassFilter, setCollectionClassFilter] = useState<string>('ALL');
 
   // Student-first Fee Collection state (table list -> separate full-page form on Collect Fee)
@@ -760,19 +760,6 @@ function FinanceWorkspace({
   const statusTone = (status: string): 'success' | 'danger' | 'warning' | 'secondary' => {
     if (status === 'Cleared' || status === 'ISSUED' || status === 'Active Disbursed') return 'success';
     if (status === 'Overdue' || status === 'REVERSED' || status === 'Revoked') return 'danger';
-    return 'warning';
-  };
-
-  const txnTypeLabel = (txnType: string) => {
-    if (txnType === 'CREDIT_COLLECTION') return t('Fee Collection', 'शुल्क संग्रह');
-    if (txnType === 'DEBIT_REVERSAL') return t('Receipt Reversal', 'रसीद वापसी');
-    if (txnType === 'DEBIT_LATE_FINE') return t('Late Fine', 'विलंब शुल्क');
-    return txnType;
-  };
-
-  const txnTypeTone = (txnType: string): 'success' | 'danger' | 'warning' => {
-    if (txnType === 'CREDIT_COLLECTION') return 'success';
-    if (txnType === 'DEBIT_REVERSAL') return 'danger';
     return 'warning';
   };
 
@@ -1366,21 +1353,6 @@ function FinanceWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialAutoOpenInvoice, initialSearch, didAutoOpenAdm, invoicesQuery.isPending, visibleInvoices]);
 
-  const visibleLedger = (ledgerQuery.data ?? []).filter((tx) => {
-    if (ledgerTypeFilter !== 'ALL' && tx.transaction_type !== ledgerTypeFilter) return false;
-    if (!search.trim()) return true;
-    return [
-      tx.invoice_number,
-      tx.student_name,
-      tx.admission_number,
-      tx.receipt_number ?? '',
-      tx.narration,
-    ]
-      .join(' ')
-      .toLowerCase()
-      .includes(search.trim().toLowerCase());
-  });
-
   const visibleScholarships = (scholarshipsQuery.data ?? []).filter((s) => {
     if (!search.trim()) return true;
     return [s.student_name, s.admission_number, s.scheme_name, s.category, s.funding_agency]
@@ -1842,47 +1814,23 @@ function FinanceWorkspace({
 
   const printIssuedReceipts = (items: IssuedReceiptSummary[]) => {
     if (items.length === 0) return;
-    const rowsHtml = items
-      .map(
-        (item) => `
-          <tr>
-            <td style="padding:6px 8px;border:1px solid #cbd5e1;font-family:monospace;font-weight:bold">${escapeHtml(item.receipt.receipt_number)}</td>
-            <td style="padding:6px 8px;border:1px solid #cbd5e1;font-family:monospace">${escapeHtml(item.invoice_number)}</td>
-            <td style="padding:6px 8px;border:1px solid #cbd5e1">${escapeHtml(item.receipt.payment_mode)}</td>
-            <td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;font-family:monospace;font-weight:bold">₹${escapeHtml(item.receipt.amount_inr)}</td>
-            <td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;font-family:monospace">₹${escapeHtml(item.remaining_due_inr)}</td>
-          </tr>`,
-      )
-      .join('');
-    const totalPaid = items.reduce((s, i) => s + Number(i.receipt.amount_inr || 0), 0);
-    const first = items[0];
+    const design = loadFeeReceiptDesign(scope?.school_id, scope?.school_name ?? undefined, receiptPrefix);
+    const printable = items.map((item) => ({
+      receipt_number: item.receipt.receipt_number,
+      invoice_number: item.invoice_number,
+      student_name: item.receipt.student_name,
+      admission_number: item.receipt.admission_number,
+      class_section_label: item.class_section_label,
+      payment_mode: item.receipt.payment_mode,
+      amount_inr: item.receipt.amount_inr,
+      remaining_due_inr: item.remaining_due_inr,
+      paid_at: item.receipt.paid_at,
+      cashier_name: item.receipt.cashier_name,
+      period_label: item.receipt.period_label,
+    }));
     printHtmlViaIframe(
-      `<div style="font-family:sans-serif;padding:24px;max-width:720px;margin:0 auto">
-        <div style="border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:flex-start">
-          <div>
-            <h2 style="margin:0;font-size:18px">Fee Payment Receipt</h2>
-            <p style="margin:4px 0 0;font-size:12px;color:#475569">${escapeHtml(first.receipt.student_name)} · ${escapeHtml(first.receipt.admission_number)}${first.class_section_label ? ` (${escapeHtml(first.class_section_label)})` : ''}</p>
-          </div>
-          <div style="text-align:right;font-size:12px;color:#475569">
-            <div>Date: ${escapeHtml((first.receipt.paid_at || new Date().toISOString()).slice(0, 10))}</div>
-            <div>Cashier: ${escapeHtml(first.receipt.cashier_name || 'Accounts Desk')}</div>
-          </div>
-        </div>
-        <table style="width:100%;border-collapse:collapse;font-size:12px">
-          <thead>
-            <tr style="background:#f1f5f9">
-              <th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left">Receipt No.</th>
-              <th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left">Invoice</th>
-              <th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left">Mode</th>
-              <th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right">Paid (₹)</th>
-              <th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right">Remaining Due (₹)</th>
-            </tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-        <div style="margin-top:14px;text-align:right;font-size:14px;font-weight:bold">Total Collected: ₹${totalPaid.toFixed(2)}</div>
-      </div>`,
-      `Fee Receipt ${first.receipt.receipt_number}`,
+      buildReceiptDocumentHtml(printable, design),
+      `Fee Receipt ${items[0].receipt.receipt_number}`,
     );
   };
 
@@ -2058,19 +2006,6 @@ function FinanceWorkspace({
     .filter((r) => r.status === 'REVERSED')
     .reduce((sum, r) => sum + Number(r.amount_inr || 0), 0);
 
-  const handlePrintFeeSummary = () => {
-    const rowsHtml = classReportSummary
-      .map(
-        ([cls, info]) =>
-          `<tr><td style="padding:6px;border:1px solid #cbd5e1;font-weight:bold">${escapeHtml(cls)}</td><td style="padding:6px;border:1px solid #cbd5e1;text-align:center">${info.invoices}</td><td style="padding:6px;border:1px solid #cbd5e1;text-align:right">₹${info.assessed.toLocaleString('en-IN')}</td><td style="padding:6px;border:1px solid #cbd5e1;text-align:right">₹${info.fines.toLocaleString('en-IN')}</td><td style="padding:6px;border:1px solid #cbd5e1;text-align:right">₹${info.collected.toLocaleString('en-IN')}</td><td style="padding:6px;border:1px solid #cbd5e1;text-align:right">₹${info.due.toLocaleString('en-IN')}</td></tr>`
-      )
-      .join('');
-    printHtmlViaIframe(
-      `<div style="font-family:sans-serif;padding:24px"><h2>Fee Collection Summary</h2><p style="font-size:12px;color:#475569">Total Assessed: ₹${totalAssessed.toLocaleString('en-IN')} · Collected: ₹${totalCollected.toLocaleString('en-IN')} · Due: ₹${totalDue.toLocaleString('en-IN')} · Refunded/Reversed: ₹${totalRefunded.toLocaleString('en-IN')}</p><table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:12px"><thead><tr><th style="padding:6px;border:1px solid #cbd5e1;text-align:left">Class</th><th style="padding:6px;border:1px solid #cbd5e1">Invoices</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:right">Assessed</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:right">Late Fines</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:right">Collected</th><th style="padding:6px;border:1px solid #cbd5e1;text-align:right">Due</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`,
-      'Fee Collection Summary'
-    );
-  };
-
   if (isTeacherTaskOnly && teacherTasksState.isLoading) {
     return (
       <VFPageContainer className="overflow-hidden">
@@ -2149,8 +2084,11 @@ function FinanceWorkspace({
   return (
     <VFPageContainer className="overflow-hidden">
       <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
-        {/* KPI Summary Strip (hidden on Fee Collection & Fee Structure so pages stay clean) */}
-        {activeView !== 'collection' && activeView !== 'structure' && (
+        {/* KPI Summary Strip (hidden on Collection, Structure, Receipt Design & Reports) */}
+        {activeView !== 'collection' &&
+          activeView !== 'structure' &&
+          activeView !== 'reports' &&
+          activeView !== 'receipt-design' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
           <VFStatCard
             title={t('Total Assessed', 'कुल देय शुल्क')}
@@ -2223,8 +2161,11 @@ function FinanceWorkspace({
         </div>
         )}
 
-        {/* Filter & Action Toolbar (hidden inside separate Fee Collection form page & Fee Structure page) */}
-        {activeView !== 'structure' && !(activeView === 'collection' && collectionFormOpen) && (
+        {/* Filter & Action Toolbar (hidden inside separate Fee Collection form, Structure, Receipt Design & Reports) */}
+        {activeView !== 'structure' &&
+          activeView !== 'reports' &&
+          activeView !== 'receipt-design' &&
+          !(activeView === 'collection' && collectionFormOpen) && (
         <VFPageToolbar>
           {activeView === 'collection' ? (
             <div className="relative w-full sm:w-[420px]">
@@ -2338,13 +2279,11 @@ function FinanceWorkspace({
               onChange={setSearch}
               onSearch={setSearch}
               placeholder={
-                activeView === 'reports'
-                  ? t('Search invoice, student, receipt or narration', 'बिल, विद्यार्थी, रसीद या विवरण खोजें')
-                  : activeView === 'allocation'
-                    ? t('Search student, scheme or agency', 'विद्यार्थी, योजना या एजेंसी खोजें')
-                    : activeView === 'refunds' || activeView === 'history'
-                      ? t('Search receipt, invoice, name, adm or roll no...', 'रसीद, बिल, नाम, प्रवेश या रोल क्र. खोजें...')
-                      : t('Search invoice, name, admission or roll no...', 'बिल, नाम, प्रवेश या रोल क्र. खोजें...')
+                activeView === 'allocation'
+                  ? t('Search student, scheme or agency', 'विद्यार्थी, योजना या एजेंसी खोजें')
+                  : activeView === 'refunds' || activeView === 'history'
+                    ? t('Search receipt, invoice, name, adm or roll no...', 'रसीद, बिल, नाम, प्रवेश या रोल क्र. खोजें...')
+                    : t('Search invoice, name, admission or roll no...', 'बिल, नाम, प्रवेश या रोल क्र. खोजें...')
               }
               showShortcut={false}
               className="w-full sm:w-80"
@@ -2420,46 +2359,6 @@ function FinanceWorkspace({
               />
             )}
 
-            {activeView === 'reports' && (
-              <VFSelect
-                size="sm"
-                className="w-52"
-                value={activeReportTab}
-                onChange={(e) =>
-                  setActiveReportTab(
-                    String(e.target.value) as
-                      | 'class-summary'
-                      | 'defaulters'
-                      | 'payment-modes'
-                      | 'concessions'
-                      | 'ledger',
-                  )
-                }
-                options={[
-                  { label: t('Class-wise Summary', 'कक्षा-वार सारांश'), value: 'class-summary' },
-                  { label: t('Defaulters / Pending Dues', 'बकायेदार / देय सूची'), value: 'defaulters' },
-                  { label: t('Payment Mode Summary', 'भुगतान माध्यम सारांश'), value: 'payment-modes' },
-                  { label: t('Concessions & Scholarships', 'छूट व छात्रवृत्तियाँ'), value: 'concessions' },
-                  { label: t('Transaction Ledger', 'लेन-देन बहीखाता'), value: 'ledger' },
-                ]}
-              />
-            )}
-
-            {activeView === 'reports' && activeReportTab === 'ledger' && (
-              <VFSelect
-                size="sm"
-                className="w-44"
-                value={ledgerTypeFilter}
-                onChange={(e) => setLedgerTypeFilter(String(e.target.value))}
-                options={[
-                  { label: t('All Transactions', 'सभी लेन-देन'), value: 'ALL' },
-                  { label: t('Fee Collection', 'शुल्क संग्रह'), value: 'CREDIT_COLLECTION' },
-                  { label: t('Receipt Reversal', 'रसीद वापसी'), value: 'DEBIT_REVERSAL' },
-                  { label: t('Late Fine', 'विलंब शुल्क'), value: 'DEBIT_LATE_FINE' },
-                ]}
-              />
-            )}
-
             <VFButton
               variant="outline"
               size="sm"
@@ -2475,30 +2374,6 @@ function FinanceWorkspace({
             >
               {t('Refresh', 'रीफ़्रेश')}
             </VFButton>
-
-            {activeView === 'reports' && (
-              <>
-                <VFButton
-                  variant="outline"
-                  size="sm"
-                  className="h-8 rounded-[4px]"
-                  leftIcon={<Printer className="h-3.5 w-3.5" />}
-                  onClick={handlePrintFeeSummary}
-                >
-                  {t('Print Summary', 'प्रिंट')}
-                </VFButton>
-                <VFButton
-                  variant="primary"
-                  size="sm"
-                  className="h-8 rounded-[4px]"
-                  isLoading={exportingCsv}
-                  leftIcon={<Download className="h-3.5 w-3.5" />}
-                  onClick={handleExportCsv}
-                >
-                  {t('Export CSV', 'सीएसवी निर्यात')}
-                </VFButton>
-              </>
-            )}
 
             {(activeView === 'collection' || activeView === 'invoices') && (
               <>
@@ -3971,296 +3846,348 @@ function FinanceWorkspace({
           )
         )}
 
-        {/* REPORTS: 5 Relevant School Fee Reports */}
-        {activeView === 'reports' && (
-          <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
-            {activeReportTab === 'class-summary' && (
-              <VFCard
-                className="flex-1 min-h-0 flex flex-col"
-                title={t('Class-wise Fee Collection Summary', 'कक्षा-वार शुल्क संग्रह सारांश')}
-                actions={
-                  <VFBadge variant="outline" className="rounded-[3px] font-mono">
-                    {classReportSummary.length} {t('classes', 'कक्षाएँ')}
-                  </VFBadge>
-                }
-                bodyClassName="p-0 overflow-hidden flex-1 min-h-0 flex flex-col"
-              >
-                <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
-                  <VFTableHead>
-                    <VFTableRow>
-                      <VFTableHeaderCell sticky>{t('Class', 'कक्षा')}</VFTableHeaderCell>
-                      <VFTableHeaderCell sticky align="right">{t('Invoices', 'बिल')}</VFTableHeaderCell>
-                      <VFTableHeaderCell sticky align="right">{t('Assessed (₹)', 'देय (₹)')}</VFTableHeaderCell>
-                      <VFTableHeaderCell sticky align="right">{t('Late Fines (₹)', 'दंड (₹)')}</VFTableHeaderCell>
-                      <VFTableHeaderCell sticky align="right">{t('Collected (₹)', 'एकत्रित (₹)')}</VFTableHeaderCell>
-                      <VFTableHeaderCell sticky align="right">{t('Remaining (₹)', 'शेष (₹)')}</VFTableHeaderCell>
-                      <VFTableHeaderCell sticky align="right">{t('Rate %', 'दर %')}</VFTableHeaderCell>
-                    </VFTableRow>
-                  </VFTableHead>
-                  <VFTableBody>
-                    {classReportSummary.map(([cls, info]) => {
-                      const total = info.assessed + info.fines;
-                      const pct = total > 0 ? Math.round((info.collected / total) * 100) : 0;
-                      return (
-                        <VFTableRow key={cls}>
-                          <VFTableCell className="font-bold text-slate-950">{cls}</VFTableCell>
-                          <VFTableCell align="right" className="font-mono text-xs">{info.invoices}</VFTableCell>
-                          <VFTableCell align="right" className="font-mono text-xs">₹{info.assessed.toLocaleString('en-IN')}</VFTableCell>
-                          <VFTableCell align="right" className="font-mono text-xs text-amber-800">₹{info.fines.toLocaleString('en-IN')}</VFTableCell>
-                          <VFTableCell align="right" className="font-mono text-xs font-bold text-emerald-700">₹{info.collected.toLocaleString('en-IN')}</VFTableCell>
-                          <VFTableCell align="right" className="font-mono text-xs font-bold text-slate-950">₹{info.due.toLocaleString('en-IN')}</VFTableCell>
-                          <VFTableCell align="right" className="font-mono text-xs font-bold">{pct}%</VFTableCell>
-                        </VFTableRow>
-                      );
-                    })}
-                  </VFTableBody>
-                </VFTable>
-              </VFCard>
-            )}
-
-            {activeReportTab === 'defaulters' && (
-              <VFCard
-                className="flex-1 min-h-0 flex flex-col"
-                title={t('Defaulters & Pending Dues Report', 'बकायेदार व लंबित शुल्क रिपोर्ट')}
-                actions={
-                  <VFBadge variant="danger" className="rounded-[3px] font-mono">
-                    {defaulterInvoices.length} {t('pending', 'बकाया')} · ₹{totalDue.toLocaleString('en-IN')}
-                  </VFBadge>
-                }
-                bodyClassName="p-0 overflow-hidden flex-1 min-h-0 flex flex-col"
-              >
-                {defaulterInvoices.length === 0 ? (
-                  <div className="p-8 flex items-center justify-center flex-1">
-                    <VFEmptyState
-                      compact
-                      icon={<CheckCircle2 className="h-5 w-5" />}
-                      title={t('Zero pending dues', 'कोई बकाया नहीं')}
-                      description={t('All invoices are fully settled.', 'सभी बिल चुकता हैं।')}
-                    />
-                  </div>
-                ) : (
-                  <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
-                    <VFTableHead>
-                      <VFTableRow>
-                        <VFTableHeaderCell sticky>{t('Student', 'विद्यार्थी')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky>{t('Adm No.', 'प्रवेश क्र.')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky>{t('Class', 'कक्षा')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky>{t('Roll No.', 'रोल क्र.')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky>{t('Invoice #', 'बिल क्र.')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky>{t('Due Date', 'देय तिथि')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky align="right">{t('Fine (₹)', 'दंड (₹)')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky align="right">{t('Pending Due (₹)', 'बकाया (₹)')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky align="center">{t('Status', 'स्थिति')}</VFTableHeaderCell>
-                      </VFTableRow>
-                    </VFTableHead>
-                    <VFTableBody>
-                      {defaulterInvoices.map((inv) => (
-                        <VFTableRow key={inv.id}>
-                          <VFTableCell className="font-bold text-slate-950">{inv.student_name}</VFTableCell>
-                          <VFTableCell className="font-mono text-xs">{inv.admission_number}</VFTableCell>
-                          <VFTableCell className="text-xs">{inv.class_section_label || '—'}</VFTableCell>
-                          <VFTableCell className="font-mono text-xs">{inv.roll_number || '—'}</VFTableCell>
-                          <VFTableCell className="font-mono text-xs">{inv.invoice_number}</VFTableCell>
-                          <VFTableCell className="font-mono text-xs">{inv.due_date || '—'}</VFTableCell>
-                          <VFTableCell align="right" className="font-mono text-xs text-amber-700">₹{Number(inv.late_fine_inr || 0).toLocaleString('en-IN')}</VFTableCell>
-                          <VFTableCell align="right" className="font-mono text-xs font-bold text-rose-700">₹{Number(inv.due_amount_inr || 0).toLocaleString('en-IN')}</VFTableCell>
-                          <VFTableCell align="center">
-                            <VFBadge variant={statusTone(inv.status)} className="rounded-[3px]">{statusLabel(inv.status)}</VFBadge>
-                          </VFTableCell>
-                        </VFTableRow>
-                      ))}
-                    </VFTableBody>
-                  </VFTable>
-                )}
-              </VFCard>
-            )}
-
-            {activeReportTab === 'payment-modes' && (
-              <VFCard
-                className="flex-1 min-h-0 flex flex-col"
-                title={t('Collection by Payment Mode', 'भुगतान माध्यम के अनुसार संग्रह')}
-                bodyClassName="p-0 overflow-hidden flex-1 min-h-0 flex flex-col"
-              >
-                {paymentModeSummary.length === 0 ? (
-                  <div className="p-8 flex items-center justify-center flex-1">
-                    <VFEmptyState
-                      compact
-                      icon={<IndianRupee className="h-5 w-5" />}
-                      title={t('No payments recorded', 'अभी कोई भुगतान दर्ज नहीं')}
-                      description={t('Payment mode totals appear after receipts are issued.', 'रसीद जारी होने के बाद भुगतान माध्यमवार योग यहाँ दिखेगा।')}
-                    />
-                  </div>
-                ) : (
-                  <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
-                    <VFTableHead>
-                      <VFTableRow>
-                        <VFTableHeaderCell sticky>{t('Payment Mode', 'भुगतान माध्यम')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky align="right">{t('Issued Receipts', 'जारी रसीदें')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky align="right">{t('Collected (₹)', 'एकत्रित (₹)')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky align="right">{t('Reversed (₹)', 'वापस (₹)')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky align="right">{t('Share %', 'हिस्सा %')}</VFTableHeaderCell>
-                      </VFTableRow>
-                    </VFTableHead>
-                    <VFTableBody>
-                      {paymentModeSummary.map(([mode, stats]) => (
-                        <VFTableRow key={mode}>
-                          <VFTableCell className="font-bold text-slate-950">{translatePaymentMode(mode)}</VFTableCell>
-                          <VFTableCell align="right" className="font-mono text-xs">{stats.count}</VFTableCell>
-                          <VFTableCell align="right" className="font-mono text-xs font-bold text-emerald-700">₹{stats.total.toLocaleString('en-IN')}</VFTableCell>
-                          <VFTableCell align="right" className="font-mono text-xs text-rose-700">₹{stats.reversed.toLocaleString('en-IN')}</VFTableCell>
-                          <VFTableCell align="right" className="font-mono text-xs font-bold">
-                            {totalCollected > 0 ? Math.round((stats.total / totalCollected) * 100) : 0}%
-                          </VFTableCell>
-                        </VFTableRow>
-                      ))}
-                    </VFTableBody>
-                  </VFTable>
-                )}
-              </VFCard>
-            )}
-
-            {activeReportTab === 'concessions' && (
-              <VFCard
-                className="flex-1 min-h-0 flex flex-col"
-                title={t('Concessions & Scholarships Report', 'छूट व छात्रवृत्ति रिपोर्ट')}
-                actions={
-                  <VFBadge variant="outline" className="rounded-[3px] font-mono">
-                    {(scholarshipsQuery.data ?? []).length} {t('grants', 'अनुदान')}
-                  </VFBadge>
-                }
-                bodyClassName="p-0 overflow-hidden flex-1 min-h-0 flex flex-col"
-              >
-                {(scholarshipsQuery.data ?? []).length === 0 ? (
-                  <div className="p-8 flex items-center justify-center flex-1">
-                    <VFEmptyState
-                      compact
-                      icon={<Award className="h-5 w-5" />}
-                      title={t('No concessions or scholarships', 'कोई छूट या छात्रवृत्ति नहीं')}
-                      description={t('Recorded student grants and waivers appear in this report.', 'दर्ज छात्रवृत्तियाँ और छूट यहाँ दिखेंगी।')}
-                    />
-                  </div>
-                ) : (
-                  <VFTable className="border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none flex-1 min-h-0">
-                    <VFTableHead>
-                      <VFTableRow>
-                        <VFTableHeaderCell sticky>{t('Student', 'विद्यार्थी')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky>{t('Adm No.', 'प्रवेश क्र.')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky>{t('Scheme', 'योजना')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky>{t('Category', 'श्रेणी')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky align="right">{t('Waiver %', 'छूट %')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky align="right">{t('Waiver (₹)', 'छूट (₹)')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky>{t('Funding Agency', 'वित्तपोषण एजेंसी')}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky align="center">{t('Status', 'स्थिति')}</VFTableHeaderCell>
-                      </VFTableRow>
-                    </VFTableHead>
-                    <VFTableBody>
-                      {(scholarshipsQuery.data ?? []).map((g) => (
-                        <VFTableRow key={g.id}>
-                          <VFTableCell className="font-bold text-slate-950">{g.student_name}</VFTableCell>
-                          <VFTableCell className="font-mono text-xs">{g.admission_number}</VFTableCell>
-                          <VFTableCell className="text-xs font-medium">{g.scheme_name}</VFTableCell>
-                          <VFTableCell className="text-xs">{g.category}</VFTableCell>
-                          <VFTableCell align="right" className="font-mono text-xs">{g.waiver_pct}%</VFTableCell>
-                          <VFTableCell align="right" className="font-mono text-xs font-bold">₹{Number(g.waiver_amount_inr || 0).toLocaleString('en-IN')}</VFTableCell>
-                          <VFTableCell className="text-xs">{g.funding_agency}</VFTableCell>
-                          <VFTableCell align="center">
-                            <VFBadge variant={statusTone(g.status)} className="rounded-[3px]">{statusLabel(g.status)}</VFBadge>
-                          </VFTableCell>
-                        </VFTableRow>
-                      ))}
-                    </VFTableBody>
-                  </VFTable>
-                )}
-              </VFCard>
-            )}
-
-            {activeReportTab === 'ledger' && (
-            <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 px-0.5 flex items-center gap-1.5 shrink-0">
-                <BookOpen className="h-3.5 w-3.5" />
-                {t('Immutable Transaction Ledger', 'लेन-देन बहीखाता')}
-              </h3>
-          {ledgerQuery.isError ? (
-            <VFCard bodyClassName="p-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p role="alert" className="text-sm text-destructive">
-                  {t('Could not load transaction ledger.', 'लेन-देन बहीखाता लोड नहीं हो सका।')}
-                </p>
-                <VFButton size="sm" variant="outline" className="rounded-[4px]" onClick={() => ledgerQuery.refetch()}>
-                  {t('Retry', 'पुनः प्रयास')}
-                </VFButton>
-              </div>
-            </VFCard>
-          ) : ledgerQuery.isPending ? (
-            <VFLoadingTable rows={6} cols={7} />
-          ) : visibleLedger.length === 0 ? (
-            <VFEmptyState
-              icon={<BookOpen className="h-5 w-5" />}
-              title={t('No ledger entries', 'कोई बहीखाता प्रविष्टि नहीं')}
-              description={t(
-                'Fee collections, receipt reversals, and late fine assessments appear here.',
-                'शुल्क संग्रह, रसीद वापसी और विलंब शुल्क की प्रविष्टियाँ यहाँ दिखेंगी।',
-              )}
-            />
-          ) : (
-            <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
-              <VFTable containerClassName="flex-1 min-h-0">
-              <VFTableHead>
-                <VFTableRow>
-                  {[
-                    t('Date', 'दिनांक'),
-                    t('Type', 'प्रकार'),
-                    t('Invoice #', 'बिल क्र.'),
-                    t('Student', 'विद्यार्थी'),
-                    t('Receipt #', 'रसीद क्र.'),
-                    t('Amount (₹)', 'राशि (₹)'),
-                    t('Narration', 'विवरण'),
-                    t('View', 'देखें'),
-                  ].map((label) => (
-                    <VFTableHeaderCell key={label}>{label}</VFTableHeaderCell>
-                  ))}
-                </VFTableRow>
-              </VFTableHead>
-              <VFTableBody>
-                {visibleLedger.map((tx) => (
-                  <VFTableRow key={tx.id}>
-                    <VFTableCell className="font-mono text-xs">{tx.created_at ? tx.created_at.slice(0, 10) : '—'}</VFTableCell>
-                    <VFTableCell>
-                      <VFBadge variant={txnTypeTone(tx.transaction_type)} className="rounded-[3px]">
-                        {txnTypeLabel(tx.transaction_type)}
-                      </VFBadge>
-                    </VFTableCell>
-                    <VFTableCell className="font-mono text-xs font-semibold">{tx.invoice_number}</VFTableCell>
-                    <VFTableCell className="text-xs font-medium text-slate-950">{tx.student_name}</VFTableCell>
-                    <VFTableCell className="font-mono text-xs">{tx.receipt_number || '—'}</VFTableCell>
-                    <VFTableCell align="right" className="font-mono text-xs font-bold">₹{tx.amount_inr}</VFTableCell>
-                    <VFTableCell maxWidth={260} truncate className="text-xs">{tx.narration}</VFTableCell>
-                    <VFTableCell>
-                      {tx.receipt ? (
-                        <VFButton
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2 rounded-[4px]"
-                          isLoading={receiptLoading}
-                          leftIcon={<Printer className="h-3 w-3" />}
-                          onClick={() => openReceiptViewer(tx.receipt!)}
-                        >
-                          {t('Receipt', 'रसीद')}
-                        </VFButton>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </VFTableCell>
-                  </VFTableRow>
-                ))}
-              </VFTableBody>
-            </VFTable>
-            </div>
-          )}
-            </div>
-            )}
-          </div>
+        {/* FEE RECEIPT DESIGN SUB-OPTION PAGE */}
+        {activeView === 'receipt-design' && (
+          <FeeReceiptDesigner
+            schoolId={scope?.school_id}
+            schoolName={scope?.school_name ?? undefined}
+            defaultPrefix={receiptPrefix}
+          />
         )}
+
+        {/* REPORTS: DOWNLOADABLE FEE REPORT CARDS ONLY (NO STAT CARDS) */}
+        {activeView === 'reports' && (() => {
+          const csvCell = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+          const triggerCsv = (filename: string, headers: string[], rows: Array<Array<unknown>>, label: string) => {
+            const csv = [headers.map(csvCell).join(','), ...rows.map((r) => r.map(csvCell).join(','))].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            showToast({
+              type: 'success',
+              title: t(`${label} downloaded.`, `${label} डाउनलोड हुई।`),
+            });
+          };
+          const triggerPrintTable = (title: string, headers: string[], rows: Array<Array<unknown>>) => {
+            const ths = headers
+              .map((h) => `<th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left;background:#f1f5f9">${escapeHtml(h)}</th>`)
+              .join('');
+            const trs = rows
+              .map((r) => `<tr>${r.map((c) => `<td style="padding:5px 8px;border:1px solid #cbd5e1">${escapeHtml(String(c ?? ''))}</td>`).join('')}</tr>`)
+              .join('');
+            printHtmlViaIframe(
+              `<div style="font-family:sans-serif;padding:20px"><h2 style="margin:0 0 8px;font-size:18px">${escapeHtml(title)}</h2><p style="margin:0 0 12px;font-size:11px;color:#64748b">${rows.length} rows · ${new Date().toISOString().slice(0, 10)}</p><table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr>${ths}</tr></thead><tbody>${trs || `<tr><td colspan="${headers.length}" style="padding:12px;text-align:center;color:#64748b">No records</td></tr>`}</tbody></table></div>`,
+              title,
+            );
+          };
+
+          const overdueInvoices = allInvoices.filter((i) => i.status === 'Overdue');
+          const refundedReceipts = allReceipts.filter((r) => r.status === 'REVERSED');
+          const finedInvoices = allInvoices.filter((i) => Number(i.late_fine_inr || 0) > 0);
+          const grants = scholarshipsQuery.data ?? [];
+          const ledgerRows = ledgerQuery.data ?? [];
+
+          const reportCards: Array<{
+            id: string;
+            title: string;
+            description: string;
+            countLabel: string;
+            tone: string;
+            badgeColor: string;
+            filename: string;
+            headers: string[];
+            rows: Array<Array<unknown>>;
+          }> = [
+            {
+              id: 'class-summary',
+              title: t('Class-wise Collection Summary', 'कक्षा-वार संग्रह सारांश'),
+              description: t(
+                'Total assessed, collected, late fines, and pending balance grouped by class.',
+                'कक्षा के अनुसार कुल देय, एकत्रित, विलंब शुल्क और शेष बकाया।',
+              ),
+              countLabel: `${classReportSummary.length} ${t('classes', 'कक्षाएँ')}`,
+              tone: 'border-blue-200 bg-blue-50',
+              badgeColor: 'text-blue-800',
+              filename: 'fee-class-wise-summary.csv',
+              headers: ['Class', 'Invoices', 'Assessed (INR)', 'Late Fines (INR)', 'Collected (INR)', 'Remaining (INR)'],
+              rows: classReportSummary.map(([cls, info]) => [
+                cls,
+                info.invoices,
+                info.assessed.toFixed(2),
+                info.fines.toFixed(2),
+                info.collected.toFixed(2),
+                info.due.toFixed(2),
+              ]),
+            },
+            {
+              id: 'defaulters',
+              title: t('Pending Dues / Defaulters Report', 'बकायेदार व लंबित शुल्क रिपोर्ट'),
+              description: t(
+                'All students and invoices with outstanding balance remaining to collect.',
+                'सभी विद्यार्थी और बिल जिनका शुल्क भुगतान अभी शेष है।',
+              ),
+              countLabel: `${defaulterInvoices.length} ${t('pending', 'बकाया')}`,
+              tone: 'border-amber-200 bg-amber-50',
+              badgeColor: 'text-amber-900',
+              filename: 'fee-pending-dues-defaulters.csv',
+              headers: ['Student', 'Admission No', 'Class', 'Roll No', 'Invoice #', 'Due Date', 'Late Fine (INR)', 'Pending Due (INR)', 'Status'],
+              rows: defaulterInvoices.map((i) => [
+                i.student_name,
+                i.admission_number,
+                i.class_section_label,
+                i.roll_number || '',
+                i.invoice_number,
+                i.due_date || '',
+                i.late_fine_inr || '0.00',
+                i.due_amount_inr || '0.00',
+                i.status,
+              ]),
+            },
+            {
+              id: 'overdue',
+              title: t('Overdue Fee Report', 'अतिदेय शुल्क रिपोर्ट'),
+              description: t(
+                'Invoices that have passed their due date and require immediate follow-up.',
+                'वे बिल जिनकी देय तिथि निकल चुकी है और तुरंत वसूली आवश्यक है।',
+              ),
+              countLabel: `${overdueInvoices.length} ${t('overdue', 'अतिदेय')}`,
+              tone: 'border-rose-200 bg-rose-50',
+              badgeColor: 'text-rose-800',
+              filename: 'fee-overdue-report.csv',
+              headers: ['Student', 'Admission No', 'Class', 'Invoice #', 'Due Date', 'Late Fine (INR)', 'Due Amount (INR)'],
+              rows: overdueInvoices.map((i) => [
+                i.student_name,
+                i.admission_number,
+                i.class_section_label,
+                i.invoice_number,
+                i.due_date || '',
+                i.late_fine_inr || '0.00',
+                i.due_amount_inr || '0.00',
+              ]),
+            },
+            {
+              id: 'payment-modes',
+              title: t('Payment Mode Summary', 'भुगतान माध्यम सारांश'),
+              description: t(
+                'Fee collection breakdown across UPI, Cash, Cheque, NEFT, RTGS, and Card.',
+                'यूपीआई, नकद, चेक, NEFT, RTGS और कार्ड के अनुसार संग्रह।',
+              ),
+              countLabel: `${paymentModeSummary.length} ${t('modes', 'माध्यम')}`,
+              tone: 'border-emerald-200 bg-emerald-50',
+              badgeColor: 'text-emerald-800',
+              filename: 'fee-payment-mode-summary.csv',
+              headers: ['Payment Mode', 'Issued Receipts', 'Collected (INR)', 'Reversed (INR)'],
+              rows: paymentModeSummary.map(([mode, stats]) => [
+                mode,
+                stats.count,
+                stats.total.toFixed(2),
+                stats.reversed.toFixed(2),
+              ]),
+            },
+            {
+              id: 'all-invoices',
+              title: t('Complete Invoices Register', 'संपूर्ण बिल रजिस्टर'),
+              description: t(
+                'Master export of every billed fee invoice with gross, concession, paid, and due.',
+                'सभी जारी शुल्क बिलों का पूरा विवरण (छूट, भुगतान और बकाया सहित)।',
+              ),
+              countLabel: `${allInvoices.length} ${t('invoices', 'बिल')}`,
+              tone: 'border-slate-200 bg-slate-50',
+              badgeColor: 'text-slate-800',
+              filename: 'fee-all-invoices-register.csv',
+              headers: ['Invoice #', 'Student', 'Admission No', 'Class', 'Roll No', 'Period', 'Due Date', 'Net (INR)', 'Fine (INR)', 'Paid (INR)', 'Due (INR)', 'Status'],
+              rows: allInvoices.map((i) => [
+                i.invoice_number,
+                i.student_name,
+                i.admission_number,
+                i.class_section_label,
+                i.roll_number || '',
+                i.period_label,
+                i.due_date || '',
+                i.net_assessed_fee_inr,
+                i.late_fine_inr || '0.00',
+                i.paid_amount_inr,
+                i.due_amount_inr,
+                i.status,
+              ]),
+            },
+            {
+              id: 'receipts-register',
+              title: t('Payment Receipts Register', 'भुगतान रसीद रजिस्टर'),
+              description: t(
+                'Chronological register of all issued fee receipts with mode, date, and cashier.',
+                'सभी जारी शुल्क रसीदों का तिथिवार रजिस्टर।',
+              ),
+              countLabel: `${allReceipts.length} ${t('receipts', 'रसीदें')}`,
+              tone: 'border-emerald-200 bg-emerald-50',
+              badgeColor: 'text-emerald-800',
+              filename: 'fee-receipts-register.csv',
+              headers: ['Receipt #', 'Invoice #', 'Student', 'Admission No', 'Class', 'Mode', 'Amount (INR)', 'Paid At', 'Cashier', 'Status'],
+              rows: allReceipts.map((r) => [
+                r.receipt_number,
+                r.invoice_number,
+                r.student_name,
+                r.admission_number,
+                r.class_section_label,
+                r.payment_mode,
+                r.amount_inr,
+                r.paid_at ? String(r.paid_at).slice(0, 10) : '',
+                r.cashier_name,
+                r.status,
+              ]),
+            },
+            {
+              id: 'refunds',
+              title: t('Refunds & Reversals Report', 'रिफ़ंड व रसीद वापसी रिपोर्ट'),
+              description: t(
+                'Audit list of reversed or refunded fee receipts with reversal reasons.',
+                'वापस की गई या रिफ़ंड की गई रसीदों की कारण सहित सूची।',
+              ),
+              countLabel: `${refundedReceipts.length} ${t('reversed', 'वापस')}`,
+              tone: 'border-rose-200 bg-rose-50',
+              badgeColor: 'text-rose-800',
+              filename: 'fee-refunds-reversals.csv',
+              headers: ['Receipt #', 'Invoice #', 'Student', 'Admission No', 'Mode', 'Amount (INR)', 'Reversal Reason', 'Paid At'],
+              rows: refundedReceipts.map((r) => [
+                r.receipt_number,
+                r.invoice_number,
+                r.student_name,
+                r.admission_number,
+                r.payment_mode,
+                r.amount_inr,
+                r.reversal_reason || '',
+                r.paid_at ? String(r.paid_at).slice(0, 10) : '',
+              ]),
+            },
+            {
+              id: 'late-fines',
+              title: t('Late Fine Assessment Report', 'विलंब शुल्क रिपोर्ट'),
+              description: t(
+                'All student invoices carrying assessed late fines and settlement status.',
+                'वे सभी बिल जिन पर विलंब शुल्क लागू किया गया है।',
+              ),
+              countLabel: `${finedInvoices.length} ${t('fined', 'दंडित')}`,
+              tone: 'border-amber-200 bg-amber-50',
+              badgeColor: 'text-amber-900',
+              filename: 'fee-late-fines-report.csv',
+              headers: ['Invoice #', 'Student', 'Admission No', 'Class', 'Late Fine (INR)', 'Total Due (INR)', 'Status'],
+              rows: finedInvoices.map((i) => [
+                i.invoice_number,
+                i.student_name,
+                i.admission_number,
+                i.class_section_label,
+                i.late_fine_inr,
+                i.due_amount_inr,
+                i.status,
+              ]),
+            },
+            {
+              id: 'concessions',
+              title: t('Concessions & Scholarships', 'छूट व छात्रवृत्ति रिपोर्ट'),
+              description: t(
+                'All student waivers, discounts, funding agencies, and scholarship grants.',
+                'सभी छात्रवृत्तियाँ, छूट, अनुदान और वित्तपोषण एजेंसी का विवरण।',
+              ),
+              countLabel: `${grants.length} ${t('grants', 'अनुदान')}`,
+              tone: 'border-blue-200 bg-blue-50',
+              badgeColor: 'text-blue-800',
+              filename: 'fee-concessions-scholarships.csv',
+              headers: ['Student', 'Admission No', 'Scheme', 'Category', 'Waiver %', 'Waiver (INR)', 'Funding Agency', 'Status'],
+              rows: grants.map((g) => [
+                g.student_name,
+                g.admission_number,
+                g.scheme_name,
+                g.category,
+                g.waiver_pct,
+                g.waiver_amount_inr,
+                g.funding_agency,
+                g.status,
+              ]),
+            },
+            {
+              id: 'ledger',
+              title: t('Transaction Ledger (Audit Trail)', 'लेन-देन बहीखाता (ऑडिट)'),
+              description: t(
+                'Immutable line-by-line ledger of collections, reversals, and fine entries.',
+                'सभी शुल्क संग्रह, वापसी और विलंब शुल्क प्रविष्टियों का अपरिवर्तनीय बहीखाता।',
+              ),
+              countLabel: `${ledgerRows.length} ${t('entries', 'प्रविष्टियाँ')}`,
+              tone: 'border-slate-200 bg-slate-50',
+              badgeColor: 'text-slate-800',
+              filename: 'fee-transaction-ledger.csv',
+              headers: ['Date', 'Type', 'Invoice #', 'Student', 'Admission No', 'Receipt #', 'Amount (INR)', 'Narration'],
+              rows: ledgerRows.map((tx) => [
+                tx.created_at ? tx.created_at.slice(0, 10) : '',
+                tx.transaction_type,
+                tx.invoice_number,
+                tx.student_name,
+                tx.admission_number,
+                tx.receipt_number || '',
+                tx.amount_inr,
+                tx.narration,
+              ]),
+            },
+          ];
+
+          return (
+            <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {reportCards.map((card) => (
+                  <div
+                    key={card.id}
+                    className="rounded-[4px] border border-slate-200 bg-white p-3.5 flex flex-col gap-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="text-sm font-black text-slate-950 leading-snug">
+                        {card.title}
+                      </h3>
+                      <span
+                        className={cn(
+                          'inline-flex items-center rounded-[3px] border px-1.5 py-0.5 text-[10px] font-bold font-mono whitespace-nowrap shrink-0',
+                          card.tone,
+                          card.badgeColor,
+                        )}
+                      >
+                        {card.countLabel}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-slate-600 leading-relaxed flex-1">
+                      {card.description}
+                    </p>
+
+                    <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                      <VFButton
+                        size="sm"
+                        variant="primary"
+                        className="h-8 px-3 rounded-[4px] font-bold flex-1"
+                        leftIcon={<Download className="h-3.5 w-3.5" />}
+                        onClick={() => triggerCsv(card.filename, card.headers, card.rows, card.title)}
+                      >
+                        {t('Download CSV', 'CSV डाउनलोड')}
+                      </VFButton>
+                      <VFButton
+                        size="sm"
+                        variant="outline"
+                        className="h-8 px-2.5 rounded-[4px]"
+                        leftIcon={<Printer className="h-3.5 w-3.5" />}
+                        onClick={() => triggerPrintTable(card.title, card.headers, card.rows)}
+                      >
+                        {t('Print', 'प्रिंट')}
+                      </VFButton>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* FEE ALLOCATION & DISCOUNTS */}
         {activeView === 'allocation' && (
