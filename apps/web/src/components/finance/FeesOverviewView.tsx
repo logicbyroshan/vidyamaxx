@@ -5,6 +5,7 @@ import {
   VFCard,
   VFDrawer,
   VFEmptyState,
+  VFPieChart,
   VFStatCard,
   VFTable,
   VFTableBody,
@@ -71,6 +72,8 @@ interface ClassCardStat {
 export function FeesOverviewView({
   invoices,
   classes = [],
+  structuresCount,
+  discountsCount,
   isLoading,
   onCollectForStudent,
 }: {
@@ -93,6 +96,10 @@ export function FeesOverviewView({
   );
   const totalCollected = invoices.reduce((sum, r) => sum + Number(r.paid_amount_inr || 0), 0);
   const totalRemaining = invoices.reduce((sum, r) => sum + Number(r.due_amount_inr || 0), 0);
+  const clearedCount = invoices.filter((r) => r.status === 'Cleared').length;
+  const pendingCount = invoices.filter((r) => r.status === 'Pending').length;
+  const overdueCount = invoices.filter((r) => r.status === 'Overdue').length;
+  const pctAmount = (val: number) => (totalToCollect > 0 ? Math.round((val / totalToCollect) * 100) : 0);
   const pendingStudentsTotal = React.useMemo(() => {
     const set = new Set<string>();
     for (const inv of invoices) {
@@ -223,9 +230,10 @@ export function FeesOverviewView({
         />
       </div>
 
-      {/* Full-width Colorful Class-wise Collection Cards */}
+      {/* Main Area: Left Colorful Class Cards (9 cols) + Right Collection Mix & Fee Summary (3 cols) */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-hidden">
       <VFCard
-        className="flex-1 min-h-0 h-full flex flex-col"
+        className="lg:col-span-9 min-h-0 h-full flex flex-col"
         title={hi ? 'कक्षा-वार शुल्क आँकड़े' : 'Class-wise Fee Stats'}
         actions={
           <VFBadge variant="outline" className="font-mono text-[11px] rounded-[4px]">
@@ -248,7 +256,7 @@ export function FeesOverviewView({
             />
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
             {classCards.map((card) => {
               const hasOverdue = card.overdueCount > 0;
               const hasPending = card.pendingStudentCount > 0;
@@ -339,6 +347,63 @@ export function FeesOverviewView({
           </div>
         )}
       </VFCard>
+
+      {/* Right Column: Collection Mix Donut + Fee Summary */}
+      <div className="lg:col-span-3 min-h-0 h-full flex flex-col gap-2.5 overflow-hidden">
+        <VFCard className="shrink-0" title={hi ? 'संग्रह अनुपात' : 'Collection Mix'} bodyClassName="p-3 space-y-2">
+          <div className="flex flex-col items-center gap-2">
+            <VFPieChart
+              data={[
+                { name: hi ? 'एकत्रित' : 'Collected', value: totalCollected, color: '#059669' },
+                { name: hi ? 'शेष' : 'Remaining', value: totalRemaining, color: '#64748b' },
+              ]}
+              height={120}
+              innerRadius={36}
+              outerRadius={54}
+              centerValue={`${pctAmount(totalCollected)}%`}
+              centerLabel={hi ? 'एकत्रित' : 'Paid'}
+            />
+            <div className="w-full divide-y divide-slate-200 text-xs">
+              <div className="py-1 flex items-center justify-between gap-2">
+                <span className="font-semibold text-slate-700">{hi ? 'एकत्रित' : 'Collected'}</span>
+                <span className="font-mono font-bold text-emerald-700">{formatInr(totalCollected)}</span>
+              </div>
+              <div className="py-1 flex items-center justify-between gap-2">
+                <span className="font-semibold text-slate-700">{hi ? 'शेष' : 'Remaining'}</span>
+                <span className="font-mono font-bold text-slate-900">{formatInr(totalRemaining)}</span>
+              </div>
+            </div>
+          </div>
+        </VFCard>
+
+        <VFCard
+          className="flex-1 min-h-0 flex flex-col"
+          title={hi ? 'सारांश विवरण' : 'Fee Summary'}
+          bodyClassName="p-3 divide-y divide-slate-200 text-xs overflow-y-auto"
+        >
+          <div className="py-1.5 flex items-center justify-between">
+            <span className="text-slate-600 font-medium">{hi ? 'चुकता बिल' : 'Cleared'}</span>
+            <span className="font-mono font-bold text-emerald-700">{clearedCount}</span>
+          </div>
+          <div className="py-1.5 flex items-center justify-between">
+            <span className="text-slate-600 font-medium">{hi ? 'बकाया बिल' : 'Pending'}</span>
+            <span className="font-mono font-bold text-amber-700">{pendingCount}</span>
+          </div>
+          <div className="py-1.5 flex items-center justify-between">
+            <span className="text-slate-600 font-medium">{hi ? 'अतिदेय बिल' : 'Overdue'}</span>
+            <span className="font-mono font-bold text-rose-700">{overdueCount}</span>
+          </div>
+          <div className="py-1.5 flex items-center justify-between">
+            <span className="text-slate-600 font-medium">{hi ? 'शुल्क संरचनाएँ' : 'Fee Structures'}</span>
+            <span className="font-mono font-bold text-slate-950">{structuresCount}</span>
+          </div>
+          <div className="py-1.5 flex items-center justify-between">
+            <span className="text-slate-600 font-medium">{hi ? 'छूट / अनुदान' : 'Discounts'}</span>
+            <span className="font-mono font-bold text-slate-950">{discountsCount}</span>
+          </div>
+        </VFCard>
+      </div>
+      </div>
 
       {/* Clickable Class Card Drill-Down Drawer */}
       <VFDrawer
