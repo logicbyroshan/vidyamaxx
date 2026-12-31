@@ -151,6 +151,8 @@ export const SUBVIEW_ROLE_RULES: Record<string, Role[]> = {
   // Fees & Accounting governance (structure/refunds/accounts/periods Principal only)
   '/finance?view=structure': PRINCIPAL_ONLY_ROLES,
   '/finance?view=refunds': PRINCIPAL_ONLY_ROLES,
+  '/finance?view=invoices': SCHOOL_ONLY_ROLES,
+  '/finance?view=history': SCHOOL_ONLY_ROLES,
   '/accounting?view=accounts': PRINCIPAL_ONLY_ROLES,
   '/accounting?view=periods': PRINCIPAL_ONLY_ROLES,
 

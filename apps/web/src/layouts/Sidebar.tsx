@@ -29,6 +29,7 @@ import {
   CalendarDays,
   FileSpreadsheet,
   GraduationCap,
+  History,
   Home,
   Key,
   LayoutDashboard,
@@ -359,8 +360,9 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         children: [
           { id: 'fee-overview', labelEn: 'Overview', labelHi: 'अवलोकन', route: '/finance', search: { view: 'overview' }, icon: LayoutGrid, moduleId: 'finance' },
           { id: 'fee-structure', labelEn: 'Fee Structure', labelHi: 'शुल्क संरचना', route: '/finance', search: { view: 'structure' }, icon: Layers, moduleId: 'finance', roles: PRINCIPAL_ONLY_ROLES },
-          { id: 'fee-allocation', labelEn: 'Fee Allocation', labelHi: 'शुल्क आवंटन', route: '/finance', search: { view: 'allocation' }, icon: Award, moduleId: 'finance', roles: ADMIN_EXEC_ROLES },
           { id: 'fee-collection', labelEn: 'Fee Collection', labelHi: 'शुल्क संग्रह', route: '/finance', search: { view: 'collection' }, icon: Receipt, moduleId: 'finance', roles: ADMIN_EXEC_ROLES },
+          { id: 'fee-invoices', labelEn: 'All Invoices', labelHi: 'सभी बिल', route: '/finance', search: { view: 'invoices' }, icon: ClipboardList, moduleId: 'finance', roles: ADMIN_EXEC_ROLES },
+          { id: 'fee-history', labelEn: 'Payment History', labelHi: 'भुगतान इतिहास', route: '/finance', search: { view: 'history' }, icon: History, moduleId: 'finance', roles: ADMIN_EXEC_ROLES },
           { id: 'fee-refunds', labelEn: 'Refunds', labelHi: 'रिफ़ंड', route: '/finance', search: { view: 'refunds' }, icon: RotateCcw, moduleId: 'finance', roles: PRINCIPAL_ONLY_ROLES },
           { id: 'fee-reports', labelEn: 'Reports', labelHi: 'रिपोर्ट', route: '/finance', search: { view: 'reports' }, icon: FileSpreadsheet, moduleId: 'finance', roles: ADMIN_EXEC_ROLES },
         ],
