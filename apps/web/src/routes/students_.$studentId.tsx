@@ -8,7 +8,6 @@ import {
   VFCard,
   VFCheckbox,
   VFConfirmDialog,
-  VFDrawer,
   VFInput,
   VFPageContainer,
   VFPageToolbar,
@@ -24,7 +23,6 @@ import {
   VFTabs,
   VFLoadingTableRows,
 } from '@vidyafloww/ui';
-import { escapeHtml } from '@vidyafloww/utils';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -35,26 +33,27 @@ import {
   ChevronRight,
   Copy,
   CreditCard,
-  Download,
   Edit3,
   ExternalLink,
   FileText,
   History,
+  IdCard,
   MessageSquare,
-  Printer,
   RotateCcw,
-  Upload,
   UserCheck,
   Users,
   UserX,
 } from 'lucide-react';
 import * as React from 'react';
-import { printHtmlViaIframe } from '../components/profile/types';
 import { UnsavedChangesDialog } from '../components/common/UnsavedChangesDialog';
+import {
+  StudentAcademicsPanel,
+  StudentDocumentsPanel,
+  StudentVisitingPassPanel,
+} from '../components/students/StudentProfilePanels';
 import { useTranslation } from '../hooks/useTranslation';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import {
-  downloadStoredDocument,
   getStudentFieldValue,
   mapApiStudentToRecord,
   type ApiStudentRow,
@@ -131,6 +130,7 @@ function StudentProfilePage() {
     if (raw.startsWith('hist')) return 'history';
     if (raw.startsWith('doc')) return 'documents';
     if (raw.startsWith('guard')) return 'guardians';
+    if (raw.startsWith('visit') || raw.startsWith('gate')) return 'visiting-pass';
     return 'overview';
   }, [isTeacher]);
 
@@ -138,7 +138,7 @@ function StudentProfilePage() {
   const [directStudent, setDirectStudent] = React.useState<StudentRecord | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [activeTab, setActiveTab] = React.useState<
-    'overview' | 'academics' | 'fees' | 'history' | 'documents' | 'guardians'
+    'overview' | 'academics' | 'fees' | 'history' | 'documents' | 'guardians' | 'visiting-pass'
   >(initialTabFromQuery);
 
   const [isEditingStudent, setIsEditingStudent] = React.useState(false);
@@ -153,14 +153,6 @@ function StudentProfilePage() {
   const [remarkText, setRemarkText] = React.useState('');
   const [remarkType, setRemarkType] = React.useState<'REMARK' | 'DISCIPLINE_NOTE'>('REMARK');
   const [remarkSaving, setRemarkSaving] = React.useState(false);
-
-  const [studentDocs, setStudentDocs] = React.useState<any[]>([]);
-  const [docsLoading, setDocsLoading] = React.useState(false);
-  const [docTitle, setDocTitle] = React.useState('');
-  const [docCategory, setDocCategory] = React.useState('Identity KYC');
-  const [docConfidential, setDocConfidential] = React.useState(false);
-  const [docFile, setDocFile] = React.useState<File | null>(null);
-  const [docUploading, setDocUploading] = React.useState(false);
 
   const [studentGuardians, setStudentGuardians] = React.useState<any[]>([]);
   const [guardiansLoading, setGuardiansLoading] = React.useState(false);
@@ -192,13 +184,6 @@ function StudentProfilePage() {
   const [studentInvoices, setStudentInvoices] = React.useState<StudentFeeInvoiceRow[]>([]);
   const [invoicesLoading, setInvoicesLoading] = React.useState(false);
   const [invoicesError, setInvoicesError] = React.useState<string | null>(null);
-  const [payInvoice, setPayInvoice] = React.useState<StudentFeeInvoiceRow | null>(null);
-  const [payAmount, setPayAmount] = React.useState('');
-  const [payMode, setPayMode] = React.useState('UPI / QR Code');
-  const [payReceiptNo, setPayReceiptNo] = React.useState('');
-  const [payRef, setPayRef] = React.useState('');
-  const [payBank, setPayBank] = React.useState('');
-  const [payBusy, setPayBusy] = React.useState(false);
 
   const loadStudentData = React.useCallback(async () => {
     setLoading(true);
@@ -340,18 +325,6 @@ function StudentProfilePage() {
     }
   }, []);
 
-  const loadStudentDocuments = React.useCallback(async (id: string) => {
-    setDocsLoading(true);
-    try {
-      const res = await apiClient.get(`/students/${id}/documents/`);
-      setStudentDocs(extractApiList<any>(res));
-    } catch {
-      setStudentDocs([]);
-    } finally {
-      setDocsLoading(false);
-    }
-  }, []);
-
   const loadStudentGuardians = React.useCallback(async (id: string) => {
     setGuardiansLoading(true);
     try {
@@ -390,8 +363,6 @@ function StudentProfilePage() {
             });
           });
       }
-    } else if (activeTab === 'documents') {
-      void loadStudentDocuments(activeStudentUuid);
     } else if (activeTab === 'guardians') {
       void loadStudentGuardians(activeStudentUuid);
     }
@@ -399,7 +370,6 @@ function StudentProfilePage() {
     activeStudentUuid,
     activeTab,
     loadStudentHistory,
-    loadStudentDocuments,
     loadStudentGuardians,
     academicSessionsList.length,
     academicClassesList.length,
@@ -449,32 +419,59 @@ function StudentProfilePage() {
       try {
         const avatarUrlCandidate = studentFormData.avatarUrl?.trim() || '';
         const hasRemoteAvatar = /^https?:\/\//i.test(avatarUrlCandidate);
+        const nextCommuteMode = studentFormData.commuteMode || 'Self / Own';
+        const nextTransportOpted = nextCommuteMode === 'Bus';
+        const nextRouteLabel =
+          nextCommuteMode === 'Hostel'
+            ? 'Hostel Resident'
+            : nextCommuteMode === 'Self / Own'
+              ? studentFormData.transport && !/hostel/i.test(studentFormData.transport)
+                ? studentFormData.transport
+                : 'Self / Own'
+              : studentFormData.transport || 'School Bus';
+        const mergedCustom = {
+          ...(activeStudent.customFields || {}),
+          ...(studentFormData.customFields || {}),
+          medium: (studentFormData.medium || 'English').trim() || 'English',
+          commute_mode: nextCommuteMode,
+        };
         await apiClient.patch(API_ENDPOINTS.STUDENTS.DETAIL(String(studentFormData.id)), {
           full_name: studentFormData.name,
+          current_roll_number: studentFormData.roll,
+          blood_group: studentFormData.bloodGroup === '—' ? '' : studentFormData.bloodGroup,
           primary_guardian_name: studentFormData.guardian,
-          mother_name: studentFormData.motherName,
+          mother_name: studentFormData.motherName === '—' ? '' : studentFormData.motherName,
           guardian_phone: studentFormData.phone,
           guardian_email: studentFormData.email,
+          guardian_occupation: studentFormData.guardianOccupation,
+          guardian_qualification: studentFormData.guardianQualification,
           address: studentFormData.address,
+          city: studentFormData.city,
           house_name: studentFormData.house,
+          class_teacher_name: studentFormData.classTeacher,
+          medical_notes: studentFormData.medical,
+          transport_opted: nextTransportOpted,
+          transport_route_label: nextRouteLabel,
+          bus_stop_label: studentFormData.busStop || '',
+          custom_fields_json: mergedCustom,
           ...(hasRemoteAvatar ? { avatar_url: avatarUrlCandidate } : {}),
         });
         await loadStudentData();
         setIsEditingStudent(false);
         setStudentFormData(null);
         setStudentEditSnapshot(null);
-        addNotification({
+        showToast({
+          type: 'success',
           title: isHindi ? 'प्रोफ़ाइल अपडेट हुई' : 'Student Profile Updated',
           description: isHindi
             ? `${studentFormData.name} का विवरण सहेजा गया।`
             : `Changes saved for ${studentFormData.name}.`,
-          type: 'success',
         });
       } catch (err) {
-        addNotification({
+        showToast({
+          type: 'error',
           title: isHindi ? 'सहेजने में विफल' : 'Save Failed',
           description: err instanceof Error ? err.message : 'Unable to save student changes.',
-          type: 'error',
         });
       }
     }
@@ -503,50 +500,6 @@ function StudentProfilePage() {
       });
     } finally {
       setRemarkSaving(false);
-    }
-  };
-
-  const handleUploadStudentDoc = async () => {
-    if (!activeStudentUuid || !docFile) return;
-    setDocUploading(true);
-    try {
-      const formData = new FormData();
-      formData.append('file', docFile);
-      formData.append('title', docTitle.trim() || docFile.name);
-      formData.append('document_category', docCategory);
-      formData.append('is_confidential', String(docConfidential));
-      await apiClient.post(`/students/${activeStudentUuid}/documents/`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      setDocFile(null);
-      setDocTitle('');
-      setDocConfidential(false);
-      await loadStudentDocuments(activeStudentUuid);
-      addNotification({
-        title: isHindi ? 'दस्तावेज़ अपलोड हुआ' : 'Document Uploaded',
-        description: isHindi ? 'छात्र दस्तावेज़ सुरक्षित रूप से सहेजा गया।' : 'Document saved to student dossier.',
-        type: 'success',
-      });
-    } catch (err) {
-      addNotification({
-        title: isHindi ? 'अपलोड विफल' : 'Upload Failed',
-        description: err instanceof Error ? err.message : 'Unable to upload document.',
-        type: 'error',
-      });
-    } finally {
-      setDocUploading(false);
-    }
-  };
-
-  const handleDownloadDoc = async (doc: any) => {
-    try {
-      await downloadStoredDocument(doc);
-    } catch (err) {
-      addNotification({
-        title: isHindi ? 'डाउनलोड विफल' : 'Download Failed',
-        description: err instanceof Error ? err.message : 'Unable to download document.',
-        type: 'error',
-      });
     }
   };
 
@@ -698,76 +651,6 @@ function StudentProfilePage() {
     void loadStudentInvoices();
   }, [loadStudentInvoices]);
 
-  const openQuickPay = (inv: StudentFeeInvoiceRow) => {
-    const due = Number(inv.due_amount_inr || 0);
-    setPayInvoice(inv);
-    setPayAmount(due > 0 ? due.toFixed(2) : '');
-    setPayMode('UPI / QR Code');
-    const stamp = new Date().toISOString().replace(/\D/g, '').slice(2, 12);
-    setPayReceiptNo(`RCP-${stamp}`);
-    setPayRef('');
-    setPayBank('');
-  };
-
-  const handleQuickPaySubmit = async () => {
-    if (!payInvoice) return;
-    const amt = Number(payAmount);
-    const maxDue = Number(payInvoice.due_amount_inr || 0);
-    if (!Number.isFinite(amt) || amt <= 0 || amt > maxDue) {
-      showErrorModal({
-        title: isHindi ? 'अमान्य राशि' : 'Invalid Amount',
-        description: isHindi
-          ? `कृपया ₹0.01 और ₹${maxDue.toFixed(2)} के बीच राशि दर्ज करें।`
-          : `Enter an amount between ₹0.01 and ₹${maxDue.toFixed(2)}.`,
-      });
-      return;
-    }
-    const rcp = payReceiptNo.trim();
-    if (!rcp) {
-      showErrorModal({
-        title: isHindi ? 'रसीद क्र. आवश्यक' : 'Receipt Number Required',
-        description: isHindi ? 'कृपया रसीद क्रमांक दर्ज करें।' : 'Please enter a receipt number.',
-      });
-      return;
-    }
-    setPayBusy(true);
-    try {
-      const refParts = [
-        payInvoice.period_label || 'Fee Payment',
-        payRef.trim() ? `Ref: ${payRef.trim()}` : '',
-        payBank.trim() ? `Bank: ${payBank.trim()}` : '',
-      ].filter(Boolean);
-      await apiClient.post('/api/v1/finance/collect/', {
-        invoice_id: payInvoice.id,
-        receipt_number: rcp,
-        amount_inr: amt.toFixed(2),
-        payment_mode: payMode,
-        period_label: refParts.join(' · '),
-        idempotency_key: `payment:${payInvoice.id}:${rcp}`,
-      });
-      const paidInvNo = payInvoice.invoice_number;
-      setPayInvoice(null);
-      await loadStudentInvoices();
-      showCompletionModal({
-        title: isHindi ? 'शुल्क भुगतान दर्ज हुआ' : 'Fee Payment Recorded',
-        description: isHindi
-          ? `${activeStudent?.name || ''} के लिए ₹${amt.toLocaleString('en-IN')} का भुगतान दर्ज किया गया।`
-          : `Recorded ₹${amt.toLocaleString('en-IN')} payment for ${activeStudent?.name || ''} (${paidInvNo}).`,
-        details: [
-          { label: isHindi ? 'रसीद क्र.' : 'Receipt #', value: rcp, mono: true },
-          { label: isHindi ? 'माध्यम' : 'Mode', value: payMode },
-        ],
-      });
-    } catch (err) {
-      showErrorModal({
-        title: isHindi ? 'भुगतान विफल' : 'Payment Failed',
-        description: err instanceof Error ? err.message : 'Unable to record fee payment.',
-      });
-    } finally {
-      setPayBusy(false);
-    }
-  };
-
   const feeSummary = React.useMemo(() => {
     let assessed = 0;
     let paid = 0;
@@ -851,21 +734,6 @@ function StudentProfilePage() {
   const displayedPhoto =
     isEditingStudent && studentFormData?.avatarUrl ? studentFormData.avatarUrl : activeStudent.avatarUrl;
 
-  const testRows: Array<{ subject: string; max: number; score: number; grade: string }> = Array.isArray(
-    activeStudent.recentTestScores,
-  )
-    ? activeStudent.recentTestScores.map((ts, i) => {
-        const max = Number(ts.max) || 100;
-        const score = Number(ts.score) || 0;
-        const pctVal = max > 0 ? Math.round((score / max) * 100) : 0;
-        const grade = pctVal >= 91 ? 'A1' : pctVal >= 81 ? 'A2' : pctVal >= 71 ? 'B1' : pctVal >= 61 ? 'B2' : 'C1';
-        return { subject: ts.subject || `Subject ${i + 1}`, max, score, grade: ts.grade || grade };
-      })
-    : [];
-  const totalObtained = testRows.reduce((s, r) => s + r.score, 0);
-  const totalMax = testRows.reduce((s, r) => s + r.max, 0);
-  const aggPct = totalMax > 0 ? `${((totalObtained / totalMax) * 100).toFixed(1)}%` : '—';
-
   const tabItems = [
     { id: 'overview', label: isHindi ? 'प्रोफ़ाइल' : 'Profile', icon: <UserCheck className="h-3.5 w-3.5" /> },
     { id: 'academics', label: isHindi ? 'अकादमिक' : 'Academics', icon: <BarChart3 className="h-3.5 w-3.5" /> },
@@ -873,6 +741,7 @@ function StudentProfilePage() {
     { id: 'history', label: isHindi ? 'इतिहास' : 'History', icon: <History className="h-3.5 w-3.5" /> },
     { id: 'documents', label: isHindi ? 'दस्तावेज़' : 'Documents', icon: <FileText className="h-3.5 w-3.5" /> },
     { id: 'guardians', label: isHindi ? 'अभिभावक' : 'Guardians', icon: <Users className="h-3.5 w-3.5" /> },
+    { id: 'visiting-pass', label: isHindi ? 'विजिटिंग पास' : 'Visiting Pass', icon: <IdCard className="h-3.5 w-3.5" /> },
   ];
 
   return (
@@ -947,39 +816,9 @@ function StudentProfilePage() {
             </>
           ) : (
             !isTeacher && (
-              <div className="flex items-center gap-1.5">
-                {activeAdmNo && (
-                  <VFButton
-                    size="sm"
-                    variant="outline"
-                    className="border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
-                    leftIcon={<CreditCard className="h-3.5 w-3.5" />}
-                    onClick={() => {
-                      const unpaid = studentInvoices.find((inv) => Number(inv.due_amount_inr || 0) > 0);
-                      if (unpaid) {
-                        setActiveTab('fees');
-                        openQuickPay(unpaid);
-                      } else {
-                        void navigate({
-                          to: '/finance' as never,
-                          search: { view: 'collection', adm: activeAdmNo } as never,
-                        });
-                      }
-                    }}
-                  >
-                    {isHindi
-                      ? feeSummary.due > 0
-                        ? `फीस जमा करें (₹${feeSummary.due.toLocaleString('en-IN')})`
-                        : 'फीस जमा करें'
-                      : feeSummary.due > 0
-                        ? `Pay Fee (₹${feeSummary.due.toLocaleString('en-IN')})`
-                        : 'Pay Fee'}
-                  </VFButton>
-                )}
-                <VFButton size="sm" leftIcon={<Edit3 className="h-3.5 w-3.5" />} onClick={handleStartEdit}>
-                  {isHindi ? 'संपादित करें' : 'Edit Profile'}
-                </VFButton>
-              </div>
+              <VFButton size="sm" leftIcon={<Edit3 className="h-3.5 w-3.5" />} onClick={handleStartEdit}>
+                {isHindi ? 'संपादित करें' : 'Edit Profile'}
+              </VFButton>
             )
           )}
         </div>
@@ -1008,7 +847,7 @@ function StudentProfilePage() {
                 <VFPersonPhoto
                   src={displayedPhoto}
                   name={activeStudent.name}
-                  size="xl"
+                  className="w-[120px] h-[160px] aspect-[3/4]"
                 />
               </div>
               {isEditingStudent && (
@@ -1079,11 +918,17 @@ function StudentProfilePage() {
             )}
           </div>
 
-          {/* Core Identity Summary Facts (Single source of truth — not duplicated on right) */}
+          {/* Core Identity Summary Facts (includes Medium & Bus/Hostel/Own commute mode) */}
           <div className="border-t border-slate-300 pt-2 divide-y divide-slate-200 text-xs">
             {[
               { label: isHindi ? 'कक्षा / सेक्शन' : 'Class / Sec', value: `${activeStudent.class} · ${activeStudent.section || 'A'}` },
               { label: isHindi ? 'रोल नं.' : 'Roll No.', value: activeStudent.roll, mono: true },
+              { label: isHindi ? 'माध्यम' : 'Medium', value: activeStudent.medium || 'English' },
+              {
+                label: isHindi ? 'यात्रा / निवास' : 'Commute / Stay',
+                value: activeStudent.commuteMode || 'Self / Own',
+                badge: true,
+              },
               { label: isHindi ? 'सदन' : 'House', value: activeStudent.house },
               { label: isHindi ? 'जन्म तिथि' : 'DOB', value: activeStudent.dob, mono: true },
               { label: isHindi ? 'रक्त समूह' : 'Blood Group', value: activeStudent.bloodGroup, mono: true },
@@ -1091,9 +936,27 @@ function StudentProfilePage() {
             ].map((row) => (
               <div key={row.label} className="py-1.5 flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold text-slate-600">{row.label}</span>
-                <span className={cn('text-xs font-bold text-slate-950 truncate', row.mono && 'font-mono')}>
-                  {row.value || '—'}
-                </span>
+                {row.badge ? (
+                  <VFBadge
+                    variant={
+                      row.value === 'Bus'
+                        ? 'info'
+                        : row.value === 'Hostel'
+                          ? 'warning'
+                          : 'outline'
+                    }
+                  >
+                    {row.value === 'Bus'
+                      ? isHindi ? 'स्कूल बस' : 'School Bus'
+                      : row.value === 'Hostel'
+                        ? isHindi ? 'छात्रावास' : 'Hostel'
+                        : isHindi ? 'स्वयं / निजी' : 'Self / Own'}
+                  </VFBadge>
+                ) : (
+                  <span className={cn('text-xs font-bold text-slate-950 truncate', row.mono && 'font-mono')}>
+                    {row.value || '—'}
+                  </span>
+                )}
               </div>
             ))}
           </div>
@@ -1227,10 +1090,43 @@ function StudentProfilePage() {
                       onChange={(e) => setStudentFormData({ ...studentFormData, classTeacher: e.target.value })}
                       className="text-xs bg-white"
                     />
+                    <VFSelect
+                      size="sm"
+                      label={isHindi ? 'माध्यम (Medium)' : 'Medium'}
+                      value={studentFormData.medium ?? 'English'}
+                      onChange={(e) => setStudentFormData({ ...studentFormData, medium: String(e.target.value) })}
+                      options={[
+                        { value: 'English', label: isHindi ? 'अंग्रेज़ी (English)' : 'English' },
+                        { value: 'Hindi', label: isHindi ? 'हिंदी (Hindi)' : 'Hindi' },
+                        { value: 'Bilingual', label: isHindi ? 'द्विभाषी (Bilingual)' : 'Bilingual' },
+                      ]}
+                    />
+                    <VFSelect
+                      size="sm"
+                      label={isHindi ? 'यात्रा / निवास (Bus / Hostel / Own)' : 'Commute / Stay'}
+                      value={studentFormData.commuteMode ?? 'Self / Own'}
+                      onChange={(e) =>
+                        setStudentFormData({
+                          ...studentFormData,
+                          commuteMode: String(e.target.value) as 'Bus' | 'Hostel' | 'Self / Own',
+                        })
+                      }
+                      options={[
+                        { value: 'Self / Own', label: isHindi ? 'स्वयं / निजी (Day Scholar)' : 'Self / Own (Day Scholar)' },
+                        { value: 'Bus', label: isHindi ? 'स्कूल बस (School Bus)' : 'School Bus' },
+                        { value: 'Hostel', label: isHindi ? 'छात्रावास (Hostel)' : 'Hostel Resident' },
+                      ]}
+                    />
                     <VFInput
-                      label={isHindi ? 'परिवहन' : 'Transport'}
+                      label={isHindi ? 'बस रूट / परिवहन' : 'Transport Route'}
                       value={studentFormData.transport ?? ''}
                       onChange={(e) => setStudentFormData({ ...studentFormData, transport: e.target.value })}
+                      className="text-xs bg-white"
+                    />
+                    <VFInput
+                      label={isHindi ? 'बस स्टॉप' : 'Bus Stop'}
+                      value={studentFormData.busStop ?? ''}
+                      onChange={(e) => setStudentFormData({ ...studentFormData, busStop: e.target.value })}
                       className="text-xs bg-white"
                     />
                     <VFInput
@@ -1263,10 +1159,13 @@ function StudentProfilePage() {
                 </VFCard>
 
                 <VFCard title={isHindi ? 'विद्यालय एवं परिवहन विवरण' : 'School & Campus Details'}>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                     <InfoTile label={isHindi ? 'कक्षा शिक्षक' : 'Class Teacher'} value={activeStudent.classTeacher} />
-                    <InfoTile label={isHindi ? 'परिवहन' : 'Transport Route'} value={activeStudent.transport} />
-                    <InfoTile label={isHindi ? 'चिकित्सा नोट' : 'Medical Remarks'} value={activeStudent.medical} />
+                    <InfoTile label={isHindi ? 'माध्यम' : 'Medium'} value={activeStudent.medium || 'English'} />
+                    <InfoTile label={isHindi ? 'यात्रा / निवास' : 'Commute / Stay'} value={activeStudent.commuteMode || 'Self / Own'} />
+                    <InfoTile label={isHindi ? 'बस रूट / परिवहन' : 'Transport Route'} value={activeStudent.transport} />
+                    <InfoTile label={isHindi ? 'बस स्टॉप' : 'Bus Stop'} value={activeStudent.busStop} />
+                    <InfoTile label={isHindi ? 'चिकित्सा नोट' : 'Medical Remarks'} value={activeStudent.medical} className="sm:col-span-2 lg:col-span-3" />
                   </div>
                 </VFCard>
               </div>
@@ -1274,70 +1173,11 @@ function StudentProfilePage() {
           )}
 
           {activeTab === 'academics' && (
-            <div className="space-y-2.5">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <VFStatCard title={isHindi ? 'प्राप्तांक' : 'Aggregate Score'} value={aggPct} accentColor="blue" icon={<BarChart3 />} />
-                <VFStatCard title={isHindi ? 'रैंक' : 'Class Rank'} value={activeStudent.rank || '—'} accentColor="primary" icon={<UserCheck />} />
-                <VFStatCard title={isHindi ? 'उपस्थिति' : 'Attendance'} value={activeStudent.attendance || '—'} accentColor="emerald" icon={<History />} />
-              </div>
-
-              <VFCard
-                title={isHindi ? 'विषयवार परिणाम' : 'Subject-wise Assessment Marks'}
-                bodyClassName="p-0"
-                actions={
-                  <VFButton
-                    size="sm"
-                    variant="outline"
-                    leftIcon={<Printer className="h-3.5 w-3.5" />}
-                    onClick={() => {
-                      const rowsHtml = testRows
-                        .map(
-                          (r) =>
-                            `<tr><td style="padding:6px;border:1px solid #ddd">${escapeHtml(r.subject)}</td><td style="padding:6px;border:1px solid #ddd;text-align:center">${r.score} / ${r.max}</td><td style="padding:6px;border:1px solid #ddd;text-align:right">${escapeHtml(r.grade)}</td></tr>`,
-                        )
-                        .join('');
-                      printHtmlViaIframe(
-                        `<div style="font-family:'Anek Devanagari',system-ui,sans-serif;padding:24px"><h2>${escapeHtml(activeStudent.name)} (${escapeHtml(activeStudent.admNo)})</h2><p>Session: ${escapeHtml(activeSession)} · Aggregate: ${escapeHtml(aggPct)}</p><table style="width:100%;border-collapse:collapse;margin-top:12px"><thead><tr><th style="padding:6px;border:1px solid #ddd;text-align:left">Subject</th><th style="padding:6px;border:1px solid #ddd">Marks</th><th style="padding:6px;border:1px solid #ddd;text-align:right">Grade</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`,
-                        `Academic Report - ${activeStudent.name}`,
-                      );
-                    }}
-                  >
-                    {isHindi ? 'प्रिंट करें' : 'Print Report'}
-                  </VFButton>
-                }
-              >
-                <VFTable className="text-xs border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
-                  <VFTableHead>
-                    <VFTableRow>
-                      <VFTableHeaderCell sticky={false}>{isHindi ? 'विषय' : 'Subject'}</VFTableHeaderCell>
-                      <VFTableHeaderCell sticky={false} align="center">{isHindi ? 'अंक' : 'Marks'}</VFTableHeaderCell>
-                      <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'ग्रेड' : 'Grade'}</VFTableHeaderCell>
-                    </VFTableRow>
-                  </VFTableHead>
-                  <VFTableBody>
-                    {testRows.length === 0 ? (
-                      <VFTableRow>
-                        <VFTableCell colSpan={3} className="py-4 text-center text-xs text-muted-foreground">
-                          {isHindi ? 'इस सत्र के लिए अभी कोई अंक दर्ज नहीं हैं।' : `No marks recorded for ${activeSession} yet.`}
-                        </VFTableCell>
-                      </VFTableRow>
-                    ) : (
-                      testRows.map((row, idx) => (
-                        <VFTableRow key={idx}>
-                          <VFTableCell className="font-semibold text-foreground">{row.subject}</VFTableCell>
-                          <VFTableCell align="center" className="font-mono font-bold text-foreground">
-                            {row.score} / {row.max}
-                          </VFTableCell>
-                          <VFTableCell align="right">
-                            <VFBadge variant="success">{row.grade}</VFBadge>
-                          </VFTableCell>
-                        </VFTableRow>
-                      ))
-                    )}
-                  </VFTableBody>
-                </VFTable>
-              </VFCard>
-            </div>
+            <StudentAcademicsPanel
+              student={activeStudent}
+              activeSession={activeSession}
+              isHindi={isHindi}
+            />
           )}
 
           {!isTeacher && activeTab === 'fees' && (
@@ -1364,32 +1204,17 @@ function StudentProfilePage() {
               </div>
 
               <VFCard
-                title={isHindi ? 'शुल्क चालान विवरण' : 'Live Fee Invoices'}
+                title={isHindi ? 'शुल्क चालान विवरण' : 'Fee Invoices'}
                 bodyClassName="p-0"
                 actions={
-                  <div className="flex items-center gap-1.5">
-                    {(() => {
-                      const unpaid = studentInvoices.find((inv) => Number(inv.due_amount_inr || 0) > 0);
-                      return unpaid ? (
-                        <VFButton
-                          size="sm"
-                          variant="success"
-                          leftIcon={<CreditCard className="h-3.5 w-3.5" />}
-                          onClick={() => openQuickPay(unpaid)}
-                        >
-                          {isHindi ? 'सीधे फीस भरें' : 'Pay Fee Now'}
-                        </VFButton>
-                      ) : null;
-                    })()}
-                    <Link
-                      to="/finance"
-                      search={{ view: 'collection', ...(activeAdmNo ? { adm: activeAdmNo } : {}) } as never}
-                    >
-                      <VFButton size="sm" variant="outline" rightIcon={<ExternalLink className="h-3.5 w-3.5" />}>
-                        {isHindi ? 'फ़ीस काउंटर खोलें' : 'Open Fee Counter'}
-                      </VFButton>
-                    </Link>
-                  </div>
+                  <Link
+                    to="/finance"
+                    search={{ view: 'collection', ...(activeAdmNo ? { adm: activeAdmNo } : {}) } as never}
+                  >
+                    <VFButton size="sm" variant="primary" rightIcon={<ExternalLink className="h-3.5 w-3.5" />}>
+                      {isHindi ? 'फ़ीस भुगतान पेज खोलें' : 'Go to Fee Collection'}
+                    </VFButton>
+                  </Link>
                 }
               >
                 {invoicesError ? (
@@ -1407,15 +1232,14 @@ function StudentProfilePage() {
                         <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'जमा' : 'Paid'}</VFTableHeaderCell>
                         <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'बकाया' : 'Due'}</VFTableHeaderCell>
                         <VFTableHeaderCell sticky={false} align="center">{isHindi ? 'स्थिति' : 'Status'}</VFTableHeaderCell>
-                        <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'भुगतान' : 'Action'}</VFTableHeaderCell>
                       </VFTableRow>
                     </VFTableHead>
                     <VFTableBody>
                       {invoicesLoading ? (
-                        <VFLoadingTableRows rows={3} cols={8} />
+                        <VFLoadingTableRows rows={3} cols={7} />
                       ) : studentInvoices.length === 0 ? (
                         <VFTableRow>
-                          <VFTableCell colSpan={8} className="py-4 text-center text-xs text-muted-foreground">
+                          <VFTableCell colSpan={7} className="py-4 text-center text-xs text-muted-foreground">
                             {isHindi
                               ? 'इस छात्र के लिए कोई शुल्क चालान नहीं मिला।'
                               : 'No fee invoices recorded for this student yet.'}
@@ -1445,23 +1269,6 @@ function StudentProfilePage() {
                                 <VFBadge variant={st === 'paid' || st === 'cleared' ? 'success' : st === 'partial' ? 'warning' : 'danger'}>
                                   {inv.status || 'Pending'}
                                 </VFBadge>
-                              </VFTableCell>
-                              <VFTableCell align="right">
-                                {dueAmt > 0 ? (
-                                  <VFButton
-                                    size="sm"
-                                    variant="success"
-                                    className="h-7 px-2.5 text-xs"
-                                    leftIcon={<CreditCard className="h-3 w-3" />}
-                                    onClick={() => openQuickPay(inv)}
-                                  >
-                                    {isHindi ? 'जमा करें' : 'Pay'}
-                                  </VFButton>
-                                ) : (
-                                  <span className="text-[11px] font-semibold text-emerald-700">
-                                    {isHindi ? 'पूर्ण' : 'Paid'}
-                                  </span>
-                                )}
                               </VFTableCell>
                             </VFTableRow>
                           );
@@ -1739,121 +1546,38 @@ function StudentProfilePage() {
           )}
 
           {activeTab === 'documents' && (
-            <div className="space-y-2.5">
-              {!activeStudentUuid ? (
-                <div className="p-3 rounded-[4px] border border-border bg-white text-xs text-muted-foreground">
-                  {isHindi
-                    ? 'दस्तावेज़ प्रबंधित करने के लिए सिंक किया गया छात्र चुनें।'
-                    : 'Select a synced student record to view and upload scoped documents.'}
-                </div>
-              ) : (
-                <>
-                  {!isTeacher && (
-                    <VFCard title={isHindi ? 'दस्तावेज़ अपलोड करें' : 'Upload Student Document'}>
-                      <div className="space-y-2">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <VFInput
-                            label={isHindi ? 'दस्तावेज़ शीर्षक' : 'Document Title'}
-                            value={docTitle}
-                            onChange={(e) => setDocTitle(e.target.value)}
-                            placeholder={isHindi ? 'जैसे: जन्म प्रमाण पत्र' : 'e.g. Birth Certificate'}
-                            className="text-xs"
-                          />
-                          <VFSelect
-                            size="sm"
-                            label={isHindi ? 'श्रेणी' : 'Category'}
-                            value={docCategory}
-                            onChange={(e) => setDocCategory(String(e.target.value))}
-                            options={[
-                              { value: 'Identity KYC', label: isHindi ? 'पहचान KYC' : 'Identity KYC' },
-                              { value: 'Transfer Certificate', label: isHindi ? 'स्थानांतरण प्रमाण पत्र' : 'Transfer Certificate' },
-                              { value: 'Marksheet', label: isHindi ? 'अंकतालिका' : 'Marksheet' },
-                              { value: 'Medical', label: isHindi ? 'चिकित्सा' : 'Medical' },
-                              { value: 'Other', label: isHindi ? 'अन्य' : 'Other' },
-                            ]}
-                          />
-                        </div>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-3">
-                            <VFInput
-                              type="file"
-                              accept=".pdf,.png,.jpg,.jpeg,.webp"
-                              onChange={(e) => setDocFile(e.target.files?.[0] || null)}
-                              className="text-xs py-1 max-w-[230px]"
-                            />
-                            <VFCheckbox
-                              label={isHindi ? 'गोपनीय दस्तावेज़' : 'Confidential'}
-                              checked={docConfidential}
-                              onChange={(e) => setDocConfidential(e.target.checked)}
-                            />
-                          </div>
-                          <VFButton
-                            size="sm"
-                            isLoading={docUploading}
-                            disabled={!docFile}
-                            leftIcon={<Upload className="h-3.5 w-3.5" />}
-                            onClick={handleUploadStudentDoc}
-                          >
-                            {isHindi ? 'अपलोड करें' : 'Upload'}
-                          </VFButton>
-                        </div>
-                      </div>
-                    </VFCard>
-                  )}
+            <StudentDocumentsPanel
+              studentUuid={activeStudentUuid}
+              isTeacher={isTeacher}
+              isHindi={isHindi}
+            />
+          )}
 
-                  <div className="rounded-[4px] border border-border bg-white overflow-hidden">
-                    <VFTable className="text-xs border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
-                      <VFTableHead>
-                        <VFTableRow>
-                          <VFTableHeaderCell sticky={false}>{isHindi ? 'शीर्षक' : 'Title'}</VFTableHeaderCell>
-                          <VFTableHeaderCell sticky={false}>{isHindi ? 'श्रेणी' : 'Category'}</VFTableHeaderCell>
-                          <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'डाउनलोड' : 'Action'}</VFTableHeaderCell>
-                        </VFTableRow>
-                      </VFTableHead>
-                      <VFTableBody>
-                        {docsLoading ? (
-                          <VFLoadingTableRows rows={4} cols={3} />
-                        ) : studentDocs.length === 0 ? (
-                          <VFTableRow>
-                            <VFTableCell colSpan={3} className="py-3.5 text-center text-xs text-muted-foreground">
-                              {isHindi ? 'कोई दस्तावेज़ अपलोड नहीं है।' : 'No documents uploaded for this student.'}
-                            </VFTableCell>
-                          </VFTableRow>
-                        ) : (
-                          studentDocs.map((doc: any) => (
-                            <VFTableRow key={doc.id}>
-                              <VFTableCell className="font-semibold text-foreground">
-                                <div className="flex items-center gap-1.5">
-                                  <span>{doc.title || doc.original_name}</span>
-                                  {doc.is_confidential && (
-                                    <VFBadge variant="warning">{isHindi ? 'गोपनीय' : 'Confidential'}</VFBadge>
-                                  )}
-                                </div>
-                              </VFTableCell>
-                              <VFTableCell className="text-muted-foreground">{doc.document_category || doc.category}</VFTableCell>
-                              <VFTableCell align="right">
-                                <VFButton
-                                  size="sm"
-                                  variant="outline"
-                                  leftIcon={<Download className="h-3 w-3" />}
-                                  onClick={() => void handleDownloadDoc(doc)}
-                                >
-                                  {isHindi ? 'डाउनलोड' : 'Download'}
-                                </VFButton>
-                              </VFTableCell>
-                            </VFTableRow>
-                          ))
-                        )}
-                      </VFTableBody>
-                    </VFTable>
-                  </div>
-                </>
-              )}
-            </div>
+          {activeTab === 'visiting-pass' && (
+            <StudentVisitingPassPanel
+              student={activeStudent}
+              schoolName={activeMembership?.school_name || 'AdarshFlow School'}
+              isTeacher={isTeacher}
+              isHindi={isHindi}
+            />
           )}
 
           {activeTab === 'guardians' && (
             <div className="space-y-2.5">
+              {/* Primary Family Contacts sourced directly from Student profile */}
+              <VFCard title={isHindi ? 'मुख्य अभिभावक विवरण (प्रोफ़ाइल)' : 'Primary Family Contacts'}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  <InfoTile label={isHindi ? 'पिता / प्राथमिक अभिभावक' : 'Father / Primary Guardian'} value={activeStudent.guardian} />
+                  <InfoTile label={isHindi ? 'माता का नाम' : 'Mother Name'} value={activeStudent.motherName} />
+                  <InfoTile label={isHindi ? 'संपर्क फ़ोन' : 'Phone'} value={activeStudent.phone} mono />
+                  <InfoTile label={isHindi ? 'ईमेल' : 'Email'} value={activeStudent.email} mono />
+                  <InfoTile label={isHindi ? 'व्यवसाय' : 'Occupation'} value={activeStudent.guardianOccupation} />
+                  <InfoTile label={isHindi ? 'योग्यता' : 'Qualification'} value={activeStudent.guardianQualification} />
+                  <InfoTile label={isHindi ? 'पता' : 'Address'} value={activeStudent.address} className="sm:col-span-2" />
+                  <InfoTile label={isHindi ? 'शहर' : 'City'} value={activeStudent.city} />
+                </div>
+              </VFCard>
+
               {!activeStudentUuid ? (
                 <div className="p-3 rounded-[4px] border border-border bg-white text-xs text-muted-foreground">
                   {isHindi
@@ -1862,38 +1586,45 @@ function StudentProfilePage() {
                 </div>
               ) : (
                 <>
-                  <div className="rounded-[4px] border border-border bg-white overflow-hidden">
+                  <VFCard title={isHindi ? 'अतिरिक्त / लिंक अभिभावक निर्देशिका' : 'Linked Guardian Directory'} bodyClassName="p-0">
                     <VFTable className="text-xs border-0 shadow-none" containerClassName="border-0 rounded-none shadow-none">
                       <VFTableHead>
                         <VFTableRow>
                           <VFTableHeaderCell sticky={false}>{isHindi ? 'नाम' : 'Name'}</VFTableHeaderCell>
                           <VFTableHeaderCell sticky={false}>{isHindi ? 'संबंध' : 'Relation'}</VFTableHeaderCell>
                           <VFTableHeaderCell sticky={false}>{isHindi ? 'फ़ोन' : 'Phone'}</VFTableHeaderCell>
+                          <VFTableHeaderCell sticky={false}>{isHindi ? 'ईमेल' : 'Email'}</VFTableHeaderCell>
+                          <VFTableHeaderCell sticky={false}>{isHindi ? 'व्यवसाय' : 'Occupation'}</VFTableHeaderCell>
                           <VFTableHeaderCell sticky={false} align="right">{isHindi ? 'कार्य' : 'Action'}</VFTableHeaderCell>
                         </VFTableRow>
                       </VFTableHead>
                       <VFTableBody>
                         {guardiansLoading ? (
-                          <VFLoadingTableRows rows={3} cols={4} />
+                          <VFLoadingTableRows rows={3} cols={6} />
                         ) : studentGuardians.length === 0 ? (
                           <VFTableRow>
-                            <VFTableCell colSpan={4} className="py-3.5 text-center text-xs text-muted-foreground">
-                              {isHindi ? 'कोई अभिभावक लिंक नहीं है।' : 'No linked guardians found.'}
+                            <VFTableCell colSpan={6} className="py-3.5 text-center text-xs text-muted-foreground">
+                              {isHindi ? 'कोई अतिरिक्त लिंक अभिभावक नहीं है।' : 'No additional linked guardians yet.'}
                             </VFTableCell>
                           </VFTableRow>
                         ) : (
                           studentGuardians.map((g: any) => (
                             <VFTableRow key={g.id}>
                               <VFTableCell className="font-semibold text-foreground">
-                                <div className="flex items-center gap-1.5">
+                                <div className="flex items-center gap-1.5 flex-wrap">
                                   <span>{g.full_name}</span>
                                   {g.is_primary_contact && (
                                     <VFBadge variant="success">{isHindi ? 'प्राथमिक' : 'Primary'}</VFBadge>
                                   )}
+                                  {g.is_emergency_contact && (
+                                    <VFBadge variant="warning">{isHindi ? 'आपातकालीन' : 'Emergency'}</VFBadge>
+                                  )}
                                 </div>
                               </VFTableCell>
                               <VFTableCell className="capitalize">{g.link_relationship || g.relationship}</VFTableCell>
-                              <VFTableCell className="font-mono">{g.phone}</VFTableCell>
+                              <VFTableCell className="font-mono">{g.phone || '—'}</VFTableCell>
+                              <VFTableCell className="font-mono text-slate-600">{g.email || '—'}</VFTableCell>
+                              <VFTableCell className="text-slate-600">{g.occupation || '—'}</VFTableCell>
                               <VFTableCell align="right">
                                 {!isTeacher && (
                                   <VFButton
@@ -1921,7 +1652,7 @@ function StudentProfilePage() {
                         )}
                       </VFTableBody>
                     </VFTable>
-                  </div>
+                  </VFCard>
 
                   {!isTeacher && (
                     <VFCard
@@ -2071,105 +1802,6 @@ function StudentProfilePage() {
         isLoading={lifecycleBusy}
         onConfirm={handleLifecycleConfirm}
       />
-
-      {/* Direct Fee Collection Drawer from Student Profile */}
-      <VFDrawer
-        isOpen={Boolean(payInvoice)}
-        onClose={() => !payBusy && setPayInvoice(null)}
-        title={isHindi ? 'सीधे शुल्क भुगतान दर्ज करें' : 'Collect Fee Payment'}
-        description={
-          payInvoice
-            ? `${activeStudent?.name || ''} · ${payInvoice.invoice_number} (${payInvoice.period_label || 'Fee'})`
-            : undefined
-        }
-        className="max-w-md"
-        footerActions={
-          <div className="flex items-center justify-end gap-2 w-full">
-            <VFButton size="sm" variant="outline" disabled={payBusy} onClick={() => setPayInvoice(null)}>
-              {isHindi ? 'रद्द करें' : 'Cancel'}
-            </VFButton>
-            <VFButton
-              size="sm"
-              variant="success"
-              isLoading={payBusy}
-              leftIcon={<CreditCard className="h-3.5 w-3.5" />}
-              onClick={() => void handleQuickPaySubmit()}
-            >
-              {isHindi ? 'भुगतान दर्ज करें' : 'Record Payment'}
-            </VFButton>
-          </div>
-        }
-      >
-        {payInvoice && (
-          <div className="space-y-3 p-1">
-            <div className="rounded-[5px] border border-slate-200 bg-slate-50 p-3 grid grid-cols-3 gap-2 text-center text-xs">
-              <div>
-                <div className="text-[10px] font-bold uppercase text-slate-500">{isHindi ? 'कुल' : 'Assessed'}</div>
-                <div className="font-mono font-bold text-slate-900">
-                  ₹{Number(payInvoice.net_assessed_fee_inr || 0).toLocaleString('en-IN')}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] font-bold uppercase text-slate-500">{isHindi ? 'जमा' : 'Paid'}</div>
-                <div className="font-mono font-bold text-emerald-700">
-                  ₹{Number(payInvoice.paid_amount_inr || 0).toLocaleString('en-IN')}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] font-bold uppercase text-slate-500">{isHindi ? 'बकाया' : 'Due'}</div>
-                <div className="font-mono font-black text-rose-700">
-                  ₹{Number(payInvoice.due_amount_inr || 0).toLocaleString('en-IN')}
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <VFInput
-                label={isHindi ? 'राशि (₹)' : 'Amount (₹)'}
-                type="number"
-                step="0.01"
-                min="0.01"
-                max={payInvoice.due_amount_inr}
-                value={payAmount}
-                onChange={(e) => setPayAmount(e.target.value)}
-              />
-              <VFInput
-                label={isHindi ? 'रसीद क्र.' : 'Receipt Number'}
-                value={payReceiptNo}
-                onChange={(e) => setPayReceiptNo(e.target.value)}
-              />
-            </div>
-
-            <VFSelect
-              label={isHindi ? 'भुगतान माध्यम' : 'Payment Mode'}
-              value={payMode}
-              onChange={(e) => setPayMode(String(e.target.value))}
-              options={[
-                { label: 'UPI / QR Code', value: 'UPI / QR Code' },
-                { label: 'Cash', value: 'Cash' },
-                { label: 'Cheque', value: 'Cheque' },
-                { label: 'RTGS / NEFT / Bank Transfer', value: 'RTGS / NEFT' },
-                { label: 'Card / POS', value: 'Card / POS' },
-              ]}
-            />
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <VFInput
-                label={isHindi ? 'UTR / चेक क्र. (वैकल्पिक)' : 'Ref / Cheque # (Optional)'}
-                value={payRef}
-                onChange={(e) => setPayRef(e.target.value)}
-                placeholder="UTR / Cheque No."
-              />
-              <VFInput
-                label={isHindi ? 'बैंक नाम (वैकल्पिक)' : 'Bank Name (Optional)'}
-                value={payBank}
-                onChange={(e) => setPayBank(e.target.value)}
-                placeholder="e.g. SBI, HDFC"
-              />
-            </div>
-          </div>
-        )}
-      </VFDrawer>
 
       <UnsavedChangesDialog guard={unsavedGuard} />
     </VFPageContainer>

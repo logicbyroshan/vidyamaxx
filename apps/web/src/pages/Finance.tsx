@@ -1355,6 +1355,60 @@ function FinanceWorkspace({
   // Auto-open/select the matching student or invoice when navigating from Student Profile / Global Search
   useEffect(() => {
     if (!initialAutoOpenInvoice || !initialSearch || didAutoOpenAdm) return;
+    if (activeView === 'collection') {
+      let cancelled = false;
+      const needle = initialSearch.trim();
+      setStudentLookupText(needle);
+      setCollectionFormOpen(true);
+      apiClient
+        .get(`${BASE}students/lookup/`, { params: { search: needle, limit: 10 } })
+        .then((res) => {
+          if (cancelled) return;
+          const rows = extractApiList<StudentLookupRow>(res);
+          const exact =
+            rows.find((r) => r.admission_number?.toLowerCase() === needle.toLowerCase()) ??
+            rows[0];
+          if (exact) {
+            setSelectedStudent(exact);
+            setCollectReceiptInput(makeSuggestedReceiptNo(receiptPrefix));
+            setCollectIdempotencyKey(makeIdempotencyKey(exact.admission_number || 'stu'));
+            setDidAutoOpenAdm(true);
+            return;
+          }
+          const matchInv = visibleInvoices.find((inv) => Number(inv.due_amount_inr || 0) > 0) ?? visibleInvoices[0];
+          if (matchInv) {
+            setSelectedStudent({
+              id: matchInv.student ? String(matchInv.student) : `local:${matchInv.admission_number}`,
+              admission_number: matchInv.admission_number,
+              full_name: matchInv.student_name,
+              roll_number: matchInv.roll_number || '',
+              class_section_label: matchInv.class_section_label || '',
+              summary: {
+                invoice_count: 0,
+                pending_count: 0,
+                overdue_count: 0,
+                cleared_count: 0,
+                total_gross_inr: '0.00',
+                total_concession_inr: '0.00',
+                total_assessed_inr: '0.00',
+                total_fines_inr: '0.00',
+                total_paid_inr: '0.00',
+                total_due_inr: '0.00',
+                overdue_due_inr: '0.00',
+                active_grants_count: 0,
+                active_waiver_inr: '0.00',
+              },
+            });
+            setDidAutoOpenAdm(true);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setDidAutoOpenAdm(true);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
     if (invoicesQuery.isPending || visibleInvoices.length === 0) return;
     const matchInv = visibleInvoices.find((inv) => Number(inv.due_amount_inr || 0) > 0) ?? visibleInvoices[0];
     setStudentLookupText(matchInv.admission_number || matchInv.student_name);
@@ -1390,7 +1444,7 @@ function FinanceWorkspace({
     }
     setDidAutoOpenAdm(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialAutoOpenInvoice, initialSearch, didAutoOpenAdm, invoicesQuery.isPending, visibleInvoices]);
+  }, [activeView, initialAutoOpenInvoice, initialSearch, didAutoOpenAdm, invoicesQuery.isPending, visibleInvoices]);
 
   const visibleScholarships = (scholarshipsQuery.data ?? []).filter((s) => {
     if (!search.trim()) return true;

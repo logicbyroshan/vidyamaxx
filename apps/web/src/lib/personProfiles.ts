@@ -19,9 +19,15 @@ export interface ApiStudentRow {
   attendance_pct?: string;
   gpa?: string;
   fee_status?: string;
+  transport_opted?: boolean;
   transport_route_label?: string;
+  bus_stop_label?: string;
+  guardian_occupation?: string;
+  guardian_qualification?: string;
+  city?: string;
   medical_notes?: string;
   class_teacher_name?: string;
+  custom_fields_json?: Record<string, unknown> | null;
 }
 
 export interface StudentRecord {
@@ -37,7 +43,10 @@ export interface StudentRecord {
   motherName: string;
   phone: string;
   email: string;
+  guardianOccupation: string;
+  guardianQualification: string;
   address: string;
+  city: string;
   dob: string;
   bloodGroup: string;
   status: string;
@@ -46,9 +55,14 @@ export interface StudentRecord {
   rank: string;
   feeStatus: string;
   transport: string;
+  transportOpted: boolean;
+  busStop: string;
+  commuteMode: 'Bus' | 'Hostel' | 'Self / Own';
+  medium: string;
   medical: string;
   classTeacher: string;
   session: string;
+  customFields: Record<string, unknown>;
   recentTestScores?: Array<{ subject?: string; max?: number; score?: number; grade?: string }>;
   [key: string]: any;
 }
@@ -58,6 +72,18 @@ export function mapApiStudentToRecord(r: ApiStudentRow, activeSession: string): 
   const lastDash = label.lastIndexOf('-');
   const parsedClass = lastDash > 0 ? label.slice(0, lastDash) : (label || 'Class 10');
   const parsedSection = lastDash > 0 ? label.slice(lastDash + 1) : 'A';
+  const custom = (r.custom_fields_json && typeof r.custom_fields_json === 'object'
+    ? r.custom_fields_json
+    : {}) as Record<string, unknown>;
+  const rawRoute = String(r.transport_route_label || '').trim();
+  const rawCommute = String(custom.commute_mode || '').trim().toLowerCase();
+  let commuteMode: 'Bus' | 'Hostel' | 'Self / Own' = 'Self / Own';
+  if (rawCommute === 'hostel' || /hostel/i.test(rawRoute)) {
+    commuteMode = 'Hostel';
+  } else if (rawCommute === 'bus' || Boolean(r.transport_opted) || /bus|route/i.test(rawRoute)) {
+    commuteMode = 'Bus';
+  }
+  const medium = String(custom.medium || 'English').trim() || 'English';
   return {
     id: r.id,
     admNo: r.admission_number,
@@ -71,7 +97,10 @@ export function mapApiStudentToRecord(r: ApiStudentRow, activeSession: string): 
     motherName: r.mother_name || '—',
     phone: r.guardian_phone || '',
     email: r.guardian_email || '',
+    guardianOccupation: r.guardian_occupation || '',
+    guardianQualification: r.guardian_qualification || '',
     address: r.address || '',
+    city: r.city || '',
     dob: r.date_of_birth || '',
     bloodGroup: r.blood_group || '—',
     status: r.status === 'active' ? 'Active' : r.status || 'Active',
@@ -79,10 +108,15 @@ export function mapApiStudentToRecord(r: ApiStudentRow, activeSession: string): 
     gpa: r.gpa || '0.00',
     rank: '—',
     feeStatus: r.fee_status || 'Pending',
-    transport: r.transport_route_label || 'Self / Private',
+    transport: rawRoute || (commuteMode === 'Hostel' ? 'Hostel Resident' : 'Self / Own'),
+    transportOpted: Boolean(r.transport_opted) || commuteMode === 'Bus',
+    busStop: r.bus_stop_label || '',
+    commuteMode,
+    medium,
     medical: r.medical_notes || 'No known allergies',
     classTeacher: r.class_teacher_name || 'Assigned Mentor',
     session: activeSession,
+    customFields: custom,
   };
 }
 
